@@ -1,0 +1,425 @@
+/* ==========================================================================
+   CABIDE — DESIGN SYSTEM
+   ==========================================================================
+   Identidade: minimalista e técnico (estrutura precisa, restrição de cor),
+   com uma base quente e pessoal em vez do azul-frio padrão de "app de tech".
+   Modo escuro apenas, por enquanto.
+
+   Estrutura em 2 camadas:
+   1. PRIMITIVOS  — a paleta/escala bruta (--gray-950, --accent-500, --space-4...).
+      Não use direto em componentes.
+   2. SEMÂNTICOS  — o que você realmente usa (--bg, --text-primary, --control-height-md...).
+      Se faltar um semântico pro que você precisa, crie um novo apontando pra
+      um primitivo — não hardcode valor solto no CSS do componente.
+
+   Sumário:
+     1. Cor (primitivos + semânticos)
+     2. Tipografia
+     3. Espaçamento
+     4. Bordas (espessura + raio)
+     5. Tamanhos (ícone, avatar, controles de formulário)
+     6. Sombra / elevação
+     7. Opacidade (estados)
+     8. Overlay / backdrop
+     9. Movimento (duração, easing, transições prontas)
+    10. Z-index
+    11. Layout (larguras de container, breakpoints de referência)
+    12. Reset base
+    13. Utilitários
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  /* ==========================================================================
+     1. COR
+     ========================================================================== */
+
+  /* --- primitivos: neutros (950 = mais escuro, 50 = mais claro) --- */
+  --gray-950: #0d0c0b;
+  --gray-900: #151412;
+  --gray-850: #1b1a17;
+  --gray-800: #232220;
+  --gray-750: #2b2a27;
+  --gray-700: #38362f;
+  --gray-600: #4d493f;
+  --gray-500: #6b6558;
+  --gray-400: #8f8879;
+  --gray-300: #b6ad9c;
+  --gray-200: #d9d2c3;
+  --gray-100: #efeade;
+  --gray-50: #f8f5ef;
+
+  /* --- primitivos: destaque (terracota/âmbar — uma cor só) --- */
+  --accent-900: #2c1a10;
+  --accent-700: #7a4327;
+  --accent-500: #d9764a;
+  --accent-400: #e08e68;
+  --accent-300: #e8ac8f;
+
+  /* --- primitivos: status (desaturados, não competem com o destaque) --- */
+  --success-500: #6fbf8b;
+  --danger-500: #e2635f;
+  --warning-500: #dcb15c;
+  --info-500: #6c93c7;
+
+  /* --- semânticos: superfícies (4 níveis de elevação) --- */
+  --bg: var(--gray-950);
+  --surface-1: var(--gray-900); /* cards, list items */
+  --surface-2: var(--gray-850); /* inputs, elementos dentro de um card */
+  --surface-3: var(--gray-800); /* modais, popovers */
+  --surface-hover: var(--gray-750);
+
+  /* --- semânticos: bordas --- */
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+
+  /* --- semânticos: texto --- */
+  --text-primary: var(--gray-50);
+  --text-secondary: var(--gray-300);
+  --text-tertiary: var(--gray-500);
+  --text-disabled: var(--gray-600);
+  --text-on-accent: var(--accent-900);
+
+  /* --- semânticos: destaque --- */
+  --accent: var(--accent-500);
+  --accent-hover: var(--accent-400);
+  --accent-active: var(--accent-700);
+  --accent-subtle-bg: rgba(217, 118, 74, 0.14);
+  --accent-subtle-border: rgba(217, 118, 74, 0.35);
+
+  /* --- semânticos: status --- */
+  --success: var(--success-500);
+  --success-subtle-bg: rgba(111, 191, 139, 0.14);
+  --danger: var(--danger-500);
+  --danger-subtle-bg: rgba(226, 99, 95, 0.14);
+  --warning: var(--warning-500);
+  --warning-subtle-bg: rgba(220, 177, 92, 0.14);
+  --info: var(--info-500);
+  --info-subtle-bg: rgba(108, 147, 199, 0.14);
+
+  --focus-ring: 0 0 0 3px rgba(217, 118, 74, 0.4);
+
+  /* ==========================================================================
+     2. TIPOGRAFIA
+     ========================================================================== */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'ui-monospace', 'SF Mono', 'Cascadia Code', monospace; /* só pra dados tabulares, se precisar */
+
+  --text-2xs: 0.6875rem; /* 11px */
+  --text-xs: 0.75rem; /* 12px */
+  --text-sm: 0.8125rem; /* 13px */
+  --text-md: 0.875rem; /* 14px — tamanho padrão de UI */
+  --text-base: 0.9375rem; /* 15px — corpo de texto */
+  --text-lg: 1.0625rem; /* 17px */
+  --text-xl: 1.25rem; /* 20px */
+  --text-2xl: 1.5rem; /* 24px */
+  --text-3xl: 1.875rem; /* 30px */
+  --text-4xl: 2.375rem; /* 38px */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.02em;
+
+  /* ==========================================================================
+     3. ESPAÇAMENTO (base 4px)
+     ========================================================================== */
+  --space-0: 0px;
+  --space-1: 0.25rem; /* 4px */
+  --space-2: 0.5rem; /* 8px */
+  --space-3: 0.75rem; /* 12px */
+  --space-4: 1rem; /* 16px */
+  --space-5: 1.25rem; /* 20px */
+  --space-6: 1.5rem; /* 24px */
+  --space-7: 2rem; /* 32px */
+  --space-8: 2.5rem; /* 40px */
+  --space-9: 3rem; /* 48px */
+  --space-10: 4rem; /* 64px */
+  --space-11: 5rem; /* 80px */
+  --space-12: 6rem; /* 96px */
+
+  --gap-xs: var(--space-2);
+  --gap-sm: var(--space-3);
+  --gap-md: var(--space-4);
+  --gap-lg: var(--space-6);
+  --gap-xl: var(--space-8);
+
+  /* ==========================================================================
+     4. BORDAS (espessura + raio)
+     ========================================================================== */
+  --border-width-thin: 1px;
+  --border-width-medium: 2px;
+  --border-width-thick: 4px; /* ex: borda do avatar contra o fundo, FAB */
+
+  --radius-xs: 4px; /* tags pequenas, checkboxes */
+  --radius-sm: 6px; /* botões pequenos, chips */
+  --radius-md: 10px; /* botões, inputs, badges */
+  --radius-lg: 14px; /* cards */
+  --radius-xl: 20px; /* modais, superfícies grandes */
+  --radius-full: 999px; /* pills, avatares, botões circulares */
+
+  /* ==========================================================================
+     5. TAMANHOS (ícone, avatar, controles de formulário)
+     ========================================================================== */
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 18px; /* padrão — a maioria dos ícones de UI usa esse */
+  --icon-lg: 22px;
+  --icon-xl: 32px;
+  --icon-stroke-width: 1.8; /* valor de stroke-width pros SVGs de ícone (não é px) */
+
+  --avatar-sm: 32px;
+  --avatar-md: 48px;
+  --avatar-lg: 84px;
+
+  --control-height-sm: 32px; /* botão/input pequeno */
+  --control-height-md: 40px; /* padrão */
+  --control-height-lg: 48px; /* botão primário de destaque, CTA */
+
+  --control-padding-x-sm: var(--space-3);
+  --control-padding-x-md: var(--space-4);
+  --control-padding-x-lg: var(--space-5);
+
+  /* ==========================================================================
+     6. SOMBRA / ELEVAÇÃO
+     ========================================================================== */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4); /* cards em repouso */
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45); /* dropdowns, popovers */
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55); /* modais */
+  --shadow-focus: var(--focus-ring);
+
+  /* ==========================================================================
+     7. OPACIDADE (estados)
+     Camadas de overlay em vez de cor de hover hardcoded — some com
+     --surface-hover ou --text-primary por cima da cor base.
+     ========================================================================== */
+  --opacity-disabled: 0.5;
+  --opacity-hover-overlay: 0.06;
+  --opacity-pressed-overlay: 0.1;
+  --opacity-backdrop: 0.75;
+
+  /* ==========================================================================
+     8. OVERLAY / BACKDROP (modais, menus, sheets)
+     ========================================================================== */
+  --overlay-bg: rgba(4, 5, 8, var(--opacity-backdrop));
+  --overlay-blur: 6px;
+
+  /* ==========================================================================
+     9. MOVIMENTO
+     ========================================================================== */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --transition-colors: color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+  --transition-transform: transform var(--duration-base) var(--ease-out);
+  --transition-all: all var(--duration-base) var(--ease-out);
+
+  /* ==========================================================================
+     10. Z-INDEX
+     ========================================================================== */
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-overlay: 800;
+  --z-modal: 900;
+  --z-toast: 1000;
+
+  /* ==========================================================================
+     11. LAYOUT
+     ========================================================================== */
+  --container-content: 640px; /* largura de leitura — feed, formulários longos */
+  --container-app: 1180px; /* largura máxima do shell do app */
+  --sidebar-width: 300px; /* coluna lateral do perfil (desktop) */
+
+  /* Breakpoints — CSS não permite var() dentro de @media, então isso aqui é
+     só documentação/referência (ou pra usar via JS com matchMedia). Ao
+     escrever @media, use o valor literal: */
+  --bp-sm: 480px; /* @media (max-width: 480px) { ... } */
+  --bp-md: 720px; /* @media (max-width: 720px) { ... }  — corte mobile/desktop do app */
+  --bp-lg: 860px; /* @media (max-width: 860px) { ... }  — sidebar do perfil empilha */
+  --bp-xl: 1180px;
+}
+
+/* ==========================================================================
+   12. RESET BASE — leve, assume que entra num código que já existe.
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+::selection {
+  background: var(--accent-subtle-bg);
+  color: var(--text-primary);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--gray-700);
+  border-radius: var(--radius-full);
+  border: 2px solid var(--bg);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gray-600);
+}
+
+/* ==========================================================================
+   13. UTILITÁRIOS
+   Um punhado só — coisas genéricas o bastante pra usar em qualquer
+   componente novo, sem virar uma biblioteca de utilitários inteira.
+   ========================================================================== */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.cluster {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.disabled,
+[disabled] {
+  opacity: var(--opacity-disabled);
+  pointer-events: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   EXEMPLOS DE USO — apague esse bloco, é só referência.
+   ==========================================================================
+
+   .card {
+     background: var(--surface-1);
+     border: var(--border-width-thin) solid var(--border-hairline);
+     border-radius: var(--radius-lg);
+     padding: var(--space-5);
+     box-shadow: var(--shadow-sm);
+     transition: var(--transition-colors);
+   }
+   .card:hover { border-color: var(--border-strong); }
+
+   .btn {
+     height: var(--control-height-md);
+     padding: 0 var(--control-padding-x-md);
+     border-radius: var(--radius-md);
+     font-size: var(--text-md);
+     font-weight: var(--weight-semibold);
+     transition: var(--transition-colors);
+   }
+   .btn-primary { background: var(--accent); color: var(--text-on-accent); }
+   .btn-primary:hover { background: var(--accent-hover); }
+
+   .avatar {
+     width: var(--avatar-md);
+     height: var(--avatar-md);
+     border-radius: var(--radius-full);
+     border: var(--border-width-medium) solid var(--border-strong);
+   }
+
+   .modal-overlay {
+     position: fixed;
+     inset: 0;
+     background: var(--overlay-bg);
+     backdrop-filter: blur(var(--overlay-blur));
+     z-index: var(--z-modal);
+   }
+
+   @media (max-width: 720px) {
+     .app-nav { flex-direction: column; }
+   }
+*/
