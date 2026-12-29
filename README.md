@@ -67,6 +67,9 @@ não entra. Quem restaura noutra máquina cria um novo.
 - **Ficha da camisa:** assinaturas, jogos, procedência e valores são opcionais. Procedência, valores e
   certificados têm privacidade própria (`toDetail`, em `Shirt.ts`), começam em "Só eu" e nunca abrem mais do
   que a camisa.
+- **Pontos no 3D:** o dono marca assinaturas, patches e detalhes direto na camisa. A assinatura traçada por
+  cima da tinta vira animação: a tinta da foto some e é revelada de novo na ordem do traço
+  (`client/src/three/signature.ts`). Trocar a foto daquele lado apaga o traço, porque a tinta muda de lugar.
 - **Jogos:** são de todos. Mandante, visitante e data identificam o jogo, e só quem cadastrou corrige.
 - **Erros:** o Express 5 encaminha qualquer falha para `server/src/lib/errors.ts`. As respostas de erro
   trazem um `code`, que o client traduz.
@@ -81,4 +84,3 @@ não entra. Quem restaura noutra máquina cria um novo.
 - O token de login fica no `localStorage`.
 - As mensagens chegam por consulta periódica, não em tempo real.
 - A raridade é estimada só pelo ano.
-- O visualizador 3D ainda é a versão inicial.

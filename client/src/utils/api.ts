@@ -70,6 +70,7 @@ export const fetchShirt = (id: string) => get<{ shirt: Shirt; owner: Person }>(`
 const toBody = (input: ShirtInput) => ({ ...input, matches: input.matches.map((m) => ({ ...m, match: m.match.id })) });
 export const createShirt = (input: ShirtInput) => post<{ shirt: Shirt }>('/shirts', toBody(input));
 export const updateShirt = (id: string, input: ShirtInput) => put<{ shirt: Shirt }>(`/shirts/${id}`, toBody(input));
+export const patchShirt = (id: string, patch: Partial<Pick<ShirtInput, 'autographs'> & Pick<Shirt, 'points'>>) => put<{ shirt: Shirt }>(`/shirts/${id}`, patch);
 export const deleteShirt = (id: string) => del(`/shirts/${id}`);
 export const rebuildModel3d = (id: string) => post<{ shirt: Shirt }>(`/shirts/${id}/model3d`);
 export const fetchNeck = (id: string) => get<{ sides: NeckSides }>(`/shirts/${id}/model3d/neck`);

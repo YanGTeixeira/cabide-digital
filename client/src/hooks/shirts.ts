@@ -48,6 +48,17 @@ export function useSaveShirt(id?: string) {
   });
 }
 
+/** Muda só os pontos ou as assinaturas, sem abrir o formulário. */
+export function usePatchShirt(id: string) {
+  const refresh = useRefreshShirts();
+  const { notifyError } = useFeedback();
+  return useMutation({
+    mutationFn: (patch: Parameters<typeof api.patchShirt>[1]) => api.patchShirt(id, patch),
+    onSuccess: () => refresh(id),
+    onError: notifyError,
+  });
+}
+
 export function useDeleteShirt() {
   const queryClient = useQueryClient();
   const refresh = useRefreshShirts();

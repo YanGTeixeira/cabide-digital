@@ -30,6 +30,25 @@ export interface MatchLink {
   relation: MatchRelation;
   notes: string;
 }
+/** Lugar na camisa, nas medidas do molde 3D (o mesmo sistema de `ShirtShape`). */
+export interface Spot {
+  side: 'front' | 'back';
+  x: number;
+  y: number;
+}
+/** Traço da assinatura, feito por cima da tinta: [x, y, milissegundos]. */
+export interface Ink {
+  strokes: [number, number, number][][];
+  width: number;
+}
+export type PointKind = 'detail' | 'patch' | 'repair' | 'label' | 'match';
+export interface ShirtPoint {
+  kind: PointKind;
+  title: string;
+  text: string;
+  photo: string | null;
+  spot: Spot;
+}
 export interface Autograph {
   signer: string;
   date: string;
@@ -37,6 +56,8 @@ export interface Autograph {
   notes: string;
   photo: string | null;
   certificate: string | null;
+  spot: Spot | null;
+  ink: Ink | null;
 }
 export interface Provenance {
   from: string;
@@ -91,6 +112,7 @@ export interface Shirt extends ShirtSummary {
   gallery: string[];
   sponsors: string;
   autographs: Autograph[];
+  points: ShirtPoint[];
   matches: MatchLink[];
   provenance: Provenance;
   paid: number | null;

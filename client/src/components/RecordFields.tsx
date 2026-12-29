@@ -198,7 +198,7 @@ function Autographs({ draft, update, onBusyChange }: RecordFieldsProps) {
         type="button"
         onClick={() => {
           setKeys([...keys, ...makeKeys(1)]);
-          update({ autographs: [...list, { signer: '', date: '', place: '', notes: '', photo: null, certificate: null }] });
+          update({ autographs: [...list, { signer: '', date: '', place: '', notes: '', photo: null, certificate: null, spot: null, ink: null }] });
         }}
       >
         <PlusIcon size={18} />

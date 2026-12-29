@@ -36,12 +36,33 @@ const hang = (vertexShader: string) =>
      transformed.xz = mat2(cos(lag), -sin(lag), sin(lag), cos(lag)) * transformed.xz;`
   );
 
-export function clothMaterial(map: THREE.Texture | null, side: THREE.Side, weave: THREE.Texture, twist: Twist) {
+/** Pedaço da estampa trocado por outro, onde a máscara é branca: esconde a assinatura enquanto ela é refeita. */
+export interface Cover {
+  uClean: { value: THREE.Texture | null };
+  uMask: { value: THREE.Texture | null };
+  uCoverRect: { value: THREE.Vector4 }; // canto e tamanho, em coordenadas da textura
+  uCovering: { value: number };
+}
+export const createCover = (): Cover => ({ uClean: { value: null }, uMask: { value: null }, uCoverRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uCovering: { value: 0 } });
+
+export function clothMaterial(map: THREE.Texture | null, side: THREE.Side, weave: THREE.Texture, twist: Twist, cover?: Cover) {
   const material = new THREE.MeshPhysicalMaterial({ map, side, roughness: 0.86, normalMap: weave, normalScale: new THREE.Vector2(0.16, 0.16) });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTwist = twist;
     shader.vertexShader = hang(shader.vertexShader);
+    if (!cover) return;
+    Object.assign(shader.uniforms, cover);
+    shader.fragmentShader =
+      `uniform sampler2D uClean;\nuniform sampler2D uMask;\nuniform vec4 uCoverRect;\nuniform float uCovering;\n${shader.fragmentShader}`.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+         vec2 at = (vMapUv - uCoverRect.xy) / uCoverRect.zw;
+         vec3 clean = texture2D(uClean, at).rgb;
+         float hide = texture2D(uMask, at).r * uCovering * step(0.0, min(min(at.x, at.y), min(1.0 - at.x, 1.0 - at.y)));
+         diffuseColor.rgb = mix(diffuseColor.rgb, clean, hide);`
+      );
   };
+  material.customProgramCacheKey = () => (cover ? 'cloth-cover' : 'cloth');
   return material;
 }
 

@@ -17,7 +17,7 @@ async function main() {
   setInterval(purge, 6 * 3_600_000).unref();
 
   if (model3dEnabled()) {
-    const shirts = await Shirt.find({ front: /^\/uploads\// }, 'front back gallery').sort({ _id: -1 }).lean();
+    const shirts = await Shirt.find({ front: /^\/uploads\// }, 'front back gallery autographs.photo points.photo').sort({ _id: -1 }).lean();
     resumeModels3d(shirts.map(photosOf));
   }
 }

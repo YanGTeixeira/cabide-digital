@@ -49,6 +49,19 @@ const Row = styled.div`
     min-width: 0;
   }
 `;
+const TextButton = styled.button`
+  justify-self: start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-weight: 650;
+
+  &:hover {
+    text-decoration: underline;
+  }
+`;
 const Photo = styled.a`
   flex-shrink: 0;
   width: 72px;
@@ -74,7 +87,7 @@ function Thumb({ url, label }: { url: string; label: string }) {
 }
 
 /** Assinaturas, jogos, procedência e valores. O servidor só manda o que quem olha pode ver. */
-export function ShirtRecord({ shirt }: { shirt: Shirt }) {
+export function ShirtRecord({ shirt, onShow }: { shirt: Shirt; onShow?: (mark: string) => void }) {
   const { t, locale } = useT();
   const { autographs, matches, provenance, paid, worth, receipts } = shirt;
   // o dono vê ao lado do título quem mais enxerga aquela parte
@@ -105,6 +118,7 @@ export function ShirtRecord({ shirt }: { shirt: Shirt }) {
                 </Link>
                 <p className="quiet">{[when(a.date), a.place].filter(Boolean).join(', ')}</p>
                 {a.notes && <p>{a.notes}</p>}
+                {a.spot && onShow && <TextButton onClick={() => onShow(`a${i}`)}>{t(a.ink ? 'marks.showInk' : 'marks.show')}</TextButton>}
                 {a.certificate && (
                   <a href={mediaUrl(a.certificate)} target="_blank" rel="noreferrer">
                     <u>{t('autographs.certificate')}</u>

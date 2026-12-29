@@ -230,3 +230,25 @@ export const Panel = styled.section`
     margin-bottom: 16px;
   }
 `;
+
+/** Janela por cima da página; abre com `showModal()`. */
+export const Modal = styled.dialog`
+  max-height: calc(100dvh - 24px);
+  padding: 20px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+
+  &::backdrop {
+    background: rgba(9, 15, 20, 0.55);
+  }
+  h2 {
+    font-size: var(--text-lg);
+  }
+  > p {
+    margin: 6px 0 14px;
+    color: var(--ink-2);
+  }
+`;

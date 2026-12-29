@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
-  MATCH_RELATION, SHIRT_EDITION, SHIRT_RARITY, SHIRT_STATUS, SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt,
-  allImages, photosOf, shirtImages, toDetail, toSummary, visibleTo, type ShirtDoc,
+  MATCH_RELATION, POINT_KIND, SHIRT_EDITION, SHIRT_RARITY, SHIRT_STATUS, SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt,
+  allImages, photosOf, toDetail, toSummary, visibleTo, type ShirtDoc,
 } from '../models/Shirt.js';
 import { Match } from '../models/Match.js';
 import { relationshipBetween } from '../models/Friendship.js';
@@ -20,6 +20,17 @@ shirtsRouter.use(requireAuth);
 const image = z.string().max(200);
 const money = z.number().min(0, 'Valor inválido.').max(10_000_000, 'Valor inválido.').nullable();
 const visibility = z.enum(SHIRT_VISIBILITY);
+
+const coord = z.number().min(-2000).max(2000);
+const spot = z.object({ side: z.enum(['front', 'back']), x: coord, y: coord });
+const ink = z.object({
+  strokes: z
+    .array(z.array(z.tuple([coord, coord, z.number().min(0).max(600_000)])).min(1))
+    .min(1)
+    .max(80)
+    .refine((all) => all.reduce((n, s) => n + s.length, 0) <= 4000, 'Assinatura longa demais. Trace com menos detalhes.'),
+  width: z.number().min(0.5).max(12),
+});
 
 const ShirtFields = z.object({
   name: z.string('Informe o nome da camisa.').trim().min(1, 'Informe o nome da camisa.').max(120, 'Nome longo demais.'),
@@ -54,9 +65,14 @@ const ShirtFields = z.object({
         notes: text(1000).default(''),
         photo: image.nullable().default(null),
         certificate: image.nullable().default(null),
+        spot: spot.nullable().default(null),
+        ink: ink.nullable().default(null),
       })
     )
     .max(40, 'São no máximo 40 assinaturas.'),
+  points: z
+    .array(z.object({ kind: z.enum(POINT_KIND), title: text(80).min(1, 'Dê um nome ao ponto.'), text: text(1000).default(''), photo: image.nullable().default(null), spot }))
+    .max(40, 'São no máximo 40 pontos.'),
   matches: z
     .array(z.object({ match: z.string().regex(/^[0-9a-f]{24}$/i, 'Jogo inválido.'), relation: z.enum(MATCH_RELATION), notes: text(1000).default('') }))
     .max(40, 'São no máximo 40 jogos.')
@@ -92,7 +108,7 @@ shirtsRouter.get('/', async (req, res) => {
 
 shirtsRouter.post('/', async (req, res) => {
   const data = toColumns(CreateBody.parse(req.body));
-  const images = allImages({ front: data.front!, back: data.back ?? null, gallery: data.gallery ?? [], autographs: data.autographs ?? [], receipts: data.receipts ?? [] });
+  const images = allImages({ front: data.front!, back: data.back ?? null, gallery: data.gallery ?? [], autographs: data.autographs ?? [], points: data.points ?? [], receipts: data.receipts ?? [] });
   await assertMatches(data.matches);
   await assertOwnImages(req.userId, images);
   const shirt = await Shirt.create({ ...data, owner: req.userId });
@@ -121,18 +137,20 @@ shirtsRouter.put('/:id', async (req, res) => {
   await assertMatches(data.matches);
   const before = allImages(shirt);
   const old = photosOf(shirt);
-  const photosBefore = shirtImages(shirt).join();
   shirt.set(data);
   const after = allImages(shirt);
   const added = after.filter((u) => !before.includes(u));
   await assertOwnImages(req.userId, added);
+  // foto nova, molde novo: o traço da assinatura não cai mais em cima da tinta
+  for (const [side, changed] of [['front', old.front !== shirt.front], ['back', old.back !== shirt.back]] as const)
+    if (changed) for (const a of shirt.autographs) if (a.spot?.side === side) a.ink = null;
   await shirt.save();
   await attachImages(added);
   await discardImages(before.filter((u) => !after.includes(u)));
   if (model3dEnabled()) {
     if (old.front !== shirt.front) await forgetSide(shirt.id, 'f');
     if (old.back !== shirt.back) await forgetSide(shirt.id, 'b');
-    if (photosBefore !== shirtImages(shirt).join()) queueModel3d(photosOf(shirt));
+    if (JSON.stringify(old) !== JSON.stringify(photosOf(shirt))) queueModel3d(photosOf(shirt));
   }
   res.json({ shirt: await ownDetail(shirt, req.userId) });
 });

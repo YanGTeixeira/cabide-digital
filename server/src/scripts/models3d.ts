@@ -14,7 +14,7 @@ import { Shirt, photosOf } from '../models/Shirt.js';
 async function run() {
   const only = process.argv.slice(2);
   await connectDB();
-  const shirts = await Shirt.find(only.length ? { _id: { $in: only } } : { front: /^\/uploads\// }, 'name year front back gallery').lean();
+  const shirts = await Shirt.find(only.length ? { _id: { $in: only } } : { front: /^\/uploads\// }, 'name year front back gallery autographs.photo points.photo').lean();
   const pending = shirts.filter((s) => only.length || !hasModel3d(s._id.toString()));
   console.log(`[3d] ${pending.length} camisa(s) para gerar.`);
   for (const [i, s] of pending.entries()) {

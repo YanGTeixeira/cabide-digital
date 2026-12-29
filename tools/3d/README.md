@@ -22,7 +22,7 @@ Cada camisa tem uma pasta em `trabalho/<id>/`, que não vai para o git. Pode ser
 | Script | O que faz |
 | --- | --- |
 | `recorte.py` | Tira o fundo da frente e das costas e deixa a camisa com 1000 px de altura. |
-| `detalhe.py` | Localiza as outras fotos na camisa e transfere o detalhe fino delas. Só usa a parte que casa de verdade. |
+| `detalhe.py` | Localiza as outras fotos na camisa e transfere o detalhe fino delas. Só usa a parte que casa de verdade. Fotos muito de perto são achadas em escala menor ou por outra foto que já casou; molduras repetidas são ignoradas. |
 | `pontos.py` | Acha gola, ombros, mangas e barra e monta o molde. Lê `ajustes.json`, se houver. |
 | `bake2.py` | Estica as fotos no molde e grava texturas e `shape.json` em `out/`. |
 

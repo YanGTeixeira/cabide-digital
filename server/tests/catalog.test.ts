@@ -85,6 +85,29 @@ describe('ficha completa', () => {
   });
 });
 
+describe('pontos na camisa', () => {
+  it('guarda pontos e o traço da assinatura, e solta o traço quando a foto muda', async () => {
+    const [ana, bia] = [await user(), await user()];
+    const { url: photo } = await ana.image();
+    const spot = { side: 'front', x: 12.5, y: 80 };
+    const ink = { strokes: [[[1, 2, 0], [3, 4, 16]]], width: 2 };
+    const point = { kind: 'patch', title: 'Patch do centenário', text: 'Costurado depois', photo, spot: { side: 'back', x: 0, y: 40 } };
+    const { id } = await ana.shirt({ autographs: [{ signer: 'Pelé', spot, ink }, { signer: 'Zico' }], points: [point] });
+    const seen = (await bia.get(`/shirts/${id}`).expect(200)).body.shirt;
+    expect(seen.points).toEqual([point]);
+    expect(seen.autographs[0]).toMatchObject({ spot, ink });
+    expect(seen.autographs[1]).toMatchObject({ spot: null, ink: null });
+    // traço não pesa nas listas
+    expect(JSON.stringify((await ana.get('/shirts')).body)).not.toContain('strokes');
+    await bia.put(`/shirts/${id}`).send({ points: [] }).expect(404);
+    const swapped = (await ana.put(`/shirts/${id}`).send({ front: (await ana.image()).url }).expect(200)).body.shirt;
+    expect(swapped.autographs[0]).toMatchObject({ spot, ink: null });
+    for (const bad of [{ ...point, title: '' }, { ...point, spot: null }, { ...point, kind: 'x' }]) await ana.put(`/shirts/${id}`).send({ points: [bad] }).expect(400);
+    await ana.put(`/shirts/${id}`).send({ points: [] }).expect(200);
+    expect(await readdir(ctx.uploads)).not.toContain(photo.split('/').pop());
+  });
+});
+
 describe('jogos e jogadores', () => {
   it('o mesmo jogo existe uma vez só, e só quem criou corrige', async () => {
     const [ana, bia] = [await user(), await user()];

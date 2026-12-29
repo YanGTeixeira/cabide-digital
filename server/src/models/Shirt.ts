@@ -13,6 +13,25 @@ export const SHIRT_RARITY = ['', 'Comum', 'Rara', 'Muito rara', 'Lendária'] as 
 export const MATCH_RELATION = ['worn', 'prepared', 'attended', 'related'] as const;
 type Visibility = (typeof SHIRT_VISIBILITY)[number];
 
+export const POINT_KIND = ['detail', 'patch', 'repair', 'label', 'match'] as const;
+/** Lugar na camisa, nas medidas do molde 3D: x cresce pra direita de quem olha de frente, y pra baixo. */
+export interface Spot {
+  side: 'front' | 'back';
+  x: number;
+  y: number;
+}
+/** O traço da assinatura, feito pelo dono por cima da tinta: [x, y, milissegundos]. */
+export interface Ink {
+  strokes: number[][][];
+  width: number;
+}
+export interface Point {
+  kind: (typeof POINT_KIND)[number];
+  title: string;
+  text: string;
+  photo: string | null;
+  spot: Spot;
+}
 export interface Autograph {
   signer: string;
   date: string;
@@ -20,6 +39,8 @@ export interface Autograph {
   notes: string;
   photo: string | null;
   certificate: string | null;
+  spot: Spot | null;
+  ink: Ink | null;
 }
 export interface MatchLink {
   match: Types.ObjectId;
@@ -67,6 +88,7 @@ export interface ShirtDoc {
   number: string;
   people: string[]; // jogador e quem assinou, como endereço: acha as camisas de cada um
   autographs: Autograph[];
+  points: Point[];
   matches: MatchLink[];
   provenance: Provenance;
   paid: number | null;
@@ -80,6 +102,7 @@ export interface ShirtDoc {
 }
 
 const text = { type: String, default: '' };
+const Mixed = { type: Schema.Types.Mixed, default: null }; // formato garantido pela rota
 const privacy = { type: String, enum: SHIRT_VISIBILITY, default: 'private' };
 
 const ShirtSchema = new Schema<ShirtDoc>(
@@ -110,9 +133,10 @@ const ShirtSchema = new Schema<ShirtDoc>(
     number: text,
     people: { type: [String], default: [], index: true },
     autographs: {
-      type: [new Schema<Autograph>({ signer: text, date: text, place: text, notes: text, photo: { type: String, default: null }, certificate: { type: String, default: null } }, { _id: false })],
+      type: [new Schema<Autograph>({ signer: text, date: text, place: text, notes: text, photo: { type: String, default: null }, certificate: { type: String, default: null }, spot: Mixed, ink: Mixed }, { _id: false })],
       default: [],
     },
+    points: { type: [new Schema<Point>({ kind: { type: String, enum: POINT_KIND }, title: text, text, photo: { type: String, default: null }, spot: Mixed }, { _id: false })], default: [] },
     matches: {
       type: [new Schema<MatchLink>({ match: { type: Schema.Types.ObjectId, ref: 'Match', required: true }, relation: { type: String, enum: MATCH_RELATION, default: 'related' }, notes: text }, { _id: false })],
       default: [],
@@ -153,21 +177,23 @@ export const shirtImages = (s: Pick<ShirtDoc, 'front' | 'back' | 'gallery'>) =>
   [s.front, s.back, ...(s.gallery || [])].filter((u): u is string => !!u);
 
 /** Tudo que a camisa guarda: além das fotos dela, as de autógrafos e recibos. */
-export const allImages = (s: Pick<ShirtDoc, 'front' | 'back' | 'gallery' | 'autographs' | 'receipts'>) => [
+export const allImages = (s: Pick<ShirtDoc, 'front' | 'back' | 'gallery' | 'autographs' | 'points' | 'receipts'>) => [
   ...shirtImages(s),
   ...(s.autographs || []).flatMap((a) => [a.photo, a.certificate]).filter((u): u is string => !!u),
+  ...(s.points || []).map((p) => p.photo).filter((u): u is string => !!u),
   ...(s.receipts || []),
 ];
 
-export const photosOf = (s: Pick<ShirtDoc, '_id' | 'front' | 'back' | 'gallery'>): Photos => ({
+/** O que o 3D usa. Fotos de perto de assinaturas e pontos também emprestam detalhe à textura. */
+export const photosOf = (s: Pick<ShirtDoc, '_id' | 'front' | 'back' | 'gallery' | 'autographs' | 'points'>): Photos => ({
   id: s._id.toString(),
   front: s.front,
   back: s.back,
-  gallery: [...(s.gallery || [])],
+  gallery: [...(s.gallery || []), ...[...(s.autographs || []), ...(s.points || [])].map((p) => p.photo).filter((u): u is string => !!u)],
 });
 
 /** Versão leve, pra listas: só a miniatura da frente, sem costas nem galeria. */
-export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery' | 'receipts' | 'provenance' | 'sponsors'>, viewerId: string) {
+export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery' | 'receipts' | 'provenance' | 'sponsors' | 'points' | 'autographs'> & { autographs: { signer: string }[] }, viewerId: string) {
   const isMine = (((s.owner as any)?._id ?? s.owner) || '').toString() === viewerId;
   return {
     id: s._id.toString(),
@@ -220,10 +246,13 @@ export function toDetail(s: ShirtDoc, viewerId: string, friend = false) {
     back: s.back,
     gallery: s.gallery || [],
     sponsors: s.sponsors || '',
-    autographs: (s.autographs || []).map(({ signer, date, place, notes, photo, certificate }) => ({
+    autographs: (s.autographs || []).map(({ signer, date, place, notes, photo, certificate, spot, ink }) => ({
       signer, date, place, notes, photo,
+      spot: spot ?? null,
+      ink: ink ?? null,
       certificate: canSee(part.certificates) ? certificate : null,
     })),
+    points: (s.points || []).map(({ kind, title, text, photo, spot }) => ({ kind, title, text, photo, spot })),
     // jogos precisam vir com populate; um jogo que sumiu não quebra a ficha
     matches: (s.matches || [])
       .filter((m) => (m.match as any)?.home)
@@ -242,4 +271,4 @@ export function toDetail(s: ShirtDoc, viewerId: string, friend = false) {
 const NO_PROVENANCE: Provenance = { from: '', how: '', date: '', notes: '' };
 
 /** Campos que as listas não usam e não precisam sair do banco. */
-export const SUMMARY_PROJECTION = { back: 0, gallery: 0, receipts: 0, provenance: 0, sponsors: 0 } as const;
+export const SUMMARY_PROJECTION = { back: 0, gallery: 0, receipts: 0, provenance: 0, sponsors: 0, points: 0, 'autographs.ink': 0 } as const;

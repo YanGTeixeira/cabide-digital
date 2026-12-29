@@ -5,30 +5,13 @@ import type { NeckPoint, NeckSide, NeckSides } from '@/types';
 import { fetchNeck, mediaUrl } from '@/utils/api';
 import { useRebuildModel3d } from '@/hooks/shirts';
 import { useT } from '@/contexts/LocaleContext';
-import { Button, ErrorState, FilterButton, Loading } from '@/components/ui';
+import { Button, ErrorState, FilterButton, Loading, Modal } from '@/components/ui';
 
 type SideKey = 'f' | 'b';
 
-const Dialog = styled.dialog`
+const Dialog = styled(Modal)`
   width: min(720px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  padding: 20px;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow);
 
-  &::backdrop {
-    background: rgba(9, 15, 20, 0.55);
-  }
-  h2 {
-    font-size: var(--text-lg);
-  }
-  > p {
-    margin: 6px 0 14px;
-    color: var(--ink-2);
-  }
   svg {
     display: block;
     width: 100%;

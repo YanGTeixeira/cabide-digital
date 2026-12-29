@@ -26,7 +26,7 @@ export function createApp() {
   app.use(UPLOAD_PREFIX, express.static(uploadDir(), { immutable: true, maxAge: '1y', index: false }));
 
   app.use('/api/images', imagesRouter);
-  app.use(express.json({ limit: '200kb' }));
+  app.use(express.json({ limit: '400kb' }));
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
   });

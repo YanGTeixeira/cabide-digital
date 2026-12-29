@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import type { Shirt } from '@/types';
@@ -129,9 +129,16 @@ const Owner = styled(Link)`
 
 const thumbOf = (url: string) => (url.startsWith('/uploads/') ? url.replace(/\.webp$/, '_t.webp') : url);
 
-function ShirtGallery({ shirt }: { shirt: Shirt }) {
+/** `show` abre o 3D num ponto; muda de objeto a cada pedido, pra valer de novo no mesmo ponto. */
+function ShirtGallery({ shirt, show }: { shirt: Shirt; show: { mark: string } | null }) {
   const { t } = useT();
   const [selected, setSelected] = useState<string | '3d' | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!show) return;
+    setSelected('3d');
+    stageRef.current?.scrollIntoView({ block: 'center' });
+  }, [show]);
   const photos = [
     shirt.front && { url: shirt.front, label: t('shirtForm.front') },
     shirt.back && { url: shirt.back, label: t('shirtForm.back') },
@@ -141,10 +148,10 @@ function ShirtGallery({ shirt }: { shirt: Shirt }) {
 
   return (
     <Gallery>
-      <Stage>
+      <Stage ref={stageRef}>
         {selected === '3d' ? (
           <Suspense fallback={<Loading />}>
-            <ShirtViewer3D shirt={shirt} />
+            <ShirtViewer3D key={shirt.id} shirt={shirt} focus={show?.mark ?? null} />
           </Suspense>
         ) : (
           current && <img src={mediaUrl(current.url)} alt={`${shirt.name}, ${current.label}`} />
@@ -173,6 +180,7 @@ export function ShirtPage() {
   const navigate = useNavigate();
   const query = useShirt(id);
   const remove = useDeleteShirt();
+  const [show, setShow] = useState<{ mark: string } | null>(null);
 
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
@@ -206,7 +214,7 @@ export function ShirtPage() {
 
   return (
     <Layout>
-      <ShirtGallery key={shirt.id} shirt={shirt} />
+      <ShirtGallery key={shirt.id} shirt={shirt} show={show} />
       <Info>
         <div>
           <h1>{shirt.name}</h1>
@@ -229,7 +237,7 @@ export function ShirtPage() {
               </div>
             ))}
         </Specs>
-        <ShirtRecord shirt={shirt} />
+        <ShirtRecord shirt={shirt} onShow={shirt.model3d ? (mark) => setShow({ mark }) : undefined} />
         <Row>
           <Owner to={shirt.isMine ? '/perfil' : `/pessoas/${owner.id}`}>
             <Avatar person={owner} size={38} />
