@@ -10,8 +10,9 @@ export RESTIC_PASSWORD_FILE=$CONFIG/backup.senha RESTIC_CACHE_DIR=/var/cache/res
 
 como() { (cd "$CODIGO/server" && runuser -u cabide -- env HOME="$CASA" MONGOMS_DISABLE_POSTINSTALL=1 DOTENV_CONFIG_PATH="$CONFIG/env" "$@"); }
 no_ar() { for _ in $(seq 60); do curl -fs -m 3 localhost:4200/api/health >/dev/null && return; sleep 0.5; done; return 1; }
+# o "|| return 1" é preciso: dentro de um if, o set -e não vale
 construir() {
-  for P in client server; do como npm ci --prefix "$CODIGO/$P" --include=dev --no-audit --no-fund --loglevel=error; como npm run -s build --prefix "$CODIGO/$P"; done
+  for P in client server; do como npm ci --prefix "$CODIGO/$P" --include=dev --no-audit --no-fund --loglevel=error && como npm run -s build --prefix "$CODIGO/$P" || return 1; done
 }
 # $1: onde guardar; o resto vai para o restic
 guardar() {

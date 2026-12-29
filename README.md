@@ -60,7 +60,8 @@ não entra. Quem restaura noutra máquina cria um novo.
 ## No ar
 
 `tools/no-ar/cabide.sh ligar` põe uma cópia no ar a partir deste computador, e `render.yaml` com `tools/no-ar/nuvem.sh` hospeda de
-graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API entrega também o site
+graça: veja [tools/no-ar](tools/no-ar/README.md). Para um servidor próprio, `tools/servidor` instala tudo num Ubuntu limpo, com backup
+diário: veja [tools/servidor](tools/servidor/README.md). Em produção a API entrega também o site
 (`server/src/lib/site.ts`), e recusa subir com um `JWT_SECRET` fraco.
 
 ## Como funciona

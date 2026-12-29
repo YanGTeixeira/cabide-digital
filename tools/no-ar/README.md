@@ -1,6 +1,6 @@
 # Cabide no ar
 
-Duas formas, as duas sem custo. A primeira serve para testes rápidos; a segunda fica no ar sem depender do seu computador.
+Duas formas, as duas sem custo. A primeira serve para testes rápidos; a segunda fica no ar sem depender do seu computador. Para um servidor próprio, alugado ou o gratuito da Oracle, veja [tools/servidor](../servidor/README.md).
 
 ## 1. A partir deste computador
 
