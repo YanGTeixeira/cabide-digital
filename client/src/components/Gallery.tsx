@@ -111,8 +111,10 @@ const Plaque = styled.div`
   padding: 12px 14px;
   overflow-y: auto;
   border-radius: 2px;
-  /* cartão de museu: é claro também no tema escuro */
-  background: #f8f6f1;
+  /* cartão de museu: é claro também no tema escuro. Quase opaco de propósito:
+     com texto que rola e fundo 100% opaco, o Chromium deixa de desenhar um
+     pedaço da parede por cima da camisa */
+  background: rgba(248, 246, 241, 0.99);
   color: #1c2329;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
   font-size: var(--text-sm);
@@ -134,7 +136,7 @@ const Plaque = styled.div`
   @media (max-width: 720px) {
     align-self: auto;
     width: 88%;
-    max-height: calc(42% - 86px);
+    max-height: calc(42% - 76px);
     margin: 0;
   }
 `;
