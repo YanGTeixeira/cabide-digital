@@ -28,7 +28,8 @@ const Form = styled.form`
     gap: 16px;
   }
   .photo {
-    max-width: 150px;
+    display: block;
+    width: 170px;
   }
   .actions {
     display: flex;
@@ -94,6 +95,16 @@ export function WishForm({ wish, start, onDone }: { wish?: Wish; start?: Partial
   return (
     <Form onSubmit={submit} noValidate>
       <h2>{t(wish ? 'wishes.edit' : 'wishes.add')}</h2>
+      <div className="photo">
+        <PhotoInput
+          label={t('wishes.photo')}
+          hint={t('shirtForm.addPhoto')}
+          value={draft.photo}
+          onUploaded={([image]) => update({ photo: image.url })}
+          onRemove={() => update({ photo: null })}
+          onBusyChange={(delta) => setUploads((n) => n + delta)}
+        />
+      </div>
       <div>
         <Field label={t('shirtForm.team')}>
           <Input value={draft.team} maxLength={80} list="wish-teams" autoFocus={!draft.team} onChange={(e) => update({ team: e.target.value })} />
@@ -134,16 +145,6 @@ export function WishForm({ wish, start, onDone }: { wish?: Wish; start?: Partial
       <Field label={t('wishes.note')}>
         <Textarea value={draft.note} maxLength={500} placeholder={t('wishes.notePlaceholder')} onChange={(e) => update({ note: e.target.value })} style={{ minHeight: 80 }} />
       </Field>
-      <div className="photo">
-        <PhotoInput
-          label={t('wishes.photo')}
-          hint={t('shirtForm.addPhoto')}
-          value={draft.photo}
-          onUploaded={([image]) => update({ photo: image.url })}
-          onRemove={() => update({ photo: null })}
-          onBusyChange={(delta) => setUploads((n) => n + delta)}
-        />
-      </div>
       {error && <p role="alert">{error}</p>}
       <div className="actions">
         <Button $variant="solid" disabled={save.isPending || uploads > 0}>

@@ -85,6 +85,7 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
   veem um patrocinador apenas se puderem ver alguma camisa dele.
 - **Linha do tempo:** `client/src/pages/TimelinePage.tsx`, montada no navegador com as camisas que quem olha pode ver,
   um time por vez.
+- **Escudos:** a história do escudo de cada time (`Crest`), com imagem, ano ou década e fonte. O da época aparece em cada ano da linha do tempo.
 - **Camisas procuradas:** cada pessoa tem uma lista (`Wish`), fora de `shirts` para não entrar em contagem, 3D nem salas.
   A privacidade é da lista inteira (`wishVisibility`, em `User`), e o valor máximo só o dono recebe. "Consegui!" abre o
   cadastro preenchido e tira a camisa da lista depois de salvar.

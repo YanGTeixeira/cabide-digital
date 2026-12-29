@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, UploadedImage, User, Visibility, Wish, WishInput,
+  ChatMessage, Comment, Conversation, Crest, CrestInput, FeedFilter, FeedPost, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, UploadedImage, User, Visibility, Wish, WishInput,
 } from '@/types';
 
 import { shrink } from '@/utils/shrink';
@@ -126,6 +126,10 @@ export const createWish = (input: WishInput) => post<{ wish: Wish }>('/wishes', 
 export const updateWish = (id: string, input: WishInput) => put<{ wish: Wish }>(`/wishes/${id}`, input);
 export const setWishVisibility = (visibility: Visibility) => put<{ visibility: Visibility }>('/wishes/visibility', { visibility });
 export const deleteWish = (id: string) => del(`/wishes/${id}`);
+export const fetchCrests = (userId: string) => get<{ crests: Crest[] }>(`/users/${userId}/crests`);
+export const createCrest = (input: CrestInput) => post<{ crest: Crest }>('/crests', input);
+export const updateCrest = (id: string, input: CrestInput) => put<{ crest: Crest }>(`/crests/${id}`, input);
+export const deleteCrest = (id: string) => del(`/crests/${id}`);
 export const fetchSponsors = (userId: string) => get<{ sponsors: SponsorCard[] }>(`/users/${userId}/sponsors`);
 export const fetchSponsor = (userId: string, slug: string) => get<{ sponsor: Sponsor; owner: Person; shirts: ShirtSummary[] }>(`/users/${userId}/sponsors/${encodeURIComponent(slug)}`);
 export const saveSponsor = (slug: string, { name, text, story, media }: { name: string } & Partial<StoryInput>) =>

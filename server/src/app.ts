@@ -18,6 +18,7 @@ import { playersRouter } from './routes/players.js';
 import { profileRouter } from './routes/profile.js';
 import { roomsRouter } from './routes/rooms.js';
 import { shirtsRouter } from './routes/shirts.js';
+import { crestsRouter } from './routes/crests.js';
 import { sponsorsRouter } from './routes/sponsors.js';
 import { usersRouter } from './routes/users.js';
 import { wishesRouter } from './routes/wishes.js';
@@ -55,6 +56,7 @@ export function createApp() {
   app.use('/api/rooms', roomsRouter);
   app.use('/api/shirts', shirtsRouter);
   app.use('/api/sponsors', sponsorsRouter);
+  app.use('/api/crests', crestsRouter);
   app.use('/api/wishes', wishesRouter);
   app.use('/api/feed', feedRouter);
   app.use('/api/users', usersRouter);

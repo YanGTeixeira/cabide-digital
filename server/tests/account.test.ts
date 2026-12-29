@@ -35,6 +35,7 @@ it('apagar a conta leva tudo dela e não mexe no dos outros', async () => {
   await ana.post(`/messages/${bia.id}`).send({ text: 'Oi' }).expect(201);
   await ana.post('/rooms').send({ name: 'Sala', items: [{ shirt: mine.id }] }).expect(201);
   await ana.post('/wishes').send({ team: 'Avaí', type: 'Outros' }).expect(201);
+  await ana.post('/crests').send({ team: 'Avaí', year: 1923, photo: (await ana.image()).url }).expect(201);
   await ana.put('/sponsors/marca').send({ name: 'Marca', story: 'História' }).expect(200);
   await ana.post('/auth/delete-account').send({ current: 'errada' }).expect(403);
   await ana.post('/auth/delete-account').send({ current: 'segredo-1' }).expect(204);
@@ -50,6 +51,7 @@ it('apagar a conta leva tudo dela e não mexe no dos outros', async () => {
   expect(await mongoose.connection.db!.collection('rooms').countDocuments()).toBe(0);
   expect(await mongoose.connection.db!.collection('sponsors').countDocuments()).toBe(0);
   expect(await mongoose.connection.db!.collection('wishes').countDocuments()).toBe(0);
+  expect(await mongoose.connection.db!.collection('crests').countDocuments()).toBe(0);
 });
 
 it('recusa SVG disfarçado de foto e respeita o limite de fotos', async () => {

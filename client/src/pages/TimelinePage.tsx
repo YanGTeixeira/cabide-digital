@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled, { keyframes } from 'styled-components';
-import type { ShirtSummary, SponsorCard, Wish } from '@/types';
+import type { Crest, ShirtSummary, SponsorCard, Wish } from '@/types';
 import * as api from '@/utils/api';
 import { slug } from '@/utils/format';
 import { useT } from '@/contexts/LocaleContext';
 import { useUser } from '@/contexts/AuthContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
+import { useCrests } from '@/hooks/crests';
 import { useSponsors } from '@/hooks/sponsors';
 import { useWishes } from '@/hooks/wishes';
 import { useTitle } from '@/hooks/useTitle';
@@ -183,6 +184,28 @@ const Year = styled.div`
     }
   }
 `;
+/** O escudo da época; no ano da troca, o que saiu e o que entrou. */
+const Crests = styled.div`
+  display: flex;
+  justify-content: center;
+  margin: 0 0 28px;
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 8px;
+    border-radius: var(--radius);
+  }
+  a:hover {
+    background: var(--surface-2);
+  }
+  img {
+    width: 64px;
+    height: 72px;
+    object-fit: contain;
+  }
+`;
 const Shirts = styled.ul`
   display: flex;
   flex-wrap: wrap;
@@ -260,7 +283,7 @@ const Shirts = styled.ul`
   }
 `;
 
-function Line({ shirts, wishes, sponsors, owner, own }: { shirts: ShirtSummary[]; wishes: Wish[]; sponsors: SponsorCard[]; owner: string; own: boolean }) {
+function Line({ shirts, wishes, crests, sponsors, owner, own }: { shirts: ShirtSummary[]; wishes: Wish[]; crests: Crest[]; sponsors: SponsorCard[]; owner: string; own: boolean }) {
   const { t } = useT();
   // na URL: quem abre uma camisa e volta cai no mesmo time e ano
   const [params, setParams] = useSearchParams();
@@ -293,6 +316,8 @@ function Line({ shirts, wishes, sponsors, owner, own }: { shirts: ShirtSummary[]
   const at = Math.max(0, stops.findIndex((s) => params.has('ano') && s.year === Number(params.get('ano'))));
   const { year, shirts: current, wishes: wanted } = stops[at];
   const missing = own && team.key ? stops.flatMap((s, i) => (i && s.year && s.year - stops[i - 1].year <= LONG_GAP ? Array.from({ length: s.year - stops[i - 1].year - 1 }, (_, k) => stops[i - 1].year + k + 1) : [])) : [];
+  const ofTeam = crests.filter((c) => slug(c.team) === team.key && c.year <= year);
+  const worn = ofTeam.filter((c, i) => i === ofTeam.length - 1 || ofTeam[i + 1].year === year);
   const label = (y: number) => (y ? String(y) : t('timeline.noYear'));
 
   const go = (to: number) => {
@@ -377,6 +402,15 @@ function Line({ shirts, wishes, sponsors, owner, own }: { shirts: ShirtSummary[]
             <ArrowLeftIcon size={24} />
           </button>
         </Year>
+        {worn.length > 0 && (
+          <Crests>
+            <Link to={`/pessoas/${owner}/escudos`} aria-label={t('crests.ofYear', { year })}>
+              {worn.map((c) => (
+                <img key={c.id} src={api.mediaUrl(c.thumb)} alt="" />
+              ))}
+            </Link>
+          </Crests>
+        )}
         <Shirts key={`${team.key}/${year}`} data-stop data-one={(current.length === 1 && !wanted.length) || undefined}>
           {current.map((s) => {
             const on = sponsors.filter((x) => x.shirts.includes(s.id));
@@ -436,6 +470,7 @@ export function TimelinePage() {
   const person = useQuery({ queryKey: ['user', id], queryFn: () => api.fetchUser(id) });
   const shirts = useQuery({ queryKey: ['userShirts', id], queryFn: () => api.fetchUserShirts(id), select: (d) => d.shirts });
   const sponsors = useSponsors(id).data ?? [];
+  const crests = useCrests(id).data ?? [];
   const wishes = useWishes(id);
   const own = useUser().id === id;
   const { viewAs } = useViewAs();
@@ -454,7 +489,7 @@ export function TimelinePage() {
           </Link>
         </p>
       </PageHeader>
-      {shirts.data.length || wanted.length ? <Line shirts={shirts.data} wishes={wanted} sponsors={sponsors} owner={id} own={own && !viewAs} /> : <EmptyState>{t('timeline.empty')}</EmptyState>}
+      {shirts.data.length || wanted.length ? <Line shirts={shirts.data} wishes={wanted} crests={crests} sponsors={sponsors} owner={id} own={own && !viewAs} /> : <EmptyState>{t('timeline.empty')}</EmptyState>}
     </>
   );
 }

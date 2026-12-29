@@ -161,6 +161,20 @@ export interface Wish {
 }
 export type WishInput = Omit<Wish, 'id' | 'thumb'>;
 
+/** Um escudo que o time já usou. */
+export interface Crest {
+  id: string;
+  team: string;
+  year: number;
+  /** Só se sabe a década. */
+  decade: boolean;
+  text: string;
+  source: string;
+  photo: string;
+  thumb: string;
+}
+export type CrestInput = Omit<Crest, 'id' | 'thumb'>;
+
 /** Um patrocinador no museu de alguém; `years` e `shirts` vêm das camisas que quem olha pode ver. */
 export interface SponsorCard {
   slug: string;

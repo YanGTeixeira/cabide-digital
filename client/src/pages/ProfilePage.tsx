@@ -279,6 +279,7 @@ function Profile({ user, relationship, shirts }: { user: PublicUser; relationshi
         <Paths aria-label={t('rooms.museumOf', { name: user.name })}>
           {shirts.length > 0 && <ButtonLink to={`/pessoas/${user.id}/linha-do-tempo`}>{t('timeline.title')}</ButtonLink>}
           <ButtonLink to={`/pessoas/${user.id}/patrocinadores`}>{t('record.sponsors')}</ButtonLink>
+          <ButtonLink to={`/pessoas/${user.id}/escudos`}>{t('crests.title')}</ButtonLink>
           <ButtonLink to={`/pessoas/${user.id}/procuradas`}>{t('wishes.title')}</ButtonLink>
         </Paths>
       )}

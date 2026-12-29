@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { Comment } from '../models/Comment.js';
+import { Crest } from '../models/Crest.js';
 import { Friendship } from '../models/Friendship.js';
 import { Image, discardImages } from '../models/Image.js';
 import { Message } from '../models/Message.js';
@@ -18,6 +19,7 @@ export async function deleteAccount(userId: string) {
   await Room.deleteMany({ owner: userId });
   await Sponsor.deleteMany({ owner: userId });
   await Wish.deleteMany({ owner: userId });
+  await Crest.deleteMany({ owner: userId });
   await Shirt.deleteMany({ owner: userId });
   await Comment.deleteMany({ shirt: { $in: shirts } });
   const left = await Comment.aggregate<{ _id: Types.ObjectId; n: number }>([{ $match: { author: new Types.ObjectId(userId) } }, { $group: { _id: '$shirt', n: { $sum: 1 } } }]);
