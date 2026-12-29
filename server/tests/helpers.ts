@@ -30,7 +30,7 @@ export function setup() {
 
   let n = 0;
   async function user(name = 'Pessoa') {
-    const res = await request(ctx.app).post('/api/auth/register').send({ name, email: `p${n++}@teste.com`, password: 'segredo1' }).expect(201);
+    const res = await request(ctx.app).post('/api/auth/register').send({ name, email: `p${n++}@teste.com`, password: 'segredo-1' }).expect(201);
     const auth = { Authorization: `Bearer ${res.body.token}` };
     const id = res.body.user.id as string;
     const call = (method: 'get' | 'post' | 'put' | 'delete') => (url: string) => request(ctx.app)[method](`/api${url}`).set(auth);

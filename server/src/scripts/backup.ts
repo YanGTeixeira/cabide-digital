@@ -19,13 +19,13 @@ import { once } from 'node:events';
 import { promisify } from 'node:util';
 import mongoose from 'mongoose';
 import { connectDB } from '../db.js';
-import { toolsDir } from '../lib/model3d.js';
+import { workRoot } from '../lib/model3d.js';
 import { uploadDir } from '../lib/storage.js';
 
 const run = promisify(execFile);
 const { EJSON } = mongoose.mongo.BSON;
 const FORMAT = 1;
-const folders = () => ({ fotos: uploadDir(), golas: path.join(toolsDir(), 'trabalho') });
+const folders = () => ({ fotos: uploadDir(), golas: workRoot() });
 
 interface Summary {
   format: number;

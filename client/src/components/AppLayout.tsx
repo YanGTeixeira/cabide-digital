@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
@@ -6,7 +6,7 @@ import * as api from '@/utils/api';
 import { LOCALES } from '@/i18n/translations';
 import { useAuth, useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
-import { Avatar, ButtonLink } from '@/components/ui';
+import { Avatar, ButtonLink, Loading } from '@/components/ui';
 import { ViewAsBar } from '@/components/ViewAsBar';
 import { BuildingIcon, ChatIcon, HangerIcon, LayersIcon, LogOutIcon, PlusIcon, ShirtIcon, UserIcon, UsersIcon } from '@/components/icons';
 
@@ -113,7 +113,7 @@ const Badge = styled.span`
   }
 `;
 const AddLink = styled(ButtonLink)`
-  @media (max-width: 820px) {
+  @media (max-width: 960px) {
     width: 42px;
     padding: 0;
     span {
@@ -281,7 +281,9 @@ export function AppLayout() {
       </Bar>
       <ViewAsBar />
       <Main>
-        <Outlet />
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </Main>
       <ScrollRestoration />
     </>

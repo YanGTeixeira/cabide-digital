@@ -10,6 +10,8 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
+  /** Entra de novo com a senha nova: os outros aparelhos saem, este continua. */
+  changePassword: (current: string, password: string) => Promise<void>;
   updateUser: (user: User) => void;
 }
 
@@ -48,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       retry: restore,
       updateUser: setUser,
+      changePassword: async (current: string, password: string) => api.setToken((await api.changePassword(current, password)).token),
       login: async (email: string, password: string) => start(await api.login(email, password)),
       register: async (name: string, email: string, password: string) => start(await api.register(name, email, password)),
     };

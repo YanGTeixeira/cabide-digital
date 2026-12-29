@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { Friendship, pairKey, relationshipBetween } from '../models/Friendship.js';
 import { User, toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
+import { byUser, limiter } from '../lib/limits.js';
 import { badRequest, notFound } from '../lib/errors.js';
 
 export const friendsRouter = Router();
@@ -27,9 +28,9 @@ friendsRouter.get('/', async (req, res) => {
 });
 
 /** Envia um pedido — ou aceita, se a outra pessoa já tinha pedido antes. */
-friendsRouter.put('/:userId', async (req, res) => {
+friendsRouter.put('/:userId', limiter({ minutes: 60, limit: 100, by: byUser }), async (req, res) => {
   const me = req.userId;
-  const other = req.params.userId;
+  const other = req.params.userId as string;
   if (other === me) throw badRequest('Você não pode adicionar a si mesmo.');
   if (!(await User.exists({ _id: other }))) throw notFound('Usuário não encontrado.');
 

@@ -6,6 +6,7 @@ import { Shirt, visibleTo } from '../models/Shirt.js';
 import type { Viewer } from '../models/Friendship.js';
 import { toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
+import { byUser, limiter } from '../lib/limits.js';
 import { notFound } from '../lib/errors.js';
 
 export const commentsRouter = Router({ mergeParams: true });
@@ -39,7 +40,7 @@ commentsRouter.get('/', async (req, res) => {
   res.json({ comments: comments.map((c) => serialize(c, req.viewerId, shirt.owner.toString())) });
 });
 
-commentsRouter.post('/', async (req, res) => {
+commentsRouter.post('/', limiter({ minutes: 10, limit: 60, by: byUser }), async (req, res) => {
   const { shirtId } = req.params as { shirtId: string };
   const { text } = CommentBody.parse(req.body);
   const shirt = await findVisibleShirt(shirtId, req);

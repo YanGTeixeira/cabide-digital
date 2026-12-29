@@ -13,7 +13,7 @@ import { toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { optionalDate, text } from '../lib/text.js';
-import { canAdjustNeck, forgetSide, model3dEnabled, queueModel3d, readNeck, removeModel3d, saveNeck } from '../lib/model3d.js';
+import { canAdjustNeck, model3dEnabled, photosChanged, queueModel3d, readNeck, removeModel3d, saveNeck } from '../lib/model3d.js';
 
 export const shirtsRouter = Router();
 shirtsRouter.use(requireAuth);
@@ -109,6 +109,7 @@ shirtsRouter.get('/', async (req, res) => {
 });
 
 shirtsRouter.post('/', async (req, res) => {
+  if ((await Shirt.countDocuments({ owner: req.userId })) >= 1000) throw badRequest('São no máximo 1000 camisas por conta.');
   const data = toColumns(CreateBody.parse(req.body));
   const images = allImages({ front: data.front!, back: data.back ?? null, gallery: data.gallery ?? [], autographs: data.autographs ?? [], points: data.points ?? [], receipts: data.receipts ?? [] });
   await assertMatches(data.matches);
@@ -156,11 +157,7 @@ shirtsRouter.put('/:id', async (req, res) => {
   await shirt.save();
   await attachImages(added);
   await discardImages(before.filter((u) => !after.includes(u)));
-  if (model3dEnabled()) {
-    if (old.front !== shirt.front) await forgetSide(shirt.id, 'f');
-    if (old.back !== shirt.back) await forgetSide(shirt.id, 'b');
-    if (JSON.stringify(old) !== JSON.stringify(photosOf(shirt))) queueModel3d(photosOf(shirt));
-  }
+  await photosChanged(old, photosOf(shirt));
   res.json({ shirt: await ownDetail(shirt, req.userId) });
 });
 
@@ -168,7 +165,12 @@ shirtsRouter.delete('/:id', async (req, res) => {
   const shirt = await Shirt.findOneAndDelete({ _id: req.params.id, owner: req.userId });
   if (!shirt) throw notFound('Camisa não encontrada.');
   const hung = (await Room.find({ 'items.shirt': shirt._id }, 'items').lean()).flatMap((r) => r.items.filter((i) => i.shirt.equals(shirt._id)));
-  await Promise.all([Comment.deleteMany({ shirt: shirt._id }), Room.updateMany({ 'items.shirt': shirt._id }, { $pull: { items: { shirt: shirt._id } } }), discardImages([...allImages(shirt), ...roomPhotos(hung)]), removeModel3d(shirt.id)]);
+  await Promise.all([
+    Comment.deleteMany({ shirt: shirt._id }),
+    Room.updateMany({ 'items.shirt': shirt._id }, { $pull: { items: { shirt: shirt._id } } }),
+    discardImages([...allImages(shirt), ...roomPhotos(hung)]),
+    removeModel3d(shirt.id),
+  ]);
   res.status(204).end();
 });
 

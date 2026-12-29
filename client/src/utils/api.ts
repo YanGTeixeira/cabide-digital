@@ -2,6 +2,8 @@ import type {
   ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, StoryInput, UploadedImage, User,
 } from '@/types';
 
+import { shrink } from '@/utils/shrink';
+
 const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 const MEDIA_BASE = API_URL.replace(/\/api$/, '');
 const TOKEN_KEY = 'cabide:token';
@@ -53,7 +55,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401 && token) onSessionExpired();
+    if (res.status === 401 && token && token === getToken()) onSessionExpired();
     // o proxy do Vite responde 5xx sem JSON quando a API está fora do ar
     throw new ApiError(data?.error || `Erro ${res.status}`, res.status, data?.code || (res.status >= 500 ? 'offline' : 'internal'));
   }
@@ -68,12 +70,14 @@ const del = <T = void>(path: string) => request<T>('DELETE', path);
 type Session = { token: string; user: User };
 export const register = (name: string, email: string, password: string) => post<Session>('/auth/register', { name, email, password });
 export const login = (email: string, password: string) => post<Session>('/auth/login', { email, password });
+export const changePassword = (current: string, password: string) => put<Session>('/auth/password', { current, password });
+export const deleteAccount = (current: string) => post<void>('/auth/delete-account', { current });
 export const fetchMe = () => get<{ user: User }>('/auth/me');
 
 export type ProfilePatch = Partial<Pick<User, 'name' | 'age' | 'location' | 'bio' | 'teams' | 'avatar'>>;
 export const updateProfile = (patch: ProfilePatch) => put<{ user: User }>('/profile', patch);
 
-export const uploadImage = (file: File) => post<UploadedImage>('/images', file);
+export const uploadImage = async (file: File) => post<UploadedImage>('/images', await shrink(file));
 
 export const fetchShirts = () => get<{ shirts: ShirtSummary[] }>('/shirts');
 export const fetchShirt = (id: string) => get<{ shirt: Shirt; owner: Person }>(`/shirts/${id}`);

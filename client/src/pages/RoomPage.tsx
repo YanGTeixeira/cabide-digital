@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { WALLS } from '@/utils/rooms';
 import { useT } from '@/contexts/LocaleContext';
+import { useTitle } from '@/hooks/useTitle';
 import { useRoom } from '@/hooks/rooms';
 import { ErrorState, Loading } from '@/components/ui';
 
@@ -18,6 +19,10 @@ const Hall = styled.div`
     height: max(480px, calc(100dvh - var(--nav-height) - var(--preview) - 60px - env(safe-area-inset-bottom)));
     margin-top: -20px;
     margin-bottom: calc(-1 * (var(--nav-height) + 48px + env(safe-area-inset-bottom)) + 60px);
+  }
+  /* celular deitado: cabe inteira, porque o dedo na sala não rola a página */
+  @media (max-height: 520px) and (min-width: 560px) {
+    height: max(260px, calc(100dvh - var(--nav-height) - var(--preview) - 1px));
   }
 `;
 const Signs = styled.nav`
@@ -46,6 +51,7 @@ export function RoomPage() {
   const { id } = useParams();
   const { t } = useT();
   const query = useRoom(id);
+  useTitle(query.data?.room.name);
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
   const { room, owner, next } = query.data;

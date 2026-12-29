@@ -38,6 +38,10 @@ const Switch = styled.div`
   margin: 22px 0 32px;
   color: var(--ink-2);
 
+  p {
+    margin-top: 14px;
+    font-size: var(--text-sm);
+  }
   button {
     padding: 0;
     border: 0;
@@ -48,6 +52,9 @@ const Switch = styled.div`
     text-underline-offset: 3px;
   }
 `;
+
+/** Quem chega por um QR Code ou link de camisa, sala ou pessoa cai nela depois de entrar. */
+const LINK = /^\/(camisas|salas|pessoas|jogos|jogadores)\/[^/]+$/;
 
 export function AuthPage() {
   const { login, register } = useAuth();
@@ -78,7 +85,7 @@ export function AuthPage() {
       <Card>
         <HangerIcon size={52} />
         <h1>{t('app.name')}</h1>
-        <p>{t('app.tagline')}</p>
+        <p>{t(LINK.test(location.pathname) ? 'auth.toOpenLink' : 'app.tagline')}</p>
         <form onSubmit={handleSubmit}>
           {!isLogin && (
             <Field label={t('auth.name')}>
@@ -94,7 +101,7 @@ export function AuthPage() {
               value={form.password}
               onChange={(e) => set({ password: e.target.value })}
               required
-              minLength={isLogin ? undefined : 6}
+              minLength={isLogin ? undefined : 8}
               autoComplete={isLogin ? 'current-password' : 'new-password'}
             />
           </Field>
@@ -113,6 +120,7 @@ export function AuthPage() {
           >
             {t(isLogin ? 'auth.register' : 'auth.login')}
           </button>
+          <p>{t(isLogin ? 'auth.forgot' : 'auth.notice')}</p>
         </Switch>
         <FilterBar role="group" aria-label={t('nav.language')}>
           {LOCALES.map((l) => (

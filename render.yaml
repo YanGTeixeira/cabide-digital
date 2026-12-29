@@ -1,0 +1,31 @@
+# Receita do Render (plano gratuito): site e API no mesmo endereço, banco e fotos no MongoDB Atlas.
+# Passo a passo em tools/no-ar/README.md.
+services:
+  - type: web
+    name: cabide-digital
+    runtime: node
+    plan: free
+    region: virginia # deixe o banco do Atlas na mesma região (AWS us-east-1)
+    branch: main
+    buildCommand: npm ci --include=dev --prefix client && npm run build --prefix client && npm ci --include=dev --prefix server && npm run build --prefix server
+    startCommand: cd server && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGOMS_DISABLE_POSTINSTALL # o Mongo dos testes não é usado aqui
+        value: "1"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: STORAGE
+        value: mongo
+      - key: MODEL3D
+        value: remoto
+      - key: MAX_PHOTOS
+        value: "600"
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip

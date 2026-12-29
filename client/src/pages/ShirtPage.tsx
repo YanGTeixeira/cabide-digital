@@ -8,6 +8,7 @@ import { getRarity } from '@/utils/shirtHelpers';
 import type { TKey } from '@/i18n/translations';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
+import { useTitle } from '@/hooks/useTitle';
 import { useDeleteShirt, useShirt } from '@/hooks/shirts';
 import { Avatar, Button, ButtonLink, ErrorState, Loading } from '@/components/ui';
 import { Comments } from '@/components/Comments';
@@ -182,6 +183,7 @@ export function ShirtPage() {
   const { confirm, notify } = useFeedback();
   const navigate = useNavigate();
   const query = useShirt(id);
+  useTitle(query.data?.shirt.name);
   const remove = useDeleteShirt();
   const [qr, setQr] = useState(false);
   const [poster, setPoster] = useState(false);

@@ -2,8 +2,11 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
+import mongoose from 'mongoose';
 import { errorHandler, notFound } from './lib/errors.js';
-import { UPLOAD_PREFIX, uploadDir } from './lib/storage.js';
+import { limiter } from './lib/limits.js';
+import { CONTENT_POLICY, hasSite, siteRouter } from './lib/site.js';
+import { UPLOAD_PREFIX, serveUploads } from './lib/storage.js';
 import { authRouter } from './routes/auth.js';
 import { commentsRouter } from './routes/comments.js';
 import { feedRouter } from './routes/feed.js';
@@ -19,18 +22,31 @@ import { usersRouter } from './routes/users.js';
 
 export function createApp() {
   const app = express();
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } })); // o client carrega as fotos de outra porta
+  app.disable('x-powered-by');
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' }, // o client pode carregar as fotos de outra porta
+      contentSecurityPolicy: CONTENT_POLICY,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' }, // sem isso o YouTube recusa o vídeo
+    })
+  );
+  // versão de testes: fora dos buscadores
+  app.use((_req, res, next) => {
+    res.set('X-Robots-Tag', 'noindex');
+    next();
+  });
   app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
   app.use(compression());
 
-  // o nome do arquivo é único e nunca muda de conteúdo: pode ficar em cache pra sempre
-  app.use(UPLOAD_PREFIX, express.static(uploadDir(), { immutable: true, maxAge: '1y', index: false }));
+  app.use(UPLOAD_PREFIX, ...serveUploads());
 
+  app.get('/api/health', (_req, res) => {
+    const ok = mongoose.connection.readyState === 1;
+    res.status(ok ? 200 : 503).json({ ok });
+  });
+  app.use('/api', limiter({ minutes: 1, limit: 400 }));
   app.use('/api/images', imagesRouter);
   app.use(express.json({ limit: '400kb' }));
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
-  });
   app.use('/api/auth', authRouter);
   app.use('/api/profile', profileRouter);
   app.use('/api/shirts/:shirtId/comments', commentsRouter);
@@ -43,6 +59,7 @@ export function createApp() {
   app.use('/api/messages', messagesRouter);
   app.use('/api/players', playersRouter);
 
+  if (hasSite()) app.use(siteRouter());
   app.use(() => {
     throw notFound('Rota não encontrada.');
   });

@@ -57,11 +57,18 @@ npm run restore -- arquivo.tar.gz    # devolve tudo num banco e em pastas vazias
 O arquivo tem dados pessoais: guarde em lugar privado e, de preferência, fora deste computador. O `.env`
 não entra. Quem restaura noutra máquina cria um novo.
 
+## No ar
+
+`tools/no-ar/cabide.sh ligar` põe uma cópia no ar a partir deste computador, e `render.yaml` serve para hospedar de
+graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API entrega também o site
+(`server/src/lib/site.ts`), e recusa subir com um `JWT_SECRET` fraco.
+
 ## Como funciona
 
 - **Fotos:** ficam em `server/uploads/`, em WebP, com uma versão grande e uma miniatura. As listas só
-  carregam miniaturas. Fotos enviadas e nunca usadas são apagadas depois de 24 horas. Para usar S3 ou
-  R2, basta trocar `server/src/lib/storage.ts`. O `npm run backup` já inclui essa pasta.
+  carregam miniaturas. Fotos enviadas e nunca usadas são apagadas depois de 24 horas. Com
+  `STORAGE=mongo` elas moram no banco e a pasta vira cache (`server/src/lib/storage.ts`). O `npm run backup` inclui os
+  dois casos.
 - **Visibilidade:** cada camisa ou sala é pública, só para amigos ou privada. A regra fica em `visibleTo`
   (`server/src/models/Shirt.ts`), e toda leitura de coisa de outra pessoa deve passar por ela.
 - **Ficha da camisa:** assinaturas, jogos, procedência e valores são opcionais. Procedência, valores e
@@ -84,6 +91,10 @@ não entra. Quem restaura noutra máquina cria um novo.
 - **QR Code:** cada camisa tem o seu, com o endereço `/camisas/<id>`. Como ele vai impresso, essa rota não pode
   mudar. Em produção, defina `VITE_PUBLIC_URL` no client.
 - **Jogos:** são de todos. Mandante, visitante e data identificam o jogo, e só quem cadastrou corrige.
+- **Contas:** trocar a senha derruba os outros logins (`session`, em `User.ts`). Apagar a conta leva tudo que é dela
+  (`server/src/lib/account.ts`): quem criar uma coleção nova com dados de alguém precisa incluí-la ali.
+- **Limites:** ficam em `server/src/lib/limits.ts`. Atrás de um proxy, defina `CLIENT_IP_HEADER`, senão todo mundo
+  parece vir do mesmo endereço.
 - **Erros:** o Express 5 encaminha qualquer falha para `server/src/lib/errors.ts`. As respostas de erro
   trazem um `code`, que o client traduz.
 - **Idiomas:** português, inglês e espanhol. O português é a referência: uma chave que falte nos outros
@@ -93,7 +104,7 @@ não entra. Quem restaura noutra máquina cria um novo.
 
 - Os arquivos de foto têm endereço aleatório, mas não exigem login: quem tiver o link direto de uma foto
   consegue abri-la, mesmo que a camisa seja privada.
-- Sem verificação de e-mail nem recuperação de senha.
+- Sem verificação de e-mail. Quem esquece a senha pede uma provisória (`npm run password -- email`).
 - O token de login fica no `localStorage`.
 - As mensagens chegam por consulta periódica, não em tempo real.
 - A raridade é estimada só pelo ano.

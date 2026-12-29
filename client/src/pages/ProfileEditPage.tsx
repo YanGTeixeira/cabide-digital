@@ -7,6 +7,7 @@ import { useAuth, useUser } from '@/contexts/AuthContext';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { Button, Field, Input, Panel, Textarea } from '@/components/ui';
+import { AccountPanel } from '@/components/AccountPanel';
 import { PhotoInput } from '@/components/PhotoInput';
 
 const Form = styled.form`
@@ -62,43 +63,46 @@ export function ProfileEditPage() {
   }
 
   return (
-    <Form onSubmit={handleSubmit}>
-      <h1>{t('profileEdit.title')}</h1>
-      <Panel>
-        <Photo>
-          <PhotoInput
-            label={t('profile.changePhoto')}
-            hint={t('shirtForm.addPhoto')}
-            value={avatar === undefined ? user.avatar : avatar}
-            onUploaded={([image]) => setAvatar(image.url)}
-            onRemove={() => setAvatar(null)}
-            onBusyChange={(d) => setUploads((n) => n + d)}
-          />
-        </Photo>
-        <Field label={t('profileEdit.name')}>
-          <Input {...text('name')} required maxLength={80} />
-        </Field>
-        <Field label={t('profileEdit.age')}>
-          <Input {...text('age')} type="number" inputMode="numeric" min={1} max={120} />
-        </Field>
-        <Field label={t('profileEdit.location')}>
-          <Input {...text('location')} maxLength={120} placeholder={t('profileEdit.locationPlaceholder')} />
-        </Field>
-        <Field label={t('profileEdit.bio')}>
-          <Textarea {...text('bio')} maxLength={1000} placeholder={t('profileEdit.bioPlaceholder')} />
-        </Field>
-        <Field label={t('profileEdit.teams')}>
-          <Input {...text('teams')} maxLength={300} placeholder={t('profileEdit.teamsPlaceholder')} />
-        </Field>
-      </Panel>
-      <Footer>
-        <Button type="button" $variant="quiet" onClick={() => navigate(-1)}>
-          {t('common.cancel')}
-        </Button>
-        <Button $variant="solid" disabled={save.isPending || uploads > 0}>
-          {save.isPending ? t('common.saving') : t('common.save')}
-        </Button>
-      </Footer>
-    </Form>
+    <>
+      <Form onSubmit={handleSubmit}>
+        <h1>{t('profileEdit.title')}</h1>
+        <Panel>
+          <Photo>
+            <PhotoInput
+              label={t('profile.changePhoto')}
+              hint={t('shirtForm.addPhoto')}
+              value={avatar === undefined ? user.avatar : avatar}
+              onUploaded={([image]) => setAvatar(image.url)}
+              onRemove={() => setAvatar(null)}
+              onBusyChange={(d) => setUploads((n) => n + d)}
+            />
+          </Photo>
+          <Field label={t('profileEdit.name')}>
+            <Input {...text('name')} required maxLength={80} />
+          </Field>
+          <Field label={t('profileEdit.age')}>
+            <Input {...text('age')} type="number" inputMode="numeric" min={1} max={120} />
+          </Field>
+          <Field label={t('profileEdit.location')}>
+            <Input {...text('location')} maxLength={120} placeholder={t('profileEdit.locationPlaceholder')} />
+          </Field>
+          <Field label={t('profileEdit.bio')}>
+            <Textarea {...text('bio')} maxLength={1000} placeholder={t('profileEdit.bioPlaceholder')} />
+          </Field>
+          <Field label={t('profileEdit.teams')}>
+            <Input {...text('teams')} maxLength={300} placeholder={t('profileEdit.teamsPlaceholder')} />
+          </Field>
+        </Panel>
+        <Footer>
+          <Button type="button" $variant="quiet" onClick={() => navigate(-1)}>
+            {t('common.cancel')}
+          </Button>
+          <Button $variant="solid" disabled={save.isPending || uploads > 0}>
+            {save.isPending ? t('common.saving') : t('common.save')}
+          </Button>
+        </Footer>
+      </Form>
+      <AccountPanel />
+    </>
   );
 }

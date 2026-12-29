@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { HttpError } from '../lib/errors.js';
+import { User, type UserDoc } from '../models/User.js';
 
 declare global {
   namespace Express {
@@ -21,18 +22,24 @@ function secret(): string {
   return value;
 }
 
-export const signToken = (userId: string) => jwt.sign({ sub: userId }, secret(), { expiresIn: '30d' });
+export const signToken = (user: Pick<UserDoc, '_id' | 'session'>) => jwt.sign({ sub: user._id.toString(), s: user.session ?? 0 }, secret(), { expiresIn: '30d' });
 
-export function requireAuth(req: Request, _res: Response, next: NextFunction) {
+export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) throw new HttpError(401, 'unauthenticated', 'Faça login novamente.');
   const key = secret();
+  const expired = new HttpError(401, 'unauthenticated', 'Sessão expirada. Faça login novamente.');
+  let claims: { sub: string; s?: number };
   try {
-    req.userId = (jwt.verify(token, key) as { sub: string }).sub;
+    claims = jwt.verify(token, key, { algorithms: ['HS256'] }) as typeof claims;
   } catch {
-    throw new HttpError(401, 'unauthenticated', 'Sessão expirada. Faça login novamente.');
+    throw expired;
   }
+  // conta apagada ou senha trocada: o login antigo não vale mais
+  const user = await User.findById(claims.sub, 'session').lean();
+  if (!user || (user.session ?? 0) !== (claims.s ?? 0)) throw expired;
+  req.userId = claims.sub;
   const as = req.method === 'GET' ? req.get('X-View-As') : undefined;
   req.viewAs = as === 'public' || as === 'friends' ? as : null;
   req.viewerId = req.viewAs ? '' : req.userId;

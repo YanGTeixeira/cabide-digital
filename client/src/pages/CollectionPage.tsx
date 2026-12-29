@@ -149,9 +149,12 @@ export function CollectionPage() {
       {total === 0 ? (
         <EmptyState
           action={
-            <ButtonLink to="/camisas/nova" $variant="solid">
-              {t('nav.addShirt')}
-            </ButtonLink>
+            <>
+              <ButtonLink to="/camisas/nova" $variant="solid">
+                {t('nav.addShirt')}
+              </ButtonLink>
+              <ButtonLink to="/feed">{t('collection.seeOthers')}</ButtonLink>
+            </>
           }
         >
           {t('collection.empty')}

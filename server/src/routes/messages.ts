@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Message, type MessageDoc } from '../models/Message.js';
 import { User, toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
+import { byUser, limiter } from '../lib/limits.js';
 import { badRequest, notFound } from '../lib/errors.js';
 
 export const messagesRouter = Router();
@@ -85,9 +86,9 @@ const MessageBody = z.object({
   text: z.string('Escreva uma mensagem.').trim().min(1, 'Escreva uma mensagem.').max(2000, 'Use no máximo 2000 caracteres.'),
 });
 
-messagesRouter.post('/:userId', async (req, res) => {
+messagesRouter.post('/:userId', limiter({ minutes: 10, limit: 120, by: byUser }), async (req, res) => {
   const me = req.userId;
-  const other = req.params.userId;
+  const other = req.params.userId as string;
   const { text } = MessageBody.parse(req.body);
   if (other === me) throw badRequest('Não dá pra mandar mensagem pra você mesmo.');
   if (!(await User.exists({ _id: other }))) throw notFound('Usuário não encontrado.');

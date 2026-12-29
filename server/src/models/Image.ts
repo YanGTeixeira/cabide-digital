@@ -29,6 +29,12 @@ export async function assertOwnImages(owner: string, urls: string[]) {
   if (count !== unique.length) throw badRequest('Foto inválida. Envie a imagem novamente.', 'bad_image');
 }
 
+/** Limite de fotos por conta (MAX_PHOTOS), pro espaço gratuito dar pra todo mundo. */
+export async function assertRoomFor(owner: string) {
+  const max = Number(process.env.MAX_PHOTOS) || 0;
+  if (max && (await Image.countDocuments({ owner })) >= max) throw badRequest(`Você chegou ao limite de ${max} fotos desta versão de testes.`, 'photo_limit');
+}
+
 /** Como `assertOwnImages`, mas a foto não pode estar em uso: quem a apaga depois não leva a de outro lugar junto. */
 export async function assertFreshImages(owner: string, urls: string[]) {
   if (urls.length && (await Image.countDocuments({ owner, attached: false, url: { $in: urls } })) !== urls.length)

@@ -13,7 +13,9 @@ import { Button, IconButton } from '@/components/ui';
 import { ArrowLeftIcon, LockIcon, TurnIcon } from '@/components/icons';
 import { StoryPanel } from '@/components/StoryPanel';
 
-const NARROW = '(max-width: 820px)';
+const NARROW = '(max-width: 820px) and (min-height: 521px), (max-width: 559px)';
+/** Celular deitado: pouca altura, então o texto fica ao lado, e não embaixo. */
+const LYING = '(max-height: 520px) and (min-width: 560px)';
 
 const Stage = styled.div`
   position: relative;
@@ -81,6 +83,14 @@ const Card = styled.div`
     max-height: 40%;
     padding: 14px 16px;
   }
+  @media ${LYING} {
+    right: 12px;
+    bottom: 12px;
+    gap: 6px;
+    width: min(320px, 42%);
+    max-height: calc(100% - 24px);
+    padding: 14px 16px;
+  }
 `;
 const Walk = styled.div`
   position: absolute;
@@ -113,6 +123,10 @@ const Walk = styled.div`
   }
   @media ${NARROW} {
     bottom: 16px;
+  }
+  @media ${LYING} {
+    right: 45%;
+    bottom: 12px;
   }
 `;
 const Side = styled.aside`

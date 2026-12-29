@@ -12,6 +12,8 @@
     "seed": "tsx src/scripts/seed.ts",
     "migrate": "tsx src/scripts/migrate-photos.ts",
     "3d": "tsx src/scripts/models3d.ts",
+    "publish-data": "tsx src/scripts/publish-data.ts",
+    "password": "tsx src/scripts/password.ts",
     "backup": "tsx src/scripts/backup.ts backup",
     "restore": "tsx src/scripts/backup.ts restore"
   },

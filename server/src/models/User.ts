@@ -6,6 +6,7 @@ export interface UserDoc {
   name: string;
   email: string;
   passwordHash: string;
+  session: number; // sobe quando a senha muda, e os logins antigos param de valer
   age: string;
   location: string;
   bio: string;
@@ -19,6 +20,7 @@ const UserSchema = new Schema<UserDoc>(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
+    session: { type: Number, default: 0 },
     age: { type: String, default: '' },
     location: { type: String, default: '' },
     bio: { type: String, default: '' },

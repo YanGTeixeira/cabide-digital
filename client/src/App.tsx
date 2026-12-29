@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { ApiError } from '@/utils/api';
@@ -7,19 +8,22 @@ import { LocaleProvider } from '@/contexts/LocaleContext';
 import { ViewAsProvider } from '@/contexts/ViewAsContext';
 import { AppLayout } from '@/components/AppLayout';
 import { ErrorState, Loading } from '@/components/ui';
+import { Crash } from '@/components/Crash';
 import { AuthPage } from '@/pages/AuthPage';
 import { CollectionPage } from '@/pages/CollectionPage';
-import { FeedPage } from '@/pages/FeedPage';
-import { FriendsPage } from '@/pages/FriendsPage';
-import { MatchPage } from '@/pages/MatchPage';
-import { MessagesPage } from '@/pages/MessagesPage';
-import { PlayerPage } from '@/pages/PlayerPage';
-import { ProfileEditPage } from '@/pages/ProfileEditPage';
-import { ProfilePage } from '@/pages/ProfilePage';
-import { RoomFormPage } from '@/pages/RoomFormPage';
-import { RoomPage } from '@/pages/RoomPage';
-import { ShirtFormPage } from '@/pages/ShirtFormPage';
-import { ShirtPage } from '@/pages/ShirtPage';
+
+// cada tela só é baixada quando alguém entra nela; a coleção é a primeira e vem junto
+const MatchPage = lazy(() => import('@/pages/MatchPage').then((m) => ({ default: m.MatchPage })));
+const FeedPage = lazy(() => import('@/pages/FeedPage').then((m) => ({ default: m.FeedPage })));
+const FriendsPage = lazy(() => import('@/pages/FriendsPage').then((m) => ({ default: m.FriendsPage })));
+const MessagesPage = lazy(() => import('@/pages/MessagesPage').then((m) => ({ default: m.MessagesPage })));
+const PlayerPage = lazy(() => import('@/pages/PlayerPage').then((m) => ({ default: m.PlayerPage })));
+const ProfileEditPage = lazy(() => import('@/pages/ProfileEditPage').then((m) => ({ default: m.ProfileEditPage })));
+const ProfilePage = lazy(() => import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const RoomFormPage = lazy(() => import('@/pages/RoomFormPage').then((m) => ({ default: m.RoomFormPage })));
+const RoomPage = lazy(() => import('@/pages/RoomPage').then((m) => ({ default: m.RoomPage })));
+const ShirtFormPage = lazy(() => import('@/pages/ShirtFormPage').then((m) => ({ default: m.ShirtFormPage })));
+const ShirtPage = lazy(() => import('@/pages/ShirtPage').then((m) => ({ default: m.ShirtPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,6 +38,7 @@ const queryClient = new QueryClient({
 const router = createBrowserRouter([
   {
     element: <AppLayout />,
+    errorElement: <Crash />,
     children: [
       { path: '/colecao', element: <CollectionPage /> },
       { path: '/camisas/nova', element: <ShirtFormPage key="new" /> },
