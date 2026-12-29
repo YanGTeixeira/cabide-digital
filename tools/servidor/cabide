@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Cuida do Cabide neste servidor. Uso: cabide estado | atualizar | backup | restaurar | dominio <endereço> [outros…]
+#   | backup-fora | senha <email> | registro | arquivo <pasta> | receber <arquivo>
+# Veja tools/servidor/README.md.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+CASA=/opt/cabide; CODIGO=$CASA/codigo; DADOS=/var/lib/cabide; CONFIG=/etc/cabide
+FORA=$CONFIG/backup-fora.env
+export RESTIC_PASSWORD_FILE=$CONFIG/backup.senha RESTIC_CACHE_DIR=/var/cache/restic
+
+como() { (cd "$CODIGO/server" && runuser -u cabide -- env HOME="$CASA" MONGOMS_DISABLE_POSTINSTALL=1 DOTENV_CONFIG_PATH="$CONFIG/env" "$@"); }
+no_ar() { for _ in $(seq 60); do curl -fs -m 3 localhost:4200/api/health >/dev/null && return; sleep 0.5; done; return 1; }
+construir() {
+  for P in client server; do como npm ci --prefix "$CODIGO/$P" --include=dev --no-audit --no-fund --loglevel=error; como npm run -s build --prefix "$CODIGO/$P"; done
+}
+# $1: onde guardar; o resto vai para o restic
+guardar() {
+  restic -r "$1" cat config >/dev/null 2>&1 || restic -q -r "$1" init
+  (cd "$DADOS/backup" && restic -q -r "$1" backup --host cabide atual)
+  restic -q -r "$1" forget --host cabide --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+}
+fora() { [ -f "$FORA" ] && { set -a; . "$FORA"; set +a; }; }
+# troca os dados do site pelos de um backup, sem apagar os atuais antes de dar certo
+trocar() {
+  local BANCO SOBRA; SOBRA="$DADOS/antes-$(date +%Y%m%d-%H%M%S)"; BANCO="cabide_$(date +%Y%m%d%H%M%S)"
+  install -d -o cabide -g cabide -m 750 "$SOBRA/novo" "$SOBRA/novo/fotos" "$SOBRA/novo/trabalho"
+  como env MONGODB_URI="mongodb://127.0.0.1:27017/$BANCO" UPLOAD_DIR="$SOBRA/novo/fotos" MODEL3D_WORK="$SOBRA/novo/trabalho" npm run -s restore -- "$1"
+  systemctl stop cabide
+  mv "$DADOS/fotos" "$DADOS/trabalho" "$SOBRA/"; mv "$SOBRA/novo/fotos" "$SOBRA/novo/trabalho" "$DADOS/"; rmdir "$SOBRA/novo"
+  sed -n 's/^MONGODB_URI=//p' "$CONFIG/env" >"$SOBRA/banco.txt"
+  sed -i "s#^MONGODB_URI=.*#MONGODB_URI=mongodb://127.0.0.1:27017/$BANCO#" "$CONFIG/env"
+  systemctl start cabide; no_ar || { echo "O site não voltou. Veja: cabide registro"; exit 1; }
+  echo "Dados no lugar. Os anteriores ficaram em $SOBRA, para o caso de precisar."
+}
+
+case "${1:-}" in
+  estado)
+    for S in mongod cabide caddy cabide-backup.timer; do printf '%-20s %s\n' "$S" "$(systemctl is-active $S || true)"; done
+    printf '%-20s %s\n' versão "$(como git -C "$CODIGO" log -1 --format='%h %cd' --date=short)"
+    printf '%-20s %s\n' endereço "$(cat "$CONFIG/dominio" 2>/dev/null || echo '-')"
+    printf '%-20s %s\n' "disco livre" "$(df -h --output=avail "$DADOS" | tail -1 | xargs)"
+    printf '%-20s %s\n' "último backup" "$(cat "$DADOS/backup/ultimo" 2>/dev/null || echo 'nenhum ainda')"
+    printf '%-20s %s\n' "backup fora" "$([ -f "$FORA" ] && echo ligado || echo 'desligado (cabide backup-fora)')" ;;
+  construir) construir ;;
+  atualizar)
+    ANTES=$(como git -C "$CODIGO" rev-parse HEAD); como git -C "$CODIGO" pull -q --ff-only
+    DEPOIS=$(como git -C "$CODIGO" rev-parse HEAD)
+    [ "$ANTES" != "$DEPOIS" ] || { echo "Já está na versão mais nova."; exit; }
+    if construir && systemctl restart cabide && no_ar; then echo "Atualizado."; exit; fi
+    echo "A versão nova não subiu. Voltando para a anterior…"
+    como git -C "$CODIGO" reset -q --hard "$ANTES"; construir; systemctl restart cabide; no_ar && echo "Voltou."; exit 1 ;;
+  backup)
+    exec 9>/run/cabide-backup.trava; flock -n 9 || { echo "Já há um backup em andamento."; exit 1; }
+    rm -rf "$DADOS/backup/atual" "$DADOS/backup/atual.parcial-"*
+    como npm run -s backup -- --pasta "$DADOS/backup/atual"
+    guardar /var/backups/cabide
+    if fora; then guardar "$RESTIC_REPOSITORY"; fi
+    rm -rf "$DADOS/backup/atual"; date '+%d/%m/%Y %H:%M' >"$DADOS/backup/ultimo"
+    echo "Guardado$([ -f "$FORA" ] && echo ' aqui e fora do servidor' || true)." ;;
+  restaurar)
+    ONDE=/var/backups/cabide; if [ "${2:-}" = fora ]; then fora || { echo "O backup fora não está ligado."; exit 1; }; ONDE=$RESTIC_REPOSITORY; shift; fi
+    [ -n "${2:-}" ] || { restic -r "$ONDE" snapshots --compact; echo "Escolha um: cabide restaurar [fora] <ID> (ou latest)"; exit; }
+    VOLTA=$(mktemp -d "$DADOS/volta-XXXX"); trap 'rm -rf "$VOLTA"' EXIT
+    restic -q -r "$ONDE" restore "$2" --target "$VOLTA"; chown -R cabide:cabide "$VOLTA"
+    trocar "$VOLTA/atual" ;;
+  # leva para o servidor um backup feito em outra máquina
+  receber)
+    ARQ=$(mktemp "$DADOS/recebido-XXXX.tar.gz"); trap 'rm -f "$ARQ"' EXIT
+    if [ "${2:--}" = - ]; then cat >"$ARQ"; else cat -- "$2" >"$ARQ"; fi
+    chown cabide:cabide "$ARQ"; trocar "$ARQ" ;;
+  # um arquivo só, na saída padrão, para guardar em outra máquina
+  arquivo)
+    TMP=$(mktemp -d "$DADOS/arquivo-XXXX"); trap 'rm -rf "$TMP"' EXIT; chown cabide:cabide "$TMP"
+    como npm run -s backup -- "$TMP" >&2; cat "$TMP"/*.tar.gz ;;
+  # as chaves são digitadas aqui: não aparecem na tela nem passam por mais ninguém
+  backup-fora)
+    echo "No painel da Cloudflare: R2 > crie um bucket > Manage API Tokens > permissão Object Read & Write só nesse bucket."
+    read -rp "Endereço S3 do bucket (https://….r2.cloudflarestorage.com/nome): " URL
+    read -rp "Access Key ID: " CHAVE; read -rsp "Secret Access Key (não aparece): " SEGREDO; echo
+    [[ "$URL" =~ ^https://[A-Za-z0-9./_-]+$ && "$CHAVE" =~ ^[A-Za-z0-9]+$ && "$SEGREDO" =~ ^[A-Za-z0-9/+=]+$ ]] || { echo "Algum valor veio estranho. Nada foi mudado."; exit 1; }
+    (umask 077; printf 'RESTIC_REPOSITORY=s3:%s\nAWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\nAWS_DEFAULT_REGION=auto\n' "$URL" "$CHAVE" "$SEGREDO" >"$FORA.novo")
+    if (set -a; . "$FORA.novo"; restic cat config >/dev/null 2>&1 || restic -q init); then mv "$FORA.novo" "$FORA"; else rm "$FORA.novo"; echo "Não consegui gravar no bucket. Confira os valores."; exit 1; fi
+    echo "Ligado. Guarde esta senha num lugar seu: sem ela, o backup de fora não abre."; cat "$CONFIG/backup.senha" ;;
+  dominio)
+    PRINCIPAL="${2:?Diga o endereço, como cabide.com.br}"; shift 2
+    for D in "$PRINCIPAL" "$@"; do [[ "$D" =~ ^[a-z0-9.-]+$ ]] || { echo "Endereço inválido: $D"; exit 1; }; done
+    NOVO=$(mktemp)
+    {
+      printf '%s {\n\treverse_proxy 127.0.0.1:4200 {\n\t\theader_up X-Real-IP {remote_host}\n\t}\n}\n' "$PRINCIPAL"
+      # os outros endereços só levam ao principal
+      for D in "$@"; do printf '%s {\n\tredir https://%s{uri} permanent\n}\n' "$D" "$PRINCIPAL"; done
+    } >"$NOVO"
+    caddy validate --adapter caddyfile --config "$NOVO" >/dev/null 2>&1 || { rm "$NOVO"; echo "Configuração recusada."; exit 1; }
+    install -m 644 "$NOVO" /etc/caddy/Caddyfile; rm "$NOVO"; echo "$PRINCIPAL" >"$CONFIG/dominio"
+    systemctl enable -q caddy; systemctl reload-or-restart caddy; echo "Endereço: https://$PRINCIPAL" ;;
+  senha) como npm run -s password -- "${2:?Diga o e-mail da conta}" ;;
+  registro) journalctl -u cabide -n "${2:-60}" --no-pager ;;
+  *) sed -n '2,4p' "$(readlink -f "$0")"; exit 1 ;;
+esac
