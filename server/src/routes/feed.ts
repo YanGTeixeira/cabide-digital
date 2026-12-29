@@ -22,7 +22,7 @@ const FeedQuery = z.object({
  */
 feedRouter.get('/', async (req, res) => {
   const { cursor, filter } = FeedQuery.parse(req.query);
-  const conditions: QueryFilter<ShirtDoc>[] = [await visibleTo(req.userId)];
+  const conditions: QueryFilter<ShirtDoc>[] = [await visibleTo(req)];
   if (cursor) conditions.push({ _id: { $lt: cursor } });
   if (filter === 'friends') conditions.push({ owner: { $in: await friendIdsOf(req.userId) } });
   if (filter === 'venda' || filter === 'troca') conditions.push({ status: filter });
@@ -35,7 +35,7 @@ feedRouter.get('/', async (req, res) => {
     .lean();
   const page = rows.slice(0, PAGE_SIZE);
   res.json({
-    posts: page.map((s) => ({ ...toSummary(s, req.userId), image: s.front, owner: toPerson(s.owner) })),
+    posts: page.map((s) => ({ ...toSummary(s, req.viewerId), image: s.front, owner: toPerson(s.owner) })),
     nextCursor: rows.length > PAGE_SIZE ? page[page.length - 1]._id.toString() : null,
   });
 });

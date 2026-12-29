@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
 import type { PublicUser, Relationship, ShirtSummary } from '@/types';
@@ -8,10 +8,12 @@ import { splitList } from '@/utils/format';
 import { BADGES, computeLevel, computeXP } from '@/utils/shirtHelpers';
 import { useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
+import { useViewAs } from '@/contexts/ViewAsContext';
 import { useMyShirts } from '@/hooks/shirts';
-import { Avatar, ButtonLink, EmptyState, ErrorState, FilterButton, Loading, Panel } from '@/components/ui';
+import { Avatar, Button, ButtonLink, EmptyState, ErrorState, FilterButton, Loading, Panel } from '@/components/ui';
 import { BADGE_ICONS, LockIcon } from '@/components/icons';
 import { FriendActions } from '@/components/FriendActions';
+import { RoomDoors } from '@/components/RoomDoors';
 import { ShirtRail } from '@/components/ShirtRail';
 
 const Wardrobe = lazy(() => import('@/components/Wardrobe'));
@@ -227,6 +229,8 @@ function Stats({ shirts }: { shirts: ShirtSummary[] }) {
 
 function Profile({ user, relationship, shirts }: { user: PublicUser; relationship: Relationship; shirts: ShirtSummary[] }) {
   const { t } = useT();
+  const { see } = useViewAs();
+  const navigate = useNavigate();
   // na URL, pra voltar do detalhe da camisa pro mesmo modo
   const [params, setParams] = useSearchParams();
   const wardrobe = params.get('modo') === 'guarda-roupa' && shirts.length > 0;
@@ -245,7 +249,17 @@ function Profile({ user, relationship, shirts }: { user: PublicUser; relationshi
           {teams && <p className="quiet">{teams}</p>}
           <Actions>
             {isSelf ? (
-              <ButtonLink to="/perfil/editar">{t('profile.editProfile')}</ButtonLink>
+              <>
+                <ButtonLink to="/perfil/editar">{t('profile.editProfile')}</ButtonLink>
+                <Button
+                  onClick={() => {
+                    see('public');
+                    navigate(`/pessoas/${user.id}`);
+                  }}
+                >
+                  {t('viewAs.start')}
+                </Button>
+              </>
             ) : (
               <>
                 <FriendActions person={user} relationship={relationship} />
@@ -255,6 +269,7 @@ function Profile({ user, relationship, shirts }: { user: PublicUser; relationshi
           </Actions>
         </div>
       </Header>
+      <RoomDoors owner={user.id} own={isSelf} canCreate={shirts.length > 0} />
       <Layout data-wide={wardrobe || undefined}>
         <section>
           <SectionHead>
@@ -308,6 +323,9 @@ function OtherProfile({ id }: { id: string }) {
 export function ProfilePage() {
   const me = useUser();
   const { id } = useParams();
+  const { viewAs } = useViewAs();
+  // na prévia, a própria pessoa se vê pelo endereço que os outros usam
+  if (viewAs) return id ? <OtherProfile key={id} id={id} /> : <Navigate to={`/pessoas/${me.id}`} replace />;
   if (!id) return <OwnProfile />;
   if (id === me.id) return <Navigate to="/perfil" replace />;
   return <OtherProfile key={id} id={id} />;

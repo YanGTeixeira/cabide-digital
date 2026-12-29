@@ -10,7 +10,7 @@ playersRouter.use(requireAuth);
 /** Camisas de um jogador e as que ele assinou. O endereço é o nome sem acento. */
 playersRouter.get('/:slug', async (req, res) => {
   const key = slug(req.params.slug);
-  const shirts = await Shirt.find({ $and: [{ people: key }, await visibleTo(req.userId)] }, SUMMARY_PROJECTION)
+  const shirts = await Shirt.find({ $and: [{ people: key }, await visibleTo(req)] }, SUMMARY_PROJECTION)
     .sort({ _id: -1 })
     .limit(200)
     .lean();
@@ -19,7 +19,7 @@ playersRouter.get('/:slug', async (req, res) => {
   if (!name) throw notFound('Jogador não encontrado.');
   res.json({
     name,
-    worn: shirts.filter((s) => slug(s.player ?? '') === key).map((s) => toSummary(s, req.userId)),
-    signed: shirts.filter((s) => s.autographs?.some((a) => slug(a.signer) === key)).map((s) => toSummary(s, req.userId)),
+    worn: shirts.filter((s) => slug(s.player ?? '') === key).map((s) => toSummary(s, req.viewerId)),
+    signed: shirts.filter((s) => s.autographs?.some((a) => slug(a.signer) === key)).map((s) => toSummary(s, req.viewerId)),
   });
 });

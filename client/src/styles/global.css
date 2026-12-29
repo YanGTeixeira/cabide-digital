@@ -36,6 +36,12 @@
   --radius: 8px;
   --radius-lg: 14px;
   --nav-height: 60px;
+  --preview: 0px;
+}
+
+/* a barra de "ver como visitante" rouba altura das telas cheias */
+:root:has([data-preview]) {
+  --preview: 46px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -72,6 +78,8 @@ body {
   font-family: var(--font);
   font-size: var(--text-md);
   line-height: 1.5;
+  /* a sala do museu passa da largura do texto; clip não atrapalha o menu fixo */
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 

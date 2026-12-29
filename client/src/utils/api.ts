@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Match, MatchInput, NeckPoint, NeckSides, Person, PublicUser, Relationship, Shirt, ShirtInput, ShirtSummary, UploadedImage, User,
+  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Match, MatchInput, NeckPoint, NeckSides, Person, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, UploadedImage, User,
 } from '@/types';
 
 const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
@@ -26,10 +26,21 @@ export function setSessionExpiredHandler(handler: () => void) {
   onSessionExpired = handler;
 }
 
+export type ViewAs = 'public' | 'friends';
+let viewAs: ViewAs | null = null;
+/** Enquanto ligado, o servidor responde como se quem olha fosse um visitante. */
+export function setViewAs(as: ViewAs | null) {
+  viewAs = as;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (viewAs) {
+    if (method !== 'GET') throw new ApiError('Você está vendo como visitante.', 0, 'preview');
+    headers['X-View-As'] = viewAs;
+  }
   const isFile = body instanceof Blob;
   if (body !== undefined) headers['Content-Type'] = isFile ? body.type || 'image/jpeg' : 'application/json';
 
@@ -97,6 +108,13 @@ export const deleteComment = (shirtId: string, id: string) => del(`/shirts/${shi
 export const searchUsers = (q: string) => get<{ users: Person[] }>(`/users?q=${encodeURIComponent(q)}`);
 export const fetchUser = (id: string) => get<{ user: PublicUser; relationship: Relationship }>(`/users/${id}`);
 export const fetchUserShirts = (id: string) => get<{ shirts: ShirtSummary[] }>(`/users/${id}/shirts`);
+
+export const fetchRooms = (userId: string) => get<{ rooms: RoomCard[] }>(`/users/${userId}/rooms`);
+export const fetchRoom = (id: string) => get<{ room: Room; owner: Person; next: { id: string; name: string } | null }>(`/rooms/${id}`);
+export const createRoom = (input: RoomInput) => post<{ id: string }>('/rooms', input);
+export const updateRoom = (id: string, input: RoomInput) => put<{ id: string }>(`/rooms/${id}`, input);
+export const deleteRoom = (id: string) => del(`/rooms/${id}`);
+export const orderRooms = (ids: string[]) => put<{ rooms: RoomCard[] }>('/rooms/order', { ids });
 
 export const fetchFriends = () => get<{ friends: Person[]; incoming: Person[]; outgoing: Person[] }>('/friends');
 export const addFriend = (id: string) => put<{ relationship: Relationship }>(`/friends/${id}`);

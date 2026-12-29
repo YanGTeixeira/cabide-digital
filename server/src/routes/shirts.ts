@@ -5,7 +5,8 @@ import {
   allImages, photosOf, toDetail, toSummary, visibleTo, type ShirtDoc,
 } from '../models/Shirt.js';
 import { Match } from '../models/Match.js';
-import { relationshipBetween } from '../models/Friendship.js';
+import { relationshipFor } from '../models/Friendship.js';
+import { Room } from '../models/Room.js';
 import { Comment } from '../models/Comment.js';
 import { assertOwnImages, attachImages, discardImages } from '../models/Image.js';
 import { toPerson } from '../models/User.js';
@@ -119,14 +120,14 @@ shirtsRouter.post('/', async (req, res) => {
 
 /** Detalhe de qualquer camisa que o usuário possa ver — dele ou de outra pessoa. */
 shirtsRouter.get('/:id', async (req, res) => {
-  const shirt = await Shirt.findOne({ _id: req.params.id, ...(await visibleTo(req.userId)) })
+  const shirt = await Shirt.findOne({ _id: req.params.id, ...(await visibleTo(req)) })
     .populate('owner', 'name avatar')
     .populate('matches.match')
     .lean();
   if (!shirt) throw notFound('Camisa não encontrada.');
   const owner = toPerson(shirt.owner);
-  const friend = (await relationshipBetween(req.userId, owner.id)) === 'friends';
-  res.json({ shirt: toDetail(shirt, req.userId, friend), owner });
+  const friend = (await relationshipFor(req, owner.id)) === 'friends';
+  res.json({ shirt: toDetail(shirt, req.viewerId, friend), owner });
 });
 
 shirtsRouter.put('/:id', async (req, res) => {
@@ -158,7 +159,7 @@ shirtsRouter.put('/:id', async (req, res) => {
 shirtsRouter.delete('/:id', async (req, res) => {
   const shirt = await Shirt.findOneAndDelete({ _id: req.params.id, owner: req.userId });
   if (!shirt) throw notFound('Camisa não encontrada.');
-  await Promise.all([Comment.deleteMany({ shirt: shirt._id }), discardImages(allImages(shirt)), removeModel3d(shirt.id)]);
+  await Promise.all([Comment.deleteMany({ shirt: shirt._id }), Room.updateMany({ 'items.shirt': shirt._id }, { $pull: { items: { shirt: shirt._id } } }), discardImages(allImages(shirt)), removeModel3d(shirt.id)]);
   res.status(204).end();
 });
 
@@ -203,7 +204,7 @@ const LikeBody = z.object({ liked: z.boolean() });
 shirtsRouter.put('/:id/like', async (req, res) => {
   const { liked } = LikeBody.parse(req.body);
   const shirt = await Shirt.findOneAndUpdate(
-    { _id: req.params.id, ...(await visibleTo(req.userId)) },
+    { _id: req.params.id, ...(await visibleTo(req)) },
     liked ? { $addToSet: { likedBy: req.userId } } : { $pull: { likedBy: req.userId } },
     { returnDocument: 'after' }
   );

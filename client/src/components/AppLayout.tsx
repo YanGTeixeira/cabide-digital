@@ -7,7 +7,8 @@ import { LOCALES } from '@/i18n/translations';
 import { useAuth, useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { Avatar, ButtonLink } from '@/components/ui';
-import { ChatIcon, HangerIcon, LayersIcon, LogOutIcon, PlusIcon, ShirtIcon, UserIcon, UsersIcon } from '@/components/icons';
+import { ViewAsBar } from '@/components/ViewAsBar';
+import { BuildingIcon, ChatIcon, HangerIcon, LayersIcon, LogOutIcon, PlusIcon, ShirtIcon, UserIcon, UsersIcon } from '@/components/icons';
 
 const Bar = styled.header`
   position: sticky;
@@ -249,6 +250,7 @@ export function AppLayout() {
   const friends = useQuery({ queryKey: ['friends'], queryFn: api.fetchFriends, refetchInterval: 60_000 });
   const tabs = [
     { to: '/colecao', label: t('nav.collection'), Icon: ShirtIcon },
+    { to: '/perfil', label: t('nav.museum'), Icon: BuildingIcon },
     { to: '/feed', label: t('nav.feed'), Icon: LayersIcon },
     { to: '/mensagens', label: t('nav.messages'), Icon: ChatIcon, count: unread.data?.count },
     { to: '/amigos', label: t('nav.friends'), Icon: UsersIcon, count: friends.data?.incoming.length },
@@ -277,6 +279,7 @@ export function AppLayout() {
           <AccountMenu />
         </div>
       </Bar>
+      <ViewAsBar />
       <Main>
         <Outlet />
       </Main>

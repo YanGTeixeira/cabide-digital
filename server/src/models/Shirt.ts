@@ -2,7 +2,7 @@ import { Schema, model, Types, type QueryFilter } from 'mongoose';
 import { canAdjustNeck, model3dStatus, type Photos } from '../lib/model3d.js';
 import { hasModel3d, model3dVersion, thumbUrl } from '../lib/storage.js';
 import { slug } from '../lib/text.js';
-import { friendIdsOf } from './Friendship.js';
+import { friendIdsOf, type Viewer } from './Friendship.js';
 import { toMatch, type MatchDoc } from './Match.js';
 
 export const SHIRT_STATUS = ['colecao', 'venda', 'troca'] as const;
@@ -161,16 +161,21 @@ ShirtSchema.pre('save', function () {
 
 export const Shirt = model<ShirtDoc>('Shirt', ShirtSchema);
 
-/** Filtro com tudo que `viewerId` pode ver. Toda leitura de camisa alheia passa por aqui. */
-export async function visibleTo(viewerId: string): Promise<QueryFilter<ShirtDoc>> {
+/**
+ * Filtro com tudo que quem lê pode ver, em qualquer coleção com `owner` e `visibility`
+ * (camisas e salas). Toda leitura de coisa alheia passa por aqui.
+ */
+export async function visibleTo({ userId, viewAs }: Viewer): Promise<QueryFilter<Pick<ShirtDoc, 'owner' | 'visibility'>>> {
+  const friends: unknown[] = await friendIdsOf(userId);
+  if (viewAs === 'friends') friends.push(userId);
   return {
     $or: [
-      { owner: viewerId },
+      ...(viewAs ? [] : [{ owner: userId }]),
       // $nin em vez de igualdade: camisas antigas não têm o campo e são públicas
       { visibility: { $nin: ['friends', 'private'] } },
-      { visibility: 'friends', owner: { $in: await friendIdsOf(viewerId) } },
+      { visibility: 'friends', owner: { $in: friends } },
     ],
-  };
+  } as QueryFilter<Pick<ShirtDoc, 'owner' | 'visibility'>>;
 }
 
 export const shirtImages = (s: Pick<ShirtDoc, 'front' | 'back' | 'gallery'>) =>

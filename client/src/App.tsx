@@ -4,6 +4,7 @@ import { ApiError } from '@/utils/api';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { FeedbackProvider } from '@/contexts/FeedbackContext';
 import { LocaleProvider } from '@/contexts/LocaleContext';
+import { ViewAsProvider } from '@/contexts/ViewAsContext';
 import { AppLayout } from '@/components/AppLayout';
 import { ErrorState, Loading } from '@/components/ui';
 import { AuthPage } from '@/pages/AuthPage';
@@ -15,6 +16,8 @@ import { MessagesPage } from '@/pages/MessagesPage';
 import { PlayerPage } from '@/pages/PlayerPage';
 import { ProfileEditPage } from '@/pages/ProfileEditPage';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { RoomFormPage } from '@/pages/RoomFormPage';
+import { RoomPage } from '@/pages/RoomPage';
 import { ShirtFormPage } from '@/pages/ShirtFormPage';
 import { ShirtPage } from '@/pages/ShirtPage';
 
@@ -36,6 +39,9 @@ const router = createBrowserRouter([
       { path: '/camisas/nova', element: <ShirtFormPage key="new" /> },
       { path: '/camisas/:id', element: <ShirtPage /> },
       { path: '/camisas/:id/editar', element: <ShirtFormPage key="edit" /> },
+      { path: '/salas/nova', element: <RoomFormPage key="new" /> },
+      { path: '/salas/:id', element: <RoomPage /> },
+      { path: '/salas/:id/editar', element: <RoomFormPage key="edit" /> },
       { path: '/jogos/:id', element: <MatchPage /> },
       { path: '/jogadores/:slug', element: <PlayerPage /> },
       { path: '/feed', element: <FeedPage /> },
@@ -54,7 +60,12 @@ function Gate() {
   const { user, status, retry } = useAuth();
   if (status === 'loading') return <Loading />;
   if (status === 'offline') return <ErrorState error={new ApiError('', 0, 'offline')} onRetry={retry} />;
-  return user ? <RouterProvider router={router} /> : <AuthPage />;
+  if (!user) return <AuthPage />;
+  return (
+    <ViewAsProvider>
+      <RouterProvider router={router} />
+    </ViewAsProvider>
+  );
 }
 
 export default function App() {

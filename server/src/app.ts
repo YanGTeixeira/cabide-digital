@@ -13,6 +13,7 @@ import { matchesRouter } from './routes/matches.js';
 import { messagesRouter } from './routes/messages.js';
 import { playersRouter } from './routes/players.js';
 import { profileRouter } from './routes/profile.js';
+import { roomsRouter } from './routes/rooms.js';
 import { shirtsRouter } from './routes/shirts.js';
 import { usersRouter } from './routes/users.js';
 
@@ -33,6 +34,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/profile', profileRouter);
   app.use('/api/shirts/:shirtId/comments', commentsRouter);
+  app.use('/api/rooms', roomsRouter);
   app.use('/api/shirts', shirtsRouter);
   app.use('/api/feed', feedRouter);
   app.use('/api/users', usersRouter);

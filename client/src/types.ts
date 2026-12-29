@@ -125,6 +125,29 @@ export interface Shirt extends ShirtSummary {
   canAdjustNeck: boolean;
 }
 
+export type Wall = 'white' | 'blue' | 'green' | 'burgundy' | 'graphite';
+export interface RoomItem {
+  shirt: ShirtSummary;
+  /** Texto da plaquinha. */
+  text: string;
+}
+/** Sala do museu: camisas na parede, na ordem da visita. */
+export interface Room {
+  id: string;
+  name: string;
+  text: string;
+  wall: Wall;
+  visibility: Visibility;
+  isMine: boolean;
+  items: RoomItem[];
+}
+/** A sala vista de fora, na lista. */
+export interface RoomCard extends Pick<Room, 'id' | 'name' | 'wall' | 'visibility'> {
+  count: number;
+  covers: Pick<ShirtSummary, 'thumb' | 'color'>[];
+}
+export type RoomInput = Pick<Room, 'name' | 'text' | 'wall' | 'visibility'> & { items: { shirt: string; text: string }[] };
+
 export type NeckPoint = [number, number];
 /** Foto recortada e os pontos da borda da gola, em pixels dessa foto. */
 export interface NeckSide {

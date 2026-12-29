@@ -27,6 +27,9 @@ export async function friendIdsOf(userId: string): Promise<Types.ObjectId[]> {
   return rows.map((r) => (r.requester.toString() === userId ? r.recipient : r.requester));
 }
 
+/** Quem lê: a requisição serve, porque já traz os dois campos. */
+export type Viewer = { userId: string; viewAs: 'public' | 'friends' | null };
+
 export type Relationship = 'self' | 'none' | 'friends' | 'outgoing' | 'incoming';
 
 export async function relationshipBetween(viewer: string, other: string): Promise<Relationship> {
@@ -36,3 +39,7 @@ export async function relationshipBetween(viewer: string, other: string): Promis
   if (row.accepted) return 'friends';
   return row.requester.toString() === viewer ? 'outgoing' : 'incoming';
 }
+
+/** O mesmo, respeitando o "ver como visitante" nas coisas da própria pessoa. */
+export const relationshipFor = async ({ userId, viewAs }: Viewer, other: string): Promise<Relationship> =>
+  viewAs && userId === other ? (viewAs === 'friends' ? 'friends' : 'none') : relationshipBetween(userId, other);

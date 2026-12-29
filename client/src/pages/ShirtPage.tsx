@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import type { Shirt } from '@/types';
 import { mediaUrl } from '@/utils/api';
@@ -133,7 +133,8 @@ const thumbOf = (url: string) => (url.startsWith('/uploads/') ? url.replace(/\.w
 /** `show` abre o 3D num ponto; muda de objeto a cada pedido, pra valer de novo no mesmo ponto. */
 function ShirtGallery({ shirt, show }: { shirt: Shirt; show: { mark: string } | null }) {
   const { t } = useT();
-  const [selected, setSelected] = useState<string | '3d' | null>(null);
+  const from = useLocation().state as { view?: string } | null; // de uma sala, já abre no 3D
+  const [selected, setSelected] = useState<string | '3d' | null>(from?.view === '3d' ? '3d' : null);
   const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!show) return;

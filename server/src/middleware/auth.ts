@@ -7,6 +7,10 @@ declare global {
     interface Request {
       /** Preenchido por requireAuth — só leia em rotas autenticadas. */
       userId: string;
+      /** O dono olhando o próprio museu como outra pessoa veria. Só em leituras. */
+      viewAs: 'public' | 'friends' | null;
+      /** Quem está olhando: vazio em `viewAs`, pra nada ser tratado como do dono. */
+      viewerId: string;
     }
   }
 }
@@ -29,5 +33,8 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   } catch {
     throw new HttpError(401, 'unauthenticated', 'Sessão expirada. Faça login novamente.');
   }
+  const as = req.method === 'GET' ? req.get('X-View-As') : undefined;
+  req.viewAs = as === 'public' || as === 'friends' ? as : null;
+  req.viewerId = req.viewAs ? '' : req.userId;
   next();
 }

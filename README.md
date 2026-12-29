@@ -62,14 +62,19 @@ não entra. Quem restaura noutra máquina cria um novo.
 - **Fotos:** ficam em `server/uploads/`, em WebP, com uma versão grande e uma miniatura. As listas só
   carregam miniaturas. Fotos enviadas e nunca usadas são apagadas depois de 24 horas. Para usar S3 ou
   R2, basta trocar `server/src/lib/storage.ts`. O `npm run backup` já inclui essa pasta.
-- **Visibilidade:** cada camisa é pública, só para amigos ou privada. A regra fica em `visibleTo`
-  (`server/src/models/Shirt.ts`), e toda leitura de camisa de outra pessoa deve passar por ela.
+- **Visibilidade:** cada camisa ou sala é pública, só para amigos ou privada. A regra fica em `visibleTo`
+  (`server/src/models/Shirt.ts`), e toda leitura de coisa de outra pessoa deve passar por ela.
 - **Ficha da camisa:** assinaturas, jogos, procedência e valores são opcionais. Procedência, valores e
   certificados têm privacidade própria (`toDetail`, em `Shirt.ts`), começam em "Só eu" e nunca abrem mais do
   que a camisa.
 - **Pontos no 3D:** o dono marca assinaturas, patches e detalhes direto na camisa. A assinatura traçada por
   cima da tinta vira animação: a tinta da foto some e é revelada de novo na ordem do traço
   (`client/src/three/signature.ts`). Trocar a foto daquele lado apaga o traço, porque a tinta muda de lugar.
+- **Salas do museu:** cada sala é uma parede com camisas em ordem e uma plaquinha por camisa
+  (`server/src/routes/rooms.ts`, `client/src/three/gallery.ts`). A página manda no lugar de tudo, e o 3D só
+  desenha as camisas onde a página reservou espaço. Uma sala nunca abre uma camisa mais reservada do que ela.
+- **Ver como visitante:** o client manda o cabeçalho `X-View-As` e o servidor responde como responderia a um
+  estranho ou a um amigo. Só vale para leitura e nunca abre nada de outra pessoa.
 - **QR Code:** cada camisa tem o seu, com o endereço `/camisas/<id>`. Como ele vai impresso, essa rota não pode
   mudar. Em produção, defina `VITE_PUBLIC_URL` no client.
 - **Jogos:** são de todos. Mandante, visitante e data identificam o jogo, e só quem cadastrou corrige.

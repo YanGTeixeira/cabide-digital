@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useBlocker, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import type { Shirt, ShirtInput, UploadedImage } from '@/types';
 import { EDITIONS, RARITIES, SHIRT_MODELS, SHIRT_TYPES } from '@/utils/shirtHelpers';
 import { useErrorText, useFeedback } from '@/contexts/FeedbackContext';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useT } from '@/contexts/LocaleContext';
 import { useMyShirts, useSaveShirt, useShirt } from '@/hooks/shirts';
 import { Button, ErrorState, Field, Input, Loading, PageHeader, Panel, Select, Textarea } from '@/components/ui';
@@ -114,19 +115,7 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
     onChange: (e: { target: { value: string } }) => update({ [key]: e.target.value }),
   });
 
-  // rascunho não salvo: avisa ao trocar de tela e ao fechar a aba
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    confirm({ message: t('shirtForm.leave'), confirmLabel: t('shirtForm.leaveConfirm') }).then((ok) => (ok ? blocker.proceed() : blocker.reset()));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocker.state]);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useLeaveGuard(dirty, leaving);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { ShirtSummary } from '@/types';
-import { mediaUrl } from '@/utils/api';
-import { buildRail, hangerGeometry, RAIL_Y, UNIT, type ShirtShape } from './buildShirt';
-import { closetMaterial, disposeTree, type Twist } from './cloth';
-import { GENERIC_SHAPE } from './genericShape';
-import { createPanelMaker, type Panels } from './panels';
+import { buildRail, RAIL_Y, UNIT } from './buildShirt';
+import { disposeTree, type Twist } from './cloth';
+import { adaptiveResolution, createDresser, spring, step, type Cloth, type Spring } from './dresser';
 
 /**
  * Guarda-roupa: as camisas penduradas de lado num trilho. A apontada se vira um
@@ -25,19 +23,6 @@ const GAP = { min: 0.5, max: 1.15 };
 const VIEW_HEIGHT = 3.9;
 const CENTER_Y = -1.36;
 
-interface Spring {
-  value: number;
-  speed: number;
-  goal: number;
-}
-const spring = (value: number): Spring => ({ value, speed: 0, goal: value });
-/** Avança a mola e devolve o quanto ela ainda está se mexendo. */
-function step(s: Spring, stiffness: number, damping: number, dt: number) {
-  s.speed += ((s.goal - s.value) * stiffness - s.speed * damping) * dt;
-  s.value += s.speed * dt;
-  return Math.abs(s.speed) + Math.abs(s.goal - s.value);
-}
-
 interface Item {
   shirt: ShirtSummary;
   pivot: THREE.Group;
@@ -56,7 +41,7 @@ interface Item {
 }
 
 /** Fundo de madeira em tábuas, desenhado uma vez. */
-function woodTexture() {
+export function woodTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 512;
@@ -105,7 +90,6 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
   scene.add(light, light.target);
 
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 60);
-  const loader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' });
   const view = { width: 6, height: VIEW_HEIGHT };
 
   // o móvel: fundo, prateleira de cima e base
@@ -128,16 +112,7 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
   scene.add(dim);
   const dimming = spring(0);
 
-  const panelMaker = createPanelMaker();
-  // o volume calculado fica guardado: é leve, e a camisa pode sair e voltar pra cena
-  const panels = new Map<string, Promise<Panels>>();
-  const panelsOf = (id: string, shape: ShirtShape, light: boolean) => {
-    const key = `${id}${light}`;
-    if (!panels.has(key)) panels.set(key, panelMaker.make(shape, light));
-    return panels.get(key)!;
-  };
-  const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.2 });
-
+  const dresser = createDresser(renderer);
   const items = shirts.map((shirt): Item => {
     const pivot = new THREE.Group();
     const body = new THREE.Group();
@@ -158,31 +133,6 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
   let frame = 0;
   let previous = 0;
 
-  const base = (item: Item) => mediaUrl(`/uploads/3d/${item.shirt.id}`);
-  /** Decodifica fora da página e manda pra placa de vídeo uma textura por quadro. */
-  const uploads: (() => void)[] = [];
-  let uploading = 0;
-  function uploadNext() {
-    uploads.shift()?.();
-    uploading = uploads.length ? requestAnimationFrame(uploadNext) : 0;
-  }
-  const loadTexture = async (url: string) => {
-    const texture = new THREE.Texture(await loader.loadAsync(url));
-    texture.flipY = false; // já vem virada do carregador
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    texture.needsUpdate = true;
-    await new Promise<void>((resolve) => {
-      uploads.push(() => {
-        if (!disposed) renderer.initTexture(texture);
-        resolve();
-      });
-      uploading ||= requestAnimationFrame(uploadNext);
-    });
-    return texture;
-  };
-  const shapes = new Map<Item, ShirtShape>();
-
   let queued = false;
   function queueLayout() {
     if (queued) return;
@@ -195,35 +145,9 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
     });
   }
 
-  /** Veste a camisa no cabide. Sem modelo próprio, usa o molde comum na cor da foto. */
   async function dress(item: Item) {
-    let shape = shapes.get(item) ?? GENERIC_SHAPE;
-    let textures: THREE.Texture[] = [];
-    if (item.shirt.model3d)
-      try {
-        if (!shapes.has(item)) {
-          const res = await fetch(`${base(item)}/shape.json`, { cache: 'no-cache' });
-          if (!res.ok) throw new Error(String(res.status));
-          shape = (await res.json()) as ShirtShape;
-        }
-        textures = await Promise.all(['front_s', 'back_s'].map((n) => loadTexture(`${base(item)}/${n}.webp?v=${shape.version}`)));
-        shapes.set(item, shape);
-      } catch {
-        // arquivo faltando ou sem rede: fica com o molde comum
-        shape = GENERIC_SHAPE;
-      }
-    const geometry = disposed ? null : await panelsOf(shapes.has(item) ? item.shirt.id : 'comum', shape, true).catch(() => null);
-    if (disposed || !geometry) return textures.forEach((texture) => texture.dispose());
-    const color = new THREE.Color(item.shirt.color ?? '#8c9aa5');
-    geometry.forEach((panel, i) => {
-      const material = closetMaterial(textures[i] ?? null, textures[1] ?? null, item.twist);
-      if (!textures.length) material.color.copy(color);
-      const mesh = new THREE.Mesh(panel, material);
-      mesh.name = i ? 'back' : 'front';
-      mesh.castShadow = mesh.receiveShadow = true;
-      item.body.add(mesh);
-    });
-    item.body.add(new THREE.Mesh(hangerGeometry(shape.curves.shoulder.at(-1)!), steel));
+    const shape = await dresser.dress(item.body, item.shirt, item.twist);
+    if (!shape) return;
     item.width = shape.frame[0] * 2 * UNIT;
     if (items[selected ?? -1] === item) {
       item.pivot.traverse((o) => o.layers.set(IN_FRONT));
@@ -232,34 +156,22 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
     queueLayout();
   }
 
-  type Cloth = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   const clothOf = (item: Item) => ['front', 'back'].map((name) => item.body.getObjectByName(name) as Cloth | undefined);
 
-  /** Longe da vista, devolve a memória da placa de vídeo. */
   function undress(item: Item) {
-    for (const mesh of item.body.children as Cloth[]) {
-      if (mesh.material === (steel as THREE.Material)) mesh.geometry.dispose();
-      else {
-        mesh.geometry.dispose(); // o cálculo fica; só sai da placa
-        mesh.material.map?.dispose();
-        mesh.userData.light?.dispose();
-        if (mesh.userData.light) mesh.material.userData.inner.value?.dispose();
-        mesh.material.dispose();
-      }
-    }
-    item.body.clear();
+    dresser.undress(item.body);
     item.asked = item.sharp = false;
   }
 
   /** De perto, troca as texturas e a malha leves pelas completas. */
   async function sharpen(item: Item) {
-    const shape = shapes.get(item);
+    const shape = dresser.shapes.get(item.shirt.id);
     if (!shape || item.sharp || !item.body.children.length) return;
     item.sharp = true;
     try {
       const [geometry, ...textures] = await Promise.all([
-        panelsOf(item.shirt.id, shape, false),
-        ...['front', 'back', 'inner'].map((name) => loadTexture(`${base(item)}/${name}.webp?v=${shape.version}`)),
+        dresser.panelsOf(item.shirt.id, shape, false),
+        ...['front', 'back', 'inner'].map((name) => dresser.loadTexture(item.shirt.id, name, shape)),
       ]);
       const cloth = clothOf(item);
       // guardada antes de terminar de carregar: não precisa mais
@@ -286,7 +198,7 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
   /** De volta ao trilho, a camisa fica leve de novo. */
   async function soften(item: Item) {
     if (!item.sharp) return;
-    const light = await panelsOf(item.shirt.id, shapes.get(item)!, true);
+    const light = await dresser.panelsOf(item.shirt.id, dresser.shapes.get(item.shirt.id)!, true);
     if (disposed || !item.sharp || items[selected ?? -1] === item) return;
     item.sharp = false;
     clothOf(item).forEach((mesh, i) => {
@@ -352,26 +264,7 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
     dimming.goal = selected === null ? 0 : 0.62;
   }
 
-  // Se os quadros demoram, desenha menor durante o movimento e volta à nitidez
-  // cheia depois de um instante parada. São só dois tamanhos: trocar custa caro.
-  const sharpest = Math.min(devicePixelRatio, 2);
-  const lighter = Math.max(0.6, sharpest * 0.6);
-  renderer.setPixelRatio(sharpest);
-  let slow = 0;
-  let struggling = false;
-  let resting = 0;
-  function pace(ms: number) {
-    slow += (Math.min(ms, 50) - slow) * 0.12; // média móvel: um engasgo só não conta
-    if (struggling || slow < 26) return;
-    struggling = true;
-    renderer.setPixelRatio(lighter);
-  }
-  function sharpenView() {
-    if (disposed || frame || renderer.getPixelRatio() === sharpest) return;
-    renderer.setPixelRatio(sharpest);
-    draw(true);
-  }
-
+  const resolution = adaptiveResolution(renderer, () => draw(true));
   let drawn = 0;
   function draw(final = false) {
     // a sombra acompanha em quadros alternados; parada, sai exata
@@ -399,7 +292,7 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
   }
 
   function tick(now: number) {
-    if (frames++) pace(now - previous);
+    if (frames++) resolution.pace(now - previous);
     // quadro demorado vira vários passos curtos: a animação segue o tempo real
     const elapsed = THREE.MathUtils.clamp((now - previous) / 1000, 0.004, 0.2);
     previous = now;
@@ -409,7 +302,7 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
     const going = moving > 0.015 || !!drag?.moved;
     draw(!going);
     frame = going ? requestAnimationFrame(tick) : 0; // parado, não gasta bateria
-    if (!going) resting = window.setTimeout(sharpenView, 500);
+    if (!going) resolution.rest();
   }
   /** Anda um passo com todas as molas e devolve o quanto ainda há de movimento. */
   function advance(dt: number) {
@@ -439,8 +332,7 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
   function wake() {
     if (disposed) return;
     if (frame) return; // vários pedidos no mesmo quadro viram um desenho só
-    clearTimeout(resting);
-    if (struggling) renderer.setPixelRatio(lighter);
+    resolution.start();
     frames = 0;
     previous = performance.now();
     frame = requestAnimationFrame(still ? settle : tick);
@@ -562,11 +454,10 @@ export function createWardrobe(pane: HTMLElement, shirts: ShirtSummary[], { stil
     dispose() {
       disposed = true;
       clearInterval(waiting);
-      clearTimeout(resting);
+      resolution.stop();
       cancelAnimationFrame(frame);
       resize.disconnect();
-      cancelAnimationFrame(uploading);
-      panelMaker.dispose();
+      dresser.dispose();
       disposeTree(scene);
       environment.dispose();
       pmrem.dispose();

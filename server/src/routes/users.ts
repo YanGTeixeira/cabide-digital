@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { User, toPerson, toPublicUser } from '../models/User.js';
 import { SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
-import { relationshipBetween } from '../models/Friendship.js';
+import { relationshipFor } from '../models/Friendship.js';
+import { roomsOf } from './rooms.js';
 import { requireAuth } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 
@@ -28,12 +29,16 @@ usersRouter.get('/', async (req, res) => {
 usersRouter.get('/:id', async (req, res) => {
   const user = await User.findById(req.params.id).lean();
   if (!user) throw notFound('Usuário não encontrado.');
-  res.json({ user: toPublicUser(user), relationship: await relationshipBetween(req.userId, user._id.toString()) });
+  res.json({ user: toPublicUser(user), relationship: await relationshipFor(req, user._id.toString()) });
 });
 
 usersRouter.get('/:id/shirts', async (req, res) => {
-  const shirts = await Shirt.find({ $and: [{ owner: req.params.id }, await visibleTo(req.userId)] }, SUMMARY_PROJECTION)
+  const shirts = await Shirt.find({ $and: [{ owner: req.params.id }, await visibleTo(req)] }, SUMMARY_PROJECTION)
     .sort({ _id: -1 })
     .lean();
-  res.json({ shirts: shirts.map((s) => toSummary(s, req.userId)) });
+  res.json({ shirts: shirts.map((s) => toSummary(s, req.viewerId)) });
+});
+
+usersRouter.get('/:id/rooms', async (req, res) => {
+  res.json({ rooms: await roomsOf(req.params.id, req) });
 });

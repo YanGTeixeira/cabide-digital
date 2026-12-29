@@ -57,11 +57,11 @@ matchesRouter.post('/', async (req, res) => {
 matchesRouter.get('/:id', async (req, res) => {
   const match = await Match.findById(req.params.id).lean();
   if (!match) throw notFound('Jogo não encontrado.');
-  const shirts = await Shirt.find({ $and: [{ 'matches.match': match._id }, await visibleTo(req.userId)] }, SUMMARY_PROJECTION)
+  const shirts = await Shirt.find({ $and: [{ 'matches.match': match._id }, await visibleTo(req)] }, SUMMARY_PROJECTION)
     .sort({ _id: -1 })
     .limit(200)
     .lean();
-  res.json({ match: toMatch(match, req.userId), shirts: shirts.map((s) => toSummary(s, req.userId)) });
+  res.json({ match: toMatch(match, req.userId), shirts: shirts.map((s) => toSummary(s, req.viewerId)) });
 });
 
 /** Só quem cadastrou corrige: outras pessoas também dependem do jogo. */

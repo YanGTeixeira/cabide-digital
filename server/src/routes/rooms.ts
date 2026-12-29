@@ -1,0 +1,123 @@
+import { Router, type Request } from 'express';
+import { z } from 'zod';
+import { ROOM_WALL, Room, type RoomDoc } from '../models/Room.js';
+import { SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
+import { toPerson } from '../models/User.js';
+import { requireAuth } from '../middleware/auth.js';
+import { badRequest, notFound } from '../lib/errors.js';
+import { text } from '../lib/text.js';
+
+export const roomsRouter = Router();
+roomsRouter.use(requireAuth);
+
+const id = z.string().regex(/^[0-9a-f]{24}$/i, 'Camisa inválida.');
+const RoomFields = z.object({
+  name: text(80).min(1, 'Dê um nome para a sala.'),
+  text: text(1500),
+  wall: z.enum(ROOM_WALL),
+  visibility: z.enum(SHIRT_VISIBILITY),
+  items: z
+    .array(z.object({ shirt: id, text: text(600).default('') }))
+    .max(60, 'São no máximo 60 camisas por sala.')
+    .refine((list) => new Set(list.map((i) => i.shirt)).size === list.length, 'A mesma camisa aparece duas vezes.'),
+});
+const CreateBody = RoomFields.partial().required({ name: true });
+
+async function assertOwnShirts(owner: string, items: { shirt: string }[] | undefined) {
+  if (items?.length && (await Shirt.countDocuments({ owner, _id: { $in: items.map((i) => i.shirt) } })) !== items.length)
+    throw badRequest('Uma das camisas não está mais na sua coleção.');
+}
+
+/** Camisas das salas que quem olha pode ver: a sala nunca abre uma camisa reservada. */
+async function shirtsOf(rooms: Pick<RoomDoc, 'items'>[], req: Request) {
+  const ids = rooms.flatMap((r) => r.items.map((i) => i.shirt));
+  const shirts = await Shirt.find({ $and: [{ _id: { $in: ids } }, await visibleTo(req)] }, SUMMARY_PROJECTION).lean();
+  return new Map(shirts.map((s) => [s._id.toString(), toSummary(s, req.viewerId)]));
+}
+type Shirts = Awaited<ReturnType<typeof shirtsOf>>;
+const seen = (room: Pick<RoomDoc, 'items'>, shirts: Shirts) => room.items.flatMap((i) => shirts.get(i.shirt.toString()) ?? []);
+
+/** Salas de alguém, na ordem da visita. Sem nada que a visita possa ver, a sala nem aparece. */
+export async function roomsOf(owner: string, req: Request) {
+  const rooms = await Room.find({ $and: [{ owner }, await visibleTo(req)] })
+    .sort({ position: 1, _id: 1 })
+    .lean();
+  const shirts = await shirtsOf(rooms, req);
+  return rooms
+    .map((r) => {
+      const hung = seen(r, shirts);
+      return {
+        id: r._id.toString(),
+        name: r.name,
+        wall: r.wall,
+        visibility: r.visibility,
+        count: hung.length,
+        covers: hung.slice(0, 4).map((s) => ({ thumb: s.thumb, color: s.color })),
+      };
+    })
+    .filter((r) => r.count || owner === req.viewerId);
+}
+
+const mine = async (req: Request) => {
+  const room = await Room.findOne({ _id: req.params.id, owner: req.userId });
+  if (!room) throw notFound('Sala não encontrada.');
+  return room;
+};
+
+roomsRouter.post('/', async (req, res) => {
+  const data = CreateBody.parse(req.body);
+  await assertOwnShirts(req.userId, data.items);
+  const last = await Room.findOne({ owner: req.userId }, 'position').sort({ position: -1 }).lean();
+  if ((await Room.countDocuments({ owner: req.userId })) >= 60) throw badRequest('São no máximo 60 salas.');
+  const room = await Room.create({ ...data, owner: req.userId, position: (last?.position ?? -1) + 1 });
+  res.status(201).json({ id: room.id });
+});
+
+const OrderBody = z.object({ ids: z.array(id).max(60) });
+
+roomsRouter.put('/order', async (req, res) => {
+  const { ids } = OrderBody.parse(req.body);
+  if (ids.length) await Room.bulkWrite(ids.map((_id, position) => ({ updateOne: { filter: { _id, owner: req.userId }, update: { position } } })) as any);
+  res.json({ rooms: await roomsOf(req.userId, req) });
+});
+
+roomsRouter.get('/:id', async (req, res) => {
+  const room = await Room.findOne({ $and: [{ _id: req.params.id }, await visibleTo(req)] })
+    .populate('owner', 'name avatar')
+    .lean();
+  if (!room) throw notFound('Sala não encontrada.');
+  const owner = toPerson(room.owner);
+  const [shirts, rooms] = [await shirtsOf([room], req), await roomsOf(owner.id, req)];
+  const next = rooms[(rooms.findIndex((r) => r.id === room._id.toString()) + 1) % (rooms.length || 1)];
+  res.json({
+    room: {
+      id: room._id.toString(),
+      name: room.name,
+      text: room.text,
+      wall: room.wall,
+      visibility: room.visibility,
+      isMine: owner.id === req.viewerId,
+      items: room.items.flatMap((i) => {
+        const shirt = shirts.get(i.shirt.toString());
+        return shirt ? [{ shirt, text: i.text }] : [];
+      }),
+    },
+    owner,
+    next: next && rooms.length > 1 ? { id: next.id, name: next.name } : null,
+  });
+});
+
+roomsRouter.put('/:id', async (req, res) => {
+  const data = RoomFields.partial().parse(req.body);
+  const room = await mine(req);
+  await assertOwnShirts(req.userId, data.items);
+  room.set(data);
+  await room.save();
+  res.json({ id: room.id });
+});
+
+/** Desmonta a sala; as camisas continuam na coleção. */
+roomsRouter.delete('/:id', async (req, res) => {
+  await (await mine(req)).deleteOne();
+  res.status(204).end();
+});
