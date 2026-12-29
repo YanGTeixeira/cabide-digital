@@ -1,0 +1,38 @@
+import { Schema, model, Types } from 'mongoose';
+
+interface FriendshipDoc {
+  pair: string; // ids ordenados, garante uma única relação por dupla
+  requester: Types.ObjectId;
+  recipient: Types.ObjectId;
+  accepted: boolean;
+  createdAt: Date;
+}
+
+const FriendshipSchema = new Schema<FriendshipDoc>(
+  {
+    pair: { type: String, required: true, unique: true },
+    requester: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    recipient: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    accepted: { type: Boolean, default: false },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+export const Friendship = model<FriendshipDoc>('Friendship', FriendshipSchema);
+
+export const pairKey = (a: string, b: string) => [a, b].sort().join(':');
+
+export async function friendIdsOf(userId: string): Promise<Types.ObjectId[]> {
+  const rows = await Friendship.find({ accepted: true, $or: [{ requester: userId }, { recipient: userId }] }).lean();
+  return rows.map((r) => (r.requester.toString() === userId ? r.recipient : r.requester));
+}
+
+export type Relationship = 'self' | 'none' | 'friends' | 'outgoing' | 'incoming';
+
+export async function relationshipBetween(viewer: string, other: string): Promise<Relationship> {
+  if (viewer === other) return 'self';
+  const row = await Friendship.findOne({ pair: pairKey(viewer, other) }).lean();
+  if (!row) return 'none';
+  if (row.accepted) return 'friends';
+  return row.requester.toString() === viewer ? 'outgoing' : 'incoming';
+}

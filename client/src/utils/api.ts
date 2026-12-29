@@ -1,126 +1,96 @@
-import type { ChatMessage, Comment, Conversation, FeedPost, NewShirtInput, PublicUser, Shirt, User } from '@/types';
+import type {
+  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Person, PublicUser, Relationship, Shirt, ShirtInput, ShirtSummary, UploadedImage, User,
+} from '@/types';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+const MEDIA_BASE = API_URL.replace(/\/api$/, '');
 const TOKEN_KEY = 'cabide:token';
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-export function setToken(token: string | null): void {
+export const getToken = () => localStorage.getItem(TOKEN_KEY);
+export function setToken(token: string | null) {
   if (token) localStorage.setItem(TOKEN_KEY, token);
   else localStorage.removeItem(TOKEN_KEY);
 }
 
-class ApiError extends Error {
-  constructor(message: string, public status: number) {
+/** Endereço completo de uma foto guardada no servidor. */
+export const mediaUrl = (path: string) => (path.startsWith('/') ? MEDIA_BASE + path : path);
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number, public code: string) {
     super(message);
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+let onSessionExpired = () => {};
+export function setSessionExpiredHandler(handler: () => void) {
+  onSessionExpired = handler;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
   const token = getToken();
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
+  const isFile = body instanceof Blob;
+  if (body !== undefined) headers['Content-Type'] = isFile ? body.type || 'image/jpeg' : 'application/json';
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers: { ...headers, ...(options.headers || {}) } });
-
-  if (res.status === 204) return undefined as T;
-
-  let body: any = null;
+  let res: Response;
   try {
-    body = await res.json();
+    res = await fetch(API_URL + path, { method, headers, body: isFile ? body : body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    // resposta sem corpo (ex: erro de rede antes de chegar no servidor)
+    throw new ApiError('Sem conexão com o servidor.', 0, 'offline');
   }
-
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new ApiError(body?.error || `Erro ${res.status}`, res.status);
+    if (res.status === 401 && token) onSessionExpired();
+    // o proxy do Vite responde 5xx sem JSON quando a API está fora do ar
+    throw new ApiError(data?.error || `Erro ${res.status}`, res.status, data?.code || (res.status >= 500 ? 'offline' : 'internal'));
   }
-  return body as T;
+  return data as T;
 }
 
-// ---------- auth ----------
-export function register(name: string, email: string, password: string) {
-  return request<{ token: string; user: User }>('/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({ name, email, password }),
-  });
-}
-export function login(email: string, password: string) {
-  return request<{ token: string; user: User }>('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password }),
-  });
-}
-export function fetchMe() {
-  return request<{ user: User }>('/auth/me');
+const get = <T>(path: string) => request<T>('GET', path);
+const post = <T>(path: string, body?: unknown) => request<T>('POST', path, body);
+const put = <T>(path: string, body?: unknown) => request<T>('PUT', path, body);
+const del = <T = void>(path: string) => request<T>('DELETE', path);
+
+type Session = { token: string; user: User };
+export const register = (name: string, email: string, password: string) => post<Session>('/auth/register', { name, email, password });
+export const login = (email: string, password: string) => post<Session>('/auth/login', { email, password });
+export const fetchMe = () => get<{ user: User }>('/auth/me');
+
+export type ProfilePatch = Partial<Pick<User, 'name' | 'age' | 'location' | 'bio' | 'teams' | 'avatar'>>;
+export const updateProfile = (patch: ProfilePatch) => put<{ user: User }>('/profile', patch);
+
+export const uploadImage = (file: File) => post<UploadedImage>('/images', file);
+
+export const fetchShirts = () => get<{ shirts: ShirtSummary[] }>('/shirts');
+export const fetchShirt = (id: string) => get<{ shirt: Shirt; owner: Person }>(`/shirts/${id}`);
+export const createShirt = (input: ShirtInput) => post<{ shirt: Shirt }>('/shirts', input);
+export const updateShirt = (id: string, input: ShirtInput) => put<{ shirt: Shirt }>(`/shirts/${id}`, input);
+export const deleteShirt = (id: string) => del(`/shirts/${id}`);
+export const setFavorite = (id: string, favorite: boolean) => put<{ favorite: boolean }>(`/shirts/${id}/favorite`, { favorite });
+export const setLike = (id: string, liked: boolean) => put<{ likeCount: number; likedByMe: boolean }>(`/shirts/${id}/like`, { liked });
+
+export function fetchFeed(filter: FeedFilter, cursor: string | null) {
+  const query = new URLSearchParams({ filter, ...(cursor && { cursor }) });
+  return get<{ posts: FeedPost[]; nextCursor: string | null }>(`/feed?${query}`);
 }
 
-// ---------- profile ----------
-export function updateProfile(patch: Partial<Pick<User, 'name' | 'age' | 'location' | 'bio' | 'teams' | 'avatar'>>) {
-  return request<{ user: User }>('/profile', { method: 'PUT', body: JSON.stringify(patch) });
-}
+export const fetchComments = (shirtId: string) => get<{ comments: Comment[] }>(`/shirts/${shirtId}/comments`);
+export const postComment = (shirtId: string, text: string) => post<{ comment: Comment }>(`/shirts/${shirtId}/comments`, { text });
+export const deleteComment = (shirtId: string, id: string) => del(`/shirts/${shirtId}/comments/${id}`);
 
-// ---------- shirts ----------
-export function fetchShirts() {
-  return request<{ shirts: Shirt[] }>('/shirts');
-}
-export function createShirt(input: NewShirtInput) {
-  return request<{ shirt: Shirt }>('/shirts', { method: 'POST', body: JSON.stringify(input) });
-}
-export function updateShirt(id: string, input: NewShirtInput) {
-  return request<{ shirt: Shirt }>(`/shirts/${id}`, { method: 'PUT', body: JSON.stringify(input) });
-}
-export function deleteShirt(id: string) {
-  return request<void>(`/shirts/${id}`, { method: 'DELETE' });
-}
-export function toggleFavorite(id: string) {
-  return request<{ shirt: Shirt }>(`/shirts/${id}/favorite`, { method: 'POST' });
-}
+export const searchUsers = (q: string) => get<{ users: Person[] }>(`/users?q=${encodeURIComponent(q)}`);
+export const fetchUser = (id: string) => get<{ user: PublicUser; relationship: Relationship }>(`/users/${id}`);
+export const fetchUserShirts = (id: string) => get<{ shirts: ShirtSummary[] }>(`/users/${id}/shirts`);
 
-// ---------- feed ----------
-export function fetchFeed(cursor?: string | null) {
-  const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-  return request<{ posts: FeedPost[]; nextCursor: string | null }>(`/feed${qs}`);
-}
-export function toggleFeedLike(id: string) {
-  return request<{ likeCount: number; likedByMe: boolean }>(`/feed/${id}/like`, { method: 'POST' });
-}
-export function fetchFeedPostDetail(id: string) {
-  return request<{ shirt: Shirt; ownerId: string; ownerName: string; ownerAvatar: string | null }>(`/feed/${id}`);
-}
+export const fetchFriends = () => get<{ friends: Person[]; incoming: Person[]; outgoing: Person[] }>('/friends');
+export const addFriend = (id: string) => put<{ relationship: Relationship }>(`/friends/${id}`);
+export const removeFriend = (id: string) => del<{ relationship: Relationship }>(`/friends/${id}`);
 
-// ---------- comments (funciona pra qualquer camisa visível — sua, de outro usuário, ou do feed) ----------
-export function fetchComments(shirtId: string) {
-  return request<{ comments: Comment[] }>(`/shirts/${shirtId}/comments`);
-}
-export function postComment(shirtId: string, text: string) {
-  return request<{ comment: Comment; commentCount: number }>(`/shirts/${shirtId}/comments`, {
-    method: 'POST',
-    body: JSON.stringify({ text }),
-  });
-}
-export function deleteComment(shirtId: string, commentId: string) {
-  return request<{ commentCount: number }>(`/shirts/${shirtId}/comments/${commentId}`, { method: 'DELETE' });
-}
-
-// ---------- other users (perfil público) ----------
-export function fetchPublicUser(id: string) {
-  return request<{ user: PublicUser }>(`/users/${id}`);
-}
-export function fetchPublicShirts(id: string) {
-  return request<{ shirts: Shirt[] }>(`/users/${id}/shirts`);
-}
-
-// ---------- mensagens privadas ----------
-export function fetchConversations() {
-  return request<{ conversations: Conversation[] }>('/messages/conversations');
-}
-export function fetchThread(userId: string) {
-  return request<{ messages: ChatMessage[] }>(`/messages/${userId}`);
-}
-export function sendMessage(userId: string, text: string) {
-  return request<{ message: ChatMessage }>(`/messages/${userId}`, { method: 'POST', body: JSON.stringify({ text }) });
-}
-
-export { ApiError };
+export const fetchUnreadCount = () => get<{ count: number }>('/messages/unread-count');
+export const fetchConversations = () => get<{ conversations: Conversation[] }>('/messages/conversations');
+export const fetchThread = (userId: string, before: string | null) =>
+  get<{ messages: ChatMessage[]; hasMore: boolean }>(`/messages/${userId}${before ? `?before=${before}` : ''}`);
+export const sendMessage = (userId: string, text: string) => post<{ message: ChatMessage }>(`/messages/${userId}`, { text });

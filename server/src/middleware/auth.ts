@@ -1,24 +1,33 @@
-import type { Request, Response, NextFunction } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import { HttpError } from '../lib/errors.js';
 
-export interface AuthedRequest extends Request {
-  userId?: string;
+declare global {
+  namespace Express {
+    interface Request {
+      /** Preenchido por requireAuth — só leia em rotas autenticadas. */
+      userId: string;
+    }
+  }
 }
 
-export function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
+function secret(): string {
+  const value = process.env.JWT_SECRET;
+  if (!value) throw new Error('JWT_SECRET não configurado');
+  return value;
+}
+
+export const signToken = (userId: string) => jwt.sign({ sub: userId }, secret(), { expiresIn: '30d' });
+
+export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) {
-    res.status(401).json({ error: 'Token ausente. Faça login novamente.' });
-    return;
-  }
+  if (!token) throw new HttpError(401, 'unauthenticated', 'Faça login novamente.');
+  const key = secret();
   try {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) throw new Error('JWT_SECRET não configurado');
-    const payload = jwt.verify(token, secret) as { sub: string };
-    req.userId = payload.sub;
-    next();
+    req.userId = (jwt.verify(token, key) as { sub: string }).sub;
   } catch {
-    res.status(401).json({ error: 'Token inválido ou expirado. Faça login novamente.' });
+    throw new HttpError(401, 'unauthenticated', 'Sessão expirada. Faça login novamente.');
   }
+  next();
 }

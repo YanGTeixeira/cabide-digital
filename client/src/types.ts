@@ -1,6 +1,15 @@
 export type ShirtStatus = 'colecao' | 'venda' | 'troca';
+export type Visibility = 'public' | 'friends' | 'private';
+export type Relationship = 'self' | 'none' | 'friends' | 'outgoing' | 'incoming';
 
-export interface Shirt {
+export interface Person {
+  id: string;
+  name: string;
+  avatar: string | null;
+}
+
+/** Camisa como vem nas listas: só a miniatura da frente. */
+export interface ShirtSummary {
   id: string;
   name: string;
   year: number | null;
@@ -12,11 +21,11 @@ export interface Shirt {
   tags: string;
   details: string;
   status: ShirtStatus;
-  price: string | null;
-  front: string | null;
-  back: string | null;
-  gallery: string[];
+  visibility: Visibility;
+  price: number | null;
+  thumb: string | null;
   color: string | null;
+  isMine: boolean;
   favorite: boolean;
   likeCount: number;
   likedByMe: boolean;
@@ -24,63 +33,44 @@ export interface Shirt {
   createdAt: number;
 }
 
-export type NewShirtInput = Omit<Shirt, 'id' | 'createdAt' | 'favorite' | 'likeCount' | 'likedByMe' | 'commentCount'>;
+export interface Shirt extends ShirtSummary {
+  front: string | null;
+  back: string | null;
+  gallery: string[];
+}
 
-export interface User {
-  id: string;
-  name: string;
-  email: string;
+export type ShirtInput = Pick<
+  Shirt,
+  | 'name' | 'year' | 'team' | 'size' | 'type' | 'model' | 'condition' | 'tags' | 'details'
+  | 'status' | 'visibility' | 'price' | 'front' | 'back' | 'gallery' | 'color'
+>;
+
+export interface FeedPost extends ShirtSummary {
+  image: string | null;
+  owner: Person;
+}
+
+export interface PublicUser extends Person {
   age: string;
   location: string;
   bio: string;
   teams: string;
-  avatar: string | null;
   createdAt: string;
 }
-
-export type PublicUser = Omit<User, 'email'>;
-
-export interface FeedPost {
-  price: string;
-  status: string;
-  id: string;
-  ownerId: string;
-  ownerName: string;
-  ownerAvatar: string | null;
-  isMine: boolean;
-  name: string;
-  team: string;
-  year: number | null;
-  details: string;
-  front: string | null;
-  color: string | null;
-  likeCount: number;
-  likedByMe: boolean;
-  commentCount: number;
-  createdAt: number;
+export interface User extends PublicUser {
+  email: string;
 }
 
 export interface Comment {
   id: string;
   text: string;
-  authorId: string;
-  authorName: string;
-  authorAvatar: string | null;
-  isMine: boolean;
+  author: Person;
+  canDelete: boolean;
   createdAt: number;
 }
 
-export interface Badge {
-  id: string;
-  icon: string;
-  label: string;
-  check: (shirts: Shirt[]) => boolean;
-}
-
 export interface Conversation {
-  userId: string;
-  userName: string;
-  userAvatar: string | null;
+  user: Person;
   lastMessageText: string;
   lastMessageAt: number;
   lastMessageFromMe: boolean;
@@ -94,6 +84,10 @@ export interface ChatMessage {
   createdAt: number;
 }
 
-export type ViewName = 'collection' | 'feed' | 'profile' | 'messages';
-export type StatusFilter = 'todas' | ShirtStatus;
-export type SortMode = 'recent' | 'year-desc' | 'year-asc' | 'name';
+export interface UploadedImage {
+  url: string;
+  thumb: string;
+  color: string;
+}
+
+export type FeedFilter = 'all' | 'friends' | 'venda' | 'troca';

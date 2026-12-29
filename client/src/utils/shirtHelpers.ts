@@ -1,13 +1,18 @@
-import type { Badge, Shirt } from '@/types';
+import type { ShirtSummary } from '@/types';
+
+interface Badge {
+  id: BadgeId;
+  icon: string;
+  check: (shirts: ShirtSummary[]) => boolean;
+}
+type BadgeId = 'primeira' | 'dez' | 'cinquenta' | 'cem' | 'raiz' | 'reliquias' | 'goleirao' | 'completo';
 
 export const SHIRT_POINTS: [number, number][] = [
   [38, 0], [62, 0], [70, 7], [96, 24], [84, 34], [76, 26],
   [78, 100], [22, 100], [24, 26], [16, 34], [4, 24], [30, 7],
 ];
 
-export const SHIRT_CLIP_PATH = `polygon(${SHIRT_POINTS.map(([x, y]) => `${x}% ${y}%`).join(', ')})`;
-
-export function getRarity(shirt: Pick<Shirt, 'year'>): 'Comum' | 'Rara' | 'Muito rara' | 'Lendária' {
+export function getRarity(shirt: Pick<ShirtSummary, 'year'>): 'Comum' | 'Rara' | 'Muito rara' | 'Lendária' {
   if (!shirt.year) return 'Comum';
   if (shirt.year < 1990) return 'Lendária';
   if (shirt.year < 2000) return 'Muito rara';
@@ -15,14 +20,7 @@ export function getRarity(shirt: Pick<Shirt, 'year'>): 'Comum' | 'Rara' | 'Muito
   return 'Comum';
 }
 
-export const RARITY_VARS: Record<string, string> = {
-  Comum: 'var(--rarity-comum)',
-  Rara: 'var(--rarity-rara)',
-  'Muito rara': 'var(--rarity-muito-rara)',
-  Lendária: 'var(--rarity-lendaria)',
-};
-
-function hasCompleteKit(list: Shirt[]): boolean {
+function hasCompleteKit(list: ShirtSummary[]): boolean {
   const groups = new Map<string, Set<string>>();
   list.forEach((s) => {
     const key = `${s.team || '?'}|${s.year ?? '?'}`;
@@ -34,7 +32,7 @@ function hasCompleteKit(list: Shirt[]): boolean {
   );
 }
 
-export function computeXP(shirts: Shirt[]): number {
+export function computeXP(shirts: ShirtSummary[]): number {
   return shirts.length * 10 + shirts.filter((s) => s.favorite).length * 1;
 }
 
@@ -43,15 +41,15 @@ export function computeLevel(xp: number, perLevel = 40) {
 }
 
 export const BADGES: Badge[] = [
-  { id: 'primeira', icon: 'shirt', label: 'Primeira camisa', check: (s) => s.length >= 1 },
-  { id: 'dez', icon: 'box', label: '10 camisas', check: (s) => s.length >= 10 },
-  { id: 'cinquenta', icon: 'archive', label: '50 camisas', check: (s) => s.length >= 50 },
-  { id: 'cem', icon: 'building', label: '100 camisas', check: (s) => s.length >= 100 },
-  { id: 'raiz', icon: 'leaf', label: 'Colecionador Raiz', check: (s) => s.some((x) => !!x.year && x.year < 1990) },
-  { id: 'reliquias', icon: 'gem', label: 'Caçador de Relíquias', check: (s) => s.some((x) => getRarity(x) === 'Lendária') },
-  { id: 'goleirao', icon: 'shield', label: 'Goleirão', check: (s) => s.filter((x) => x.type === 'Camisa de goleiro').length >= 3 },
-  { id: 'completo', icon: 'layers', label: 'Uniforme Completo', check: hasCompleteKit },
+  { id: 'primeira', icon: 'shirt', check: (s) => s.length >= 1 },
+  { id: 'dez', icon: 'box', check: (s) => s.length >= 10 },
+  { id: 'cinquenta', icon: 'archive', check: (s) => s.length >= 50 },
+  { id: 'cem', icon: 'building', check: (s) => s.length >= 100 },
+  { id: 'raiz', icon: 'leaf', check: (s) => s.some((x) => !!x.year && x.year < 1990) },
+  { id: 'reliquias', icon: 'gem', check: (s) => s.some((x) => getRarity(x) === 'Lendária') },
+  { id: 'goleirao', icon: 'shield', check: (s) => s.filter((x) => x.type === 'Camisa de goleiro').length >= 3 },
+  { id: 'completo', icon: 'layers', check: hasCompleteKit },
 ];
 
-export const SHIRT_TYPES = ['Primeira camisa', 'Segunda camisa', 'Terceira camisa', 'Camisa de goleiro', 'Especial', 'Outros'];
-export const SHIRT_MODELS = ['Manga curta', 'Manga longa', 'Regata', 'Bermuda', 'Outros'];
+export const SHIRT_TYPES = ['Primeira camisa', 'Segunda camisa', 'Terceira camisa', 'Camisa de goleiro', 'Especial', 'Outros'] as const;
+export const SHIRT_MODELS = ['Manga curta', 'Manga longa', 'Regata', 'Bermuda', 'Outros'] as const;

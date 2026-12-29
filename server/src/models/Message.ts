@@ -11,12 +11,14 @@ export interface MessageDoc extends Document {
 
 const MessageSchema = new Schema<MessageDoc>(
   {
-    from: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    to: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    from: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    to: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     text: { type: String, required: true, maxlength: 2000 },
     read: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
+MessageSchema.index({ from: 1, to: 1, _id: -1 });
+MessageSchema.index({ to: 1, read: 1 });
 
 export const Message = model<MessageDoc>('Message', MessageSchema);

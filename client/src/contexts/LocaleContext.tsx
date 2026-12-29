@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { DEFAULT_LOCALE, TRANSLATIONS, type Locale } from '@/i18n/translations';
+import { DEFAULT_LOCALE, TRANSLATIONS, type Locale, type TKey } from '@/i18n/translations';
 
 const STORAGE_KEY = 'cabide:locale';
 
@@ -21,7 +21,7 @@ type Vars = Record<string, string | number>;
 interface LocaleContextValue {
   locale: Locale;
   setLocale: (l: Locale) => void;
-  t: (key: string, vars?: Vars) => string;
+  t: (key: TKey, vars?: Vars) => string;
 }
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
@@ -49,8 +49,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   const t = useMemo(() => {
     const dict = TRANSLATIONS[locale];
-    const fallback = TRANSLATIONS[DEFAULT_LOCALE];
-    return (key: string, vars?: Vars) => interpolate(dict[key] ?? fallback[key] ?? key, vars);
+    return (key: TKey, vars?: Vars) => interpolate(dict[key] ?? key, vars);
   }, [locale]);
 
   return <LocaleContext.Provider value={{ locale, setLocale, t }}>{children}</LocaleContext.Provider>;

@@ -1,6 +1,7 @@
-import { Schema, model, Document, Types } from 'mongoose';
+import { Schema, model, Types } from 'mongoose';
+import { thumbUrl } from '../lib/storage.js';
 
-export interface UserDoc extends Document {
+export interface UserDoc {
   _id: Types.ObjectId;
   name: string;
   email: string;
@@ -29,17 +30,26 @@ const UserSchema = new Schema<UserDoc>(
 
 export const User = model<UserDoc>('User', UserSchema);
 
-/** Formato seguro do usuário pra devolver nas respostas da API (sem o hash da senha). */
+/** Perfil visível pra qualquer pessoa logada. */
 export function toPublicUser(u: UserDoc) {
   return {
     id: u._id.toString(),
     name: u.name,
-    email: u.email,
     age: u.age,
     location: u.location,
     bio: u.bio,
     teams: u.teams,
-    avatar: u.avatar,
+    avatar: thumbUrl(u.avatar),
     createdAt: u.createdAt,
   };
+}
+
+/** Perfil da própria conta: inclui o e-mail. */
+export const toOwnUser = (u: UserDoc) => ({ ...toPublicUser(u), email: u.email });
+
+/** Cartão mínimo de pessoa, usado em feed, comentários, amigos e conversas. */
+export function toPerson(u: any) {
+  return u?._id
+    ? { id: u._id.toString() as string, name: u.name as string, avatar: thumbUrl(u.avatar) }
+    : { id: '', name: 'Conta removida', avatar: null };
 }

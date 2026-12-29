@@ -1,253 +1,232 @@
-import styled from 'styled-components';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import styled, { css } from 'styled-components';
+import { mediaUrl } from '@/utils/api';
+import { avatarColor, initials } from '@/utils/format';
+import { useErrorText } from '@/contexts/FeedbackContext';
+import { useT } from '@/contexts/LocaleContext';
 
-export const Overlay = styled.div<{ $open: boolean }>`
-  position: fixed;
-  inset: 0;
-  background: rgba(4, 5, 8, 0.75);
-  backdrop-filter: blur(6px);
-  display: ${({ $open }) => ($open ? 'flex' : 'none')};
-  align-items: flex-start;
-  justify-content: center;
-  padding: 30px 14px;
-  overflow-y: auto;
-  z-index: 80;
-`;
-
-export const ModalBox = styled.div<{ $wide?: boolean }>`
-  background: var(--surface-1);
-  border: 1px solid var(--border-hairline);
-  color: var(--text-primary);
-  border-radius: 18px;
-  max-width: ${({ $wide }) => ($wide ? '840px' : '520px')};
-  width: 100%;
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
-  padding: 26px 24px 22px;
-  position: relative;
-
-  h2 {
-    font-weight: 800;
-    font-size: 19px;
-    letter-spacing: -0.3px;
-    margin: 0 0 4px;
-  }
-`;
-
-export const CloseX = styled.button`
-  position: absolute;
-  top: 16px;
-  right: 18px;
-  cursor: pointer;
-  color: var(--text-tertiary);
-  background: none;
-  border: none;
-  display: flex;
-
-  &:hover {
-    color: var(--text-primary);
-  }
-`;
-
-export const Field = styled.div`
-  margin-top: 14px;
-
-  label {
-    display: block;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    color: var(--text-tertiary);
-    margin-bottom: 6px;
-    font-weight: 700;
-  }
-
-  input[type='text'],
-  input[type='number'],
-  textarea,
-  select {
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid var(--border-hairline);
-    border-radius: 9px;
-    font-size: 14px;
-    background: var(--surface-2);
-    color: var(--text-primary);
-    outline: none;
-
-    &:focus {
-      border-color: var(--accent);
-    }
-  }
-
-  textarea {
-    resize: vertical;
-    min-height: 65px;
-  }
-`;
-
-export const Row2 = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-
-  @media (max-width: 480px) {
-    grid-template-columns: 1fr;
-  }
-`;
-
-export const ModalActions = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  gap: 9px;
-  margin-top: 22px;
-`;
-
-export const Button = styled.button<{ $variant?: 'solid' | 'danger' }>`
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  border-radius: 9px;
-  padding: 9px 17px;
-  border: 1px solid var(--border-hairline);
-  background: transparent;
-  color: var(--text-secondary);
-
-  &:hover {
-    border-color: var(--text-secondary);
-    color: var(--text-primary);
-  }
-
-  ${({ $variant, theme }) =>
-    $variant === 'solid' &&
-    `
-    background: ${'var(--accent)'};
-    border-color: ${'var(--accent)'};
-    color: ${'var(--text-on-accent)'};
-    font-weight: 700;
-    &:hover { filter: brightness(1.08); color: ${'var(--text-on-accent)'}; }
-  `}
-
-  ${({ $variant, theme }) =>
-    $variant === 'danger' &&
-    `
-    border-color: ${'var(--danger)'};
-    color: ${'var(--danger)'};
-    &:hover { background: ${'var(--danger)'}; color: #fff; }
-  `}
-`;
-
-export const OutlineButton = styled.button`
-  padding: 9px 18px;
-  border-radius: 9px;
-  background: transparent;
-  border: 1px solid var(--border-strong);
-  color: var(--text-primary);
-  font-weight: 600;
-  font-size: 12.5px;
-  cursor: pointer;
+interface ButtonProps {
+  $variant?: 'solid' | 'danger' | 'quiet';
+}
+const buttonStyle = css<ButtonProps>`
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-
-  &:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-`;
-
-export const Chip = styled.button<{ $active?: boolean }>`
-  flex-shrink: 0;
-  padding: 7px 15px;
-  border-radius: 8px;
-  background: ${({ $active, theme }) => ($active ? 'var(--accent)' : 'var(--surface-1)')};
-  border: 1px solid ${({ $active, theme }) => ($active ? 'var(--accent)' : 'var(--border-hairline)')};
-  color: ${({ $active, theme }) => ($active ? 'var(--text-on-accent)' : 'var(--text-secondary)')};
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-`;
-
-export const Dropzone = styled.div`
-  margin-top: 12px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 10px;
-  padding: 16px;
-  text-align: center;
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--text-tertiary);
-  overflow: hidden;
-
-  &:hover {
-    border-color: var(--accent);
-  }
-
-  img {
-    max-height: 110px;
-    border-radius: 7px;
-    margin-top: 8px;
-  }
-
-  input {
-    display: none;
-  }
-`;
-
-export const GalleryStrip = styled.div`
-  display: flex;
-  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
-  margin-top: 10px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--steel);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
+  ${({ $variant }) =>
+    $variant === 'solid' &&
+    css`
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+      &:hover:not(:disabled) {
+        background: var(--accent-hover);
+      }
+    `}
+  ${({ $variant }) =>
+    $variant === 'danger' &&
+    css`
+      border-color: var(--danger);
+      color: var(--danger);
+    `}
+  ${({ $variant }) =>
+    $variant === 'quiet' &&
+    css`
+      border-color: transparent;
+      color: var(--ink-2);
+      padding: 0 12px;
+    `}
+`;
+export const Button = styled.button<ButtonProps>`
+  ${buttonStyle}
+`;
+/** Navegação com aparência de botão. */
+export const ButtonLink = styled(Link)<ButtonProps>`
+  ${buttonStyle}
 `;
 
-export const GalleryThumb = styled.div`
-  position: relative;
-  width: 56px;
-  height: 56px;
-  border-radius: 7px;
+export const IconButton = styled.button`
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-2);
+
+  &:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+`;
+
+/** Filtros de escolha única. */
+export const FilterBar = styled.div`
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* espaço pro contorno de foco não ser cortado */
+  padding: 3px;
+  margin: -3px;
+`;
+export const FilterButton = styled.button`
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 19px;
+  background: none;
+  color: var(--ink-2);
+  font-weight: 600;
+
+  &:hover {
+    background: var(--surface-2);
+  }
+  &[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--bg);
+  }
+`;
+
+const inputStyle = css`
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--steel);
+  border-radius: var(--radius);
+  background: var(--surface);
+  /* menos de 16px faz o iOS dar zoom ao focar */
+  font-size: 1rem;
+
+  &::placeholder {
+    color: var(--ink-3);
+  }
+`;
+export const Input = styled.input`
+  ${inputStyle}
+`;
+export const Select = styled.select`
+  ${inputStyle}
+`;
+export const Textarea = styled.textarea`
+  ${inputStyle}
+  min-height: 110px;
+  resize: vertical;
+`;
+
+const FieldLabel = styled.label`
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  font-weight: 600;
+
+  > input,
+  > select,
+  > textarea {
+    font-weight: 400;
+  }
+`;
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <FieldLabel>
+      <span>{label}</span>
+      {children}
+    </FieldLabel>
+  );
+}
+
+const AvatarBox = styled.span<{ $size: number }>`
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: ${({ $size }) => $size}px;
+  height: ${({ $size }) => $size}px;
+  border-radius: 50%;
   overflow: hidden;
-  border: 1px solid var(--border-hairline);
+  color: #fff;
+  font-size: ${({ $size }) => Math.round($size * 0.36)}px;
+  font-weight: 700;
 
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
+`;
+export function Avatar({ person, size = 40 }: { person: { id: string; name: string; avatar: string | null }; size?: number }) {
+  return (
+    <AvatarBox $size={size} style={{ background: avatarColor(person.id) }} aria-hidden>
+      {person.avatar ? <img src={mediaUrl(person.avatar)} alt="" /> : initials(person.name)}
+    </AvatarBox>
+  );
+}
 
-  button {
-    position: absolute;
-    top: 1px;
-    right: 1px;
-    background: rgba(0, 0, 0, 0.75);
-    color: #fff;
-    border: none;
-    border-radius: 50%;
-    width: 16px;
-    height: 16px;
-    font-size: 10px;
-    cursor: pointer;
-    line-height: 1;
+const Notice = styled.div`
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  max-width: 44ch;
+  margin: 0 auto;
+  padding: 72px 16px;
+  text-align: center;
+  color: var(--ink-2);
+`;
+export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <Notice>
+      <p>{children}</p>
+      {action}
+    </Notice>
+  );
+}
+export function Loading() {
+  const { t } = useT();
+  return <Notice role="status">{t('common.loading')}</Notice>;
+}
+export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useT();
+  const errorText = useErrorText();
+  return (
+    <Notice role="alert">
+      <p>{errorText(error)}</p>
+      <Button onClick={onRetry}>{t('common.retry')}</Button>
+    </Notice>
+  );
+}
+
+export const PageHeader = styled.header`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 20px;
+
+  p {
+    color: var(--ink-2);
   }
 `;
 
-export const TagChip = styled.span`
-  display: inline-block;
-  background: var(--surface-3);
-  color: var(--text-secondary);
-  font-size: 10.5px;
-  padding: 3px 9px;
-  border-radius: 8px;
-  margin: 2px 3px 0 0;
-`;
+export const Panel = styled.section`
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 
-export const RarityChip = styled.span<{ $color: string }>`
-  display: inline-block;
-  font-size: 10px;
-  padding: 3px 10px;
-  border-radius: 8px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  background: ${({ $color }) => $color};
-  color: #0b0b0d !important;
+  > h2 {
+    margin-bottom: 16px;
+  }
 `;

@@ -1,73 +1,59 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import { User, toPublicUser } from '../models/User.js';
-import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
+import { rateLimit } from 'express-rate-limit';
+import { z } from 'zod';
+import { User, toOwnUser } from '../models/User.js';
+import { requireAuth, signToken } from '../middleware/auth.js';
+import { HttpError, notFound } from '../lib/errors.js';
 
 export const authRouter = Router();
 
-function signToken(userId: string): string {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) throw new Error('JWT_SECRET não configurado');
-  return jwt.sign({ sub: userId }, secret, { expiresIn: '30d' });
-}
+const limiter = (limit: number, skipSuccessfulRequests: boolean) =>
+  rateLimit({
+    windowMs: 15 * 60_000,
+    limit,
+    skipSuccessfulRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Muitas tentativas. Aguarde 15 minutos.', code: 'rate_limited' },
+  });
 
-authRouter.post('/register', async (req, res) => {
-  try {
-    const { name, email, password } = req.body as { name?: string; email?: string; password?: string };
-    if (!name?.trim() || !email?.trim() || !password) {
-      res.status(400).json({ error: 'Nome, e-mail e senha são obrigatórios.' });
-      return;
-    }
-    if (password.length < 6) {
-      res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
-      return;
-    }
-    const existing = await User.findOne({ email: email.toLowerCase().trim() });
-    if (existing) {
-      res.status(409).json({ error: 'Já existe uma conta com esse e-mail.' });
-      return;
-    }
-    const passwordHash = await bcrypt.hash(password, 10);
-    const user = await User.create({ name: name.trim(), email: email.toLowerCase().trim(), passwordHash });
-    const token = signToken(user._id.toString());
-    res.status(201).json({ token, user: toPublicUser(user) });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Erro ao criar a conta.' });
-  }
+// bcrypt ignora tudo depois de 72 bytes; melhor recusar do que truncar em silêncio
+const password = z
+  .string('Informe a senha.')
+  .min(6, 'A senha precisa ter pelo menos 6 caracteres.')
+  .refine((v) => Buffer.byteLength(v) <= 72, 'A senha é longa demais.');
+const email = z.string('Informe o e-mail.').trim().toLowerCase().pipe(z.email('E-mail inválido.'));
+
+const RegisterBody = z.object({
+  name: z.string('Informe seu nome.').trim().min(1, 'Informe seu nome.').max(80, 'Nome longo demais.'),
+  email,
+  password,
+});
+const LoginBody = z.object({ email, password: z.string('Informe a senha.').min(1, 'Informe a senha.') });
+
+authRouter.post('/register', limiter(20, false), async (req, res) => {
+  const body = RegisterBody.parse(req.body);
+  const taken = new HttpError(409, 'email_taken', 'Já existe uma conta com esse e-mail.');
+  if (await User.exists({ email: body.email })) throw taken;
+  const passwordHash = await bcrypt.hash(body.password, 10);
+  const user = await User.create({ name: body.name, email: body.email, passwordHash }).catch((err) => {
+    throw err?.code === 11000 ? taken : err; // dois cadastros simultâneos
+  });
+  res.status(201).json({ token: signToken(user._id.toString()), user: toOwnUser(user) });
 });
 
-authRouter.post('/login', async (req, res) => {
-  try {
-    const { email, password } = req.body as { email?: string; password?: string };
-    if (!email?.trim() || !password) {
-      res.status(400).json({ error: 'Informe e-mail e senha.' });
-      return;
-    }
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
-    if (!user) {
-      res.status(401).json({ error: 'E-mail ou senha incorretos.' });
-      return;
-    }
-    const ok = await bcrypt.compare(password, user.passwordHash);
-    if (!ok) {
-      res.status(401).json({ error: 'E-mail ou senha incorretos.' });
-      return;
-    }
-    const token = signToken(user._id.toString());
-    res.json({ token, user: toPublicUser(user) });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Erro ao entrar na conta.' });
+authRouter.post('/login', limiter(10, true), async (req, res) => {
+  const body = LoginBody.parse(req.body);
+  const user = await User.findOne({ email: body.email });
+  if (!user || !(await bcrypt.compare(body.password, user.passwordHash))) {
+    throw new HttpError(401, 'bad_credentials', 'E-mail ou senha incorretos.');
   }
+  res.json({ token: signToken(user._id.toString()), user: toOwnUser(user) });
 });
 
-authRouter.get('/me', requireAuth, async (req: AuthedRequest, res) => {
+authRouter.get('/me', requireAuth, async (req, res) => {
   const user = await User.findById(req.userId);
-  if (!user) {
-    res.status(404).json({ error: 'Usuário não encontrado.' });
-    return;
-  }
-  res.json({ user: toPublicUser(user) });
+  if (!user) throw notFound('Usuário não encontrado.');
+  res.json({ user: toOwnUser(user) });
 });

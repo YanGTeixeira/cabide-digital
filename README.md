@@ -1,82 +1,67 @@
-# Cabide
+# Cabide Digital
 
-App completo pra catalogar coleção de camisas — contas de usuário reais, banco
-MongoDB, e um Feed com publicações entre todas as contas cadastradas (scroll
-infinito). Sem dados mockados: tudo que aparece na tela vem do banco.
+Catálogo de coleção de camisas de futebol, com feed, amigos, mensagens e camisas à venda ou para troca.
 
 ```
-cabide/
-  server/   API em Express + MongoDB (Mongoose) + autenticação JWT
-  client/   App em React + TypeScript + styled-components
+server/   API em Express + MongoDB (Mongoose), login por JWT
+client/   App em React + TypeScript + styled-components (Vite)
 ```
 
-## Passo a passo pra rodar local
+## Rodar localmente
 
-Você vai precisar de dois terminais abertos (um pro server, um pro client) e de
-um MongoDB acessível.
+Você precisa de Node 22+ e de um MongoDB (local ou no [Atlas](https://www.mongodb.com/atlas)).
 
-### 1. Banco de dados
-
-Use um MongoDB local (`mongod` rodando em `localhost:27017`) ou crie um cluster
-grátis no [MongoDB Atlas](https://www.mongodb.com/atlas) e pegue a connection
-string de lá.
-
-### 2. Backend
+**API**, em um terminal:
 
 ```bash
 cd server
-cp .env.example .env
-# abra o .env e ajuste MONGODB_URI (e troque o JWT_SECRET por algo aleatório)
+cp .env.example .env    # preencha o JWT_SECRET
 npm install
-npm run dev
+npm run dev             # http://localhost:4000
 ```
 
-A API sobe em `http://localhost:4000`.
-
-Na primeira vez, com o banco **vazio**, o servidor cria automaticamente 3 contas
-de exemplo (senha `cabide123`) com algumas camisas — só pra o Feed não nascer
-vazio. Depois disso, tudo que existir no Feed é real: as contas que você e
-outras pessoas criarem.
-
-### 3. Frontend
-
-Em outro terminal:
+**App**, em outro terminal:
 
 ```bash
 cd client
-cp .env.example .env
-# ajuste VITE_API_URL se o backend não estiver em localhost:4000
 npm install
-npm run dev
+npm run dev             # http://localhost:5173
 ```
 
-Abre em `http://localhost:5173`.
+O Vite encaminha `/api` e `/uploads` para a porta 4000, então o client não precisa de `.env`.
 
-## O que já é real (sem mock)
+### Dados de demonstração (opcional)
 
-- **Contas de usuário**: cadastro/login de verdade, com senha criptografada
-  (bcrypt) e sessão via JWT.
-- **Feed**: mostra as camisas de **todas** as contas do banco, com paginação
-  por cursor pra scroll infinito de verdade.
-- **Curtidas do feed**: sociais, entre contas diferentes — separadas do
-  "favorito" pessoal (que é o que conta pra XP/nível de cada um).
-- **Dados isolados por conta**: cada usuário só edita/apaga as próprias
-  camisas; a API confere isso no servidor, não só na tela.
+`npm run seed`, dentro de `server/`, cria três contas com camisas: `marina@example.com`,
+`pedro@example.com` e `julia@example.com`, todas com a senha `cabide123`. Como a senha é pública,
+o comando não roda com `NODE_ENV=production`.
 
-## O que ainda é simplificado (próximos passos naturais)
+## Comandos
 
-- **Fotos em base64 no MongoDB**: funciona bem pra uso pessoal, mas não
-  escala. Trocar por upload pra um storage de objetos (S3, Cloudflare R2) e
-  salvar só a URL é o próximo passo óbvio.
-- **Comentários**: o botão existe no Feed mas ainda não é funcional.
-- **JWT em localStorage**: simples e funciona bem localmente; pra produção
-  real, vale considerar cookies httpOnly pra reduzir superfície de ataque XSS.
-- **Sem verificação de e-mail** nem recuperação de senha.
-- **Raridade** ainda é uma heurística por ano — o documento original do
-  produto propõe algo baseado em oferta/demanda entre usuários, que só faz
-  sentido com uma base maior de dados reais.
+| Onde   | Comando         | O que faz                                                         |
+|--------|-----------------|-------------------------------------------------------------------|
+| server | `npm test`      | Testes da API, com MongoDB em memória (não toca nos seus dados)   |
+| ambos  | `npm run lint`  | Checagem de tipos                                                 |
+| ambos  | `npm run build` | Build de produção                                                 |
 
-## Stack
+## Como funciona
 
-- **Server**: Node.js, Express, MongoDB/Mongoose, JWT, bcrypt, TypeScript
-- **Client**: React 18, TypeScript, styled-components, Vite, three.js (visualizador 3D)
+- **Fotos:** ficam em `server/uploads/`, em WebP, com uma versão grande e uma miniatura. As listas só
+  carregam miniaturas. Fotos enviadas e nunca usadas são apagadas depois de 24 horas. Para usar S3 ou
+  R2, basta trocar `server/src/lib/storage.ts`. **Faça backup dessa pasta junto com o banco.**
+- **Visibilidade:** cada camisa é pública, só para amigos ou privada. A regra fica em `visibleTo`
+  (`server/src/models/Shirt.ts`), e toda leitura de camisa de outra pessoa deve passar por ela.
+- **Erros:** o Express 5 encaminha qualquer falha para `server/src/lib/errors.ts`. As respostas de erro
+  trazem um `code`, que o client traduz.
+- **Idiomas:** português, inglês e espanhol. O português é a referência: uma chave que falte nos outros
+  idiomas não compila.
+
+## Limitações conhecidas
+
+- Os arquivos de foto têm endereço aleatório, mas não exigem login: quem tiver o link direto de uma foto
+  consegue abri-la, mesmo que a camisa seja privada.
+- Sem verificação de e-mail nem recuperação de senha.
+- O token de login fica no `localStorage`.
+- As mensagens chegam por consulta periódica, não em tempo real.
+- A raridade é estimada só pelo ano.
+- O visualizador 3D ainda é a versão inicial.

@@ -1,65 +1,61 @@
 import { Router } from 'express';
-import { Comment } from '../models/Comment.js';
-import { Shirt } from '../models/Shirt.js';
-import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
+import type { QueryFilter } from 'mongoose';
+import { z } from 'zod';
+import { Comment, type CommentDoc } from '../models/Comment.js';
+import { Shirt, visibleTo } from '../models/Shirt.js';
+import { toPerson } from '../models/User.js';
+import { requireAuth } from '../middleware/auth.js';
+import { notFound } from '../lib/errors.js';
 
 export const commentsRouter = Router({ mergeParams: true });
 commentsRouter.use(requireAuth);
 
-function serialize(comment: any, viewerId?: string) {
-  const author = comment.author as any;
+const CommentBody = z.object({
+  text: z.string('Escreva um comentário.').trim().min(1, 'Escreva um comentário.').max(500, 'Use no máximo 500 caracteres.'),
+});
+
+async function findVisibleShirt(shirtId: string, viewerId: string) {
+  const shirt = await Shirt.findOne({ _id: shirtId, ...(await visibleTo(viewerId)) }, 'owner').lean();
+  if (!shirt) throw notFound('Camisa não encontrada.');
+  return shirt;
+}
+
+function serialize(comment: any, viewerId: string, shirtOwner: string) {
+  const author = toPerson(comment.author);
   return {
     id: comment._id.toString(),
     text: comment.text,
-    authorId: author._id.toString(),
-    authorName: author.name,
-    authorAvatar: author.avatar,
-    isMine: viewerId ? author._id.toString() === viewerId : false,
+    author,
+    canDelete: author.id === viewerId || shirtOwner === viewerId,
     createdAt: comment.createdAt.getTime(),
   };
 }
 
-commentsRouter.get('/', async (req: AuthedRequest, res) => {
-  const { shirtId } = req.params;
-  const comments = await Comment.find({ shirt: shirtId }).sort({ createdAt: 1 }).populate('author', 'name avatar');
-  res.json({ comments: comments.map((c) => serialize(c, req.userId)) });
+commentsRouter.get('/', async (req, res) => {
+  const { shirtId } = req.params as { shirtId: string };
+  const shirt = await findVisibleShirt(shirtId, req.userId);
+  const comments = await Comment.find({ shirt: shirtId }).sort({ _id: 1 }).populate('author', 'name avatar').lean();
+  res.json({ comments: comments.map((c) => serialize(c, req.userId, shirt.owner.toString())) });
 });
 
-commentsRouter.post('/', async (req: AuthedRequest, res) => {
-  const { shirtId } = req.params;
-  const text = String(req.body?.text || '').trim();
-  if (!text) {
-    res.status(400).json({ error: 'Escreve alguma coisa antes de enviar.' });
-    return;
-  }
-  if (text.length > 500) {
-    res.status(400).json({ error: 'Comentário muito longo (máx. 500 caracteres).' });
-    return;
-  }
-  const shirt = await Shirt.findById(shirtId);
-  if (!shirt) {
-    res.status(404).json({ error: 'Post não encontrado.' });
-    return;
-  }
+commentsRouter.post('/', async (req, res) => {
+  const { shirtId } = req.params as { shirtId: string };
+  const { text } = CommentBody.parse(req.body);
+  const shirt = await findVisibleShirt(shirtId, req.userId);
   const comment = await Comment.create({ shirt: shirtId, author: req.userId, text });
-  shirt.commentCount = (shirt.commentCount || 0) + 1;
-  await shirt.save();
+  await Shirt.updateOne({ _id: shirtId }, { $inc: { commentCount: 1 } });
   await comment.populate('author', 'name avatar');
-  res.status(201).json({ comment: serialize(comment, req.userId), commentCount: shirt.commentCount });
+  res.status(201).json({ comment: serialize(comment, req.userId, shirt.owner.toString()) });
 });
 
-commentsRouter.delete('/:commentId', async (req: AuthedRequest, res) => {
-  const { shirtId, commentId } = req.params;
-  const comment = await Comment.findOne({ _id: commentId, shirt: shirtId, author: req.userId });
-  if (!comment) {
-    res.status(404).json({ error: 'Comentário não encontrado.' });
-    return;
-  }
-  await comment.deleteOne();
-  const shirt = await Shirt.findById(shirtId);
-  if (shirt) {
-    shirt.commentCount = Math.max(0, (shirt.commentCount || 0) - 1);
-    await shirt.save();
-  }
-  res.json({ commentCount: shirt?.commentCount ?? 0 });
+/** Quem escreveu pode apagar; o dono da camisa também. */
+commentsRouter.delete('/:commentId', async (req, res) => {
+  const { shirtId, commentId } = req.params as { shirtId: string; commentId: string };
+  const shirt = await findVisibleShirt(shirtId, req.userId);
+  const filter: QueryFilter<CommentDoc> = { _id: commentId, shirt: shirtId };
+  if (shirt.owner.toString() !== req.userId) filter.author = req.userId;
+  const { deletedCount } = await Comment.deleteOne(filter);
+  if (!deletedCount) throw notFound('Comentário não encontrado.');
+  await Shirt.updateOne({ _id: shirtId }, { $inc: { commentCount: -1 } });
+  res.status(204).end();
 });

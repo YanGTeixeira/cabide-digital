@@ -1,0 +1,247 @@
+import { lazy, Suspense, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import styled from 'styled-components';
+import type { Shirt } from '@/types';
+import { mediaUrl } from '@/utils/api';
+import { formatPrice, splitList } from '@/utils/format';
+import { getRarity } from '@/utils/shirtHelpers';
+import type { TKey } from '@/i18n/translations';
+import { useFeedback } from '@/contexts/FeedbackContext';
+import { useT } from '@/contexts/LocaleContext';
+import { useDeleteShirt, useShirt } from '@/hooks/shirts';
+import { Avatar, Button, ButtonLink, ErrorState, Loading } from '@/components/ui';
+import { Comments } from '@/components/Comments';
+import { LikeButton } from '@/components/LikeButton';
+
+// three.js é pesado: só baixa quando alguém abre o 3D
+const ShirtViewer3D = lazy(() => import('@/components/ShirtViewer3D'));
+
+const Layout = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 48px;
+
+  @media (max-width: 820px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+`;
+const Gallery = styled.div`
+  @media (min-width: 821px) {
+    position: sticky;
+    top: calc(var(--nav-height) + 24px);
+  }
+`;
+const Stage = styled.div`
+  height: min(68vh, 640px);
+  overflow: hidden;
+  border-radius: var(--radius-photo);
+  background: var(--surface-2);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  @media (max-width: 820px) {
+    height: 56vh;
+  }
+`;
+const Thumbs = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 72px;
+    padding: 0;
+    overflow: hidden;
+    border: 2px solid transparent;
+    border-radius: 5px;
+    background: var(--surface-2);
+    font-weight: 700;
+  }
+  button[aria-pressed='true'] {
+    border-color: var(--accent-text);
+  }
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+`;
+const Info = styled.div`
+  display: grid;
+  gap: 24px;
+`;
+const Lead = styled.p`
+  margin-top: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+`;
+const Offer = styled.p<{ $status: 'venda' | 'troca' }>`
+  color: var(${({ $status }) => ($status === 'venda' ? '--sale' : '--trade')});
+  font-size: var(--text-xl);
+  font-stretch: 112%;
+  font-weight: 700;
+`;
+const Specs = styled.dl`
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px 28px;
+  margin: 0;
+
+  dt {
+    color: var(--ink-2);
+  }
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+`;
+const Story = styled.p`
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+`;
+const Row = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+`;
+const Owner = styled(Link)`
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font-weight: 650;
+`;
+
+const thumbOf = (url: string) => (url.startsWith('/uploads/') ? url.replace(/\.webp$/, '_t.webp') : url);
+
+function ShirtGallery({ shirt }: { shirt: Shirt }) {
+  const { t } = useT();
+  const [selected, setSelected] = useState<string | '3d' | null>(null);
+  const photos = [
+    shirt.front && { url: shirt.front, label: t('shirtForm.front') },
+    shirt.back && { url: shirt.back, label: t('shirtForm.back') },
+    ...shirt.gallery.map((url, i) => ({ url, label: t('shirtDetail.photoN', { n: i + 1 }) })),
+  ].filter((p) => !!p);
+  const current = photos.find((p) => p.url === selected) ?? photos[0];
+
+  return (
+    <Gallery>
+      <Stage>
+        {selected === '3d' ? (
+          <Suspense fallback={<Loading />}>
+            <ShirtViewer3D shirt={shirt} />
+          </Suspense>
+        ) : (
+          current && <img src={mediaUrl(current.url)} alt={`${shirt.name}, ${current.label}`} />
+        )}
+      </Stage>
+      {photos.length > 0 && (
+        <Thumbs>
+          {photos.map((p) => (
+            <button key={p.url} aria-pressed={selected !== '3d' && p === current} aria-label={p.label} onClick={() => setSelected(p.url)}>
+              <img src={mediaUrl(thumbOf(p.url))} alt="" />
+            </button>
+          ))}
+          <button aria-pressed={selected === '3d'} aria-label={t('shirtDetail.tab3d')} onClick={() => setSelected('3d')}>
+            3D
+          </button>
+        </Thumbs>
+      )}
+    </Gallery>
+  );
+}
+
+export function ShirtPage() {
+  const { id } = useParams();
+  const { t, locale } = useT();
+  const { confirm, notify } = useFeedback();
+  const navigate = useNavigate();
+  const query = useShirt(id);
+  const remove = useDeleteShirt();
+
+  if (query.isPending) return <Loading />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
+  const { shirt, owner } = query.data;
+
+  async function handleDelete() {
+    if (!(await confirm({ message: t('shirtDetail.confirmDelete'), confirmLabel: t('common.delete') }))) return;
+    remove.mutate(shirt.id, {
+      onSuccess: () => {
+        notify(t('shirtDetail.deleted'));
+        navigate('/colecao', { replace: true });
+      },
+    });
+  }
+
+  const specs: [TKey, string][] = [
+    ['shirtDetail.type', t(`type.${shirt.type}` as TKey)],
+    ['shirtDetail.model', t(`model.${shirt.model}` as TKey)],
+    ['shirtDetail.size', shirt.size],
+    ['shirtDetail.condition', shirt.condition],
+    ['shirtDetail.rarity', shirt.year ? t(`rarity.${getRarity(shirt)}`) : ''],
+    ['shirtForm.tags', splitList(shirt.tags).join(', ')],
+    ['visibility.label', shirt.isMine ? t(`visibility.${shirt.visibility}`) : ''],
+  ];
+
+  return (
+    <Layout>
+      <ShirtGallery key={shirt.id} shirt={shirt} />
+      <Info>
+        <div>
+          <h1>{shirt.name}</h1>
+          <Lead>{[shirt.team, shirt.year].filter(Boolean).join(', ')}</Lead>
+        </div>
+        {shirt.status !== 'colecao' && (
+          <Offer $status={shirt.status}>
+            {t(`status.${shirt.status}`)}
+            {shirt.status === 'venda' && shirt.price != null && `: ${formatPrice(shirt.price, locale)}`}
+          </Offer>
+        )}
+        {shirt.details && <Story>{shirt.details}</Story>}
+        <Specs>
+          {specs
+            .filter(([, value]) => value)
+            .map(([key, value]) => (
+              <div key={key} style={{ display: 'contents' }}>
+                <dt>{t(key).replace(/ \(.*\)$/, '')}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+        </Specs>
+        <Row>
+          <Owner to={shirt.isMine ? '/perfil' : `/pessoas/${owner.id}`}>
+            <Avatar person={owner} size={38} />
+            {owner.name}
+          </Owner>
+          <LikeButton shirt={shirt} />
+        </Row>
+        <Row>
+          {shirt.isMine ? (
+            <>
+              <ButtonLink to={`/camisas/${shirt.id}/editar`}>{t('common.edit')}</ButtonLink>
+              <Button $variant="danger" onClick={handleDelete} disabled={remove.isPending}>
+                {t('common.delete')}
+              </Button>
+            </>
+          ) : (
+            <ButtonLink to={`/mensagens/${owner.id}`} $variant={shirt.status === 'colecao' ? undefined : 'solid'}>
+              {t('shirtDetail.contact', { name: owner.name })}
+            </ButtonLink>
+          )}
+        </Row>
+        <Comments shirtId={shirt.id} />
+      </Info>
+    </Layout>
+  );
+}

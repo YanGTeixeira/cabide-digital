@@ -1,96 +1,109 @@
 import { Router } from 'express';
-import { Shirt } from '../models/Shirt.js';
-import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
+import { z } from 'zod';
+import { SHIRT_STATUS, SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt, shirtImages, toDetail, toSummary, visibleTo } from '../models/Shirt.js';
+import { Comment } from '../models/Comment.js';
+import { assertOwnImages, attachImages, discardImages } from '../models/Image.js';
+import { toPerson } from '../models/User.js';
+import { requireAuth } from '../middleware/auth.js';
+import { notFound } from '../lib/errors.js';
 
 export const shirtsRouter = Router();
 shirtsRouter.use(requireAuth);
 
-const EDITABLE_FIELDS = [
-  'name', 'year', 'team', 'size', 'type', 'condition', 'tags',
-  'details', 'status', 'price', 'front', 'back', 'gallery', 'color',
-] as const;
+const text = (max: number) => z.string().trim().max(max, `Use no máximo ${max} caracteres.`);
+const image = z.string().max(200);
 
-function pickEditable(body: Record<string, unknown>) {
-  const out: Record<string, unknown> = {};
-  for (const key of EDITABLE_FIELDS) {
-    if (body[key] !== undefined) out[key] = body[key];
-  }
-  if (body.model !== undefined) out.garmentModel = body.model; // 'model' é o nome usado pela API/cliente
-  return out;
+const ShirtFields = z.object({
+  name: z.string('Informe o nome da camisa.').trim().min(1, 'Informe o nome da camisa.').max(120, 'Nome longo demais.'),
+  year: z.number().int('Ano inválido.').min(1860, 'Ano inválido.').max(2100, 'Ano inválido.').nullable(),
+  team: text(80),
+  size: text(20),
+  type: text(40),
+  model: text(40),
+  condition: text(80),
+  tags: text(300),
+  details: text(3000),
+  status: z.enum(SHIRT_STATUS),
+  visibility: z.enum(SHIRT_VISIBILITY),
+  price: z.number().min(0, 'Preço inválido.').max(10_000_000, 'Preço inválido.').nullable(),
+  front: z.string('A foto da frente é obrigatória.').min(1, 'A foto da frente é obrigatória.').max(200),
+  back: image.nullable(),
+  gallery: z.array(image).max(10, 'São no máximo 10 fotos de detalhe.'),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i).nullable(),
+});
+const CreateBody = ShirtFields.partial().required({ name: true, front: true });
+const UpdateBody = ShirtFields.partial();
+
+/** Na API o campo é `model`; no Mongoose esse nome é reservado. */
+function toColumns({ model, ...rest }: z.infer<typeof UpdateBody>) {
+  return model === undefined ? rest : { ...rest, garmentModel: model };
 }
 
-function serialize(shirt: any, viewerId?: string) {
-  return {
-    id: shirt._id.toString(),
-    name: shirt.name,
-    year: shirt.year,
-    team: shirt.team,
-    size: shirt.size,
-    type: shirt.type,
-    model: shirt.garmentModel,
-    condition: shirt.condition,
-    tags: shirt.tags,
-    details: shirt.details,
-    status: shirt.status,
-    price: shirt.price,
-    front: shirt.front,
-    back: shirt.back,
-    gallery: shirt.gallery,
-    color: shirt.color,
-    favorite: shirt.favorite,
-    likeCount: shirt.likedBy?.length || 0,
-    likedByMe: viewerId ? shirt.likedBy?.some((id: any) => id.toString() === viewerId) : false,
-    commentCount: shirt.commentCount || 0,
-    createdAt: shirt.createdAt?.getTime?.() ?? shirt.createdAt,
-  };
-}
-
-shirtsRouter.get('/', async (req: AuthedRequest, res) => {
-  const shirts = await Shirt.find({ owner: req.userId }).sort({ createdAt: -1 });
-  res.json({ shirts: shirts.map((s) => serialize(s, req.userId)) });
+shirtsRouter.get('/', async (req, res) => {
+  const shirts = await Shirt.find({ owner: req.userId }, SUMMARY_PROJECTION).sort({ _id: -1 }).lean();
+  res.json({ shirts: shirts.map((s) => toSummary(s, req.userId)) });
 });
 
-shirtsRouter.post('/', async (req: AuthedRequest, res) => {
-  if (!req.body?.name?.trim()) {
-    res.status(400).json({ error: 'Nome da camisa é obrigatório.' });
-    return;
-  }
-  if (!req.body?.front) {
-    res.status(400).json({ error: 'A foto da frente é obrigatória.' });
-    return;
-  }
-  const shirt = await Shirt.create({ ...pickEditable(req.body), owner: req.userId });
-  res.status(201).json({ shirt: serialize(shirt, req.userId) });
+shirtsRouter.post('/', async (req, res) => {
+  const data = toColumns(CreateBody.parse(req.body));
+  const images = shirtImages({ front: data.front!, back: data.back ?? null, gallery: data.gallery ?? [] });
+  await assertOwnImages(req.userId, images);
+  const shirt = await Shirt.create({ ...data, owner: req.userId });
+  await attachImages(images);
+  res.status(201).json({ shirt: toDetail(shirt, req.userId) });
 });
 
-shirtsRouter.put('/:id', async (req: AuthedRequest, res) => {
+/** Detalhe de qualquer camisa que o usuário possa ver — dele ou de outra pessoa. */
+shirtsRouter.get('/:id', async (req, res) => {
+  const shirt = await Shirt.findOne({ _id: req.params.id, ...(await visibleTo(req.userId)) })
+    .populate('owner', 'name avatar')
+    .lean();
+  if (!shirt) throw notFound('Camisa não encontrada.');
+  res.json({ shirt: toDetail(shirt, req.userId), owner: toPerson(shirt.owner) });
+});
+
+shirtsRouter.put('/:id', async (req, res) => {
+  const data = toColumns(UpdateBody.parse(req.body));
   const shirt = await Shirt.findOne({ _id: req.params.id, owner: req.userId });
-  if (!shirt) {
-    res.status(404).json({ error: 'Camisa não encontrada.' });
-    return;
-  }
-  Object.assign(shirt, pickEditable(req.body));
+  if (!shirt) throw notFound('Camisa não encontrada.');
+
+  const before = shirtImages(shirt);
+  shirt.set(data);
+  const after = shirtImages(shirt);
+  const added = after.filter((u) => !before.includes(u));
+  await assertOwnImages(req.userId, added);
   await shirt.save();
-  res.json({ shirt: serialize(shirt, req.userId) });
+  await attachImages(added);
+  await discardImages(before.filter((u) => !after.includes(u)));
+  res.json({ shirt: toDetail(shirt, req.userId) });
 });
 
-shirtsRouter.delete('/:id', async (req: AuthedRequest, res) => {
-  const result = await Shirt.deleteOne({ _id: req.params.id, owner: req.userId });
-  if (result.deletedCount === 0) {
-    res.status(404).json({ error: 'Camisa não encontrada.' });
-    return;
-  }
+shirtsRouter.delete('/:id', async (req, res) => {
+  const shirt = await Shirt.findOneAndDelete({ _id: req.params.id, owner: req.userId });
+  if (!shirt) throw notFound('Camisa não encontrada.');
+  await Promise.all([Comment.deleteMany({ shirt: shirt._id }), discardImages(shirtImages(shirt))]);
   res.status(204).end();
 });
 
-/** Favorito pessoal (conta pra XP/nível do dono) — diferente da curtida social do feed. */
-shirtsRouter.post('/:id/favorite', async (req: AuthedRequest, res) => {
-  const shirt = await Shirt.findOne({ _id: req.params.id, owner: req.userId });
-  if (!shirt) {
-    res.status(404).json({ error: 'Camisa não encontrada.' });
-    return;
-  }
-  shirt.favorite = !shirt.favorite;
-  await shirt.save();
-  res.json({ shirt: serialize(shirt, req.userId) });
+const FavoriteBody = z.object({ favorite: z.boolean() });
+
+shirtsRouter.put('/:id/favorite', async (req, res) => {
+  const { favorite } = FavoriteBody.parse(req.body);
+  const shirt = await Shirt.findOneAndUpdate({ _id: req.params.id, owner: req.userId }, { favorite }, { returnDocument: 'after' });
+  if (!shirt) throw notFound('Camisa não encontrada.');
+  res.json({ favorite: shirt.favorite });
+});
+
+const LikeBody = z.object({ liked: z.boolean() });
+
+/** Recebe o estado desejado, não "alterna": repetir a chamada não desfaz a curtida. */
+shirtsRouter.put('/:id/like', async (req, res) => {
+  const { liked } = LikeBody.parse(req.body);
+  const shirt = await Shirt.findOneAndUpdate(
+    { _id: req.params.id, ...(await visibleTo(req.userId)) },
+    liked ? { $addToSet: { likedBy: req.userId } } : { $pull: { likedBy: req.userId } },
+    { returnDocument: 'after' }
+  );
+  if (!shirt) throw notFound('Camisa não encontrada.');
+  res.json({ likeCount: shirt.likedBy.length, likedByMe: liked });
 });

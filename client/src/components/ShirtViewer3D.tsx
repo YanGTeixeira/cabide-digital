@@ -2,12 +2,12 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import styled from 'styled-components';
 import { SHIRT_POINTS } from '@/utils/shirtHelpers';
+import { mediaUrl } from '@/utils/api';
 import type { Shirt } from '@/types';
 import { useT } from '@/contexts/LocaleContext';
 
 const Pane = styled.div`
-  height: 270px;
-  border-radius: 12px;
+  height: 100%;
   overflow: hidden;
   position: relative;
   background: var(--surface-2);
@@ -26,9 +26,8 @@ const Hint = styled.div`
   left: 0;
   right: 0;
   text-align: center;
-  font-size: 10px;
-  color: var(--text-tertiary);
-  opacity: 0.8;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
   pointer-events: none;
 `;
 
@@ -106,7 +105,7 @@ interface ShirtViewer3DProps {
   shirt: Shirt;
 }
 
-export function ShirtViewer3D({ shirt }: ShirtViewer3DProps) {
+export default function ShirtViewer3D({ shirt }: ShirtViewer3DProps) {
   const { t } = useT();
   const paneRef = useRef<HTMLDivElement>(null);
 
@@ -154,7 +153,7 @@ export function ShirtViewer3D({ shirt }: ShirtViewer3DProps) {
     maskTex.wrapS = maskTex.wrapT = THREE.ClampToEdgeWrapping;
 
     const loader = new THREE.TextureLoader();
-    const frontTex = loader.load(shirt.front);
+    const frontTex = loader.load(mediaUrl(shirt.front));
     frontTex.colorSpace = THREE.SRGBColorSpace;
     const frontMat = new THREE.MeshStandardMaterial({
       map: frontTex,
@@ -174,7 +173,7 @@ export function ShirtViewer3D({ shirt }: ShirtViewer3DProps) {
     const backPos = backGeom.attributes.position;
     for (let i = 0; i < backPos.count; i++) backPos.setZ(i, -backPos.getZ(i) * 0.7);
     backGeom.computeVertexNormals();
-    const backTex = loader.load(shirt.back || shirt.front);
+    const backTex = loader.load(mediaUrl(shirt.back || shirt.front));
     backTex.colorSpace = THREE.SRGBColorSpace;
     const backMat = new THREE.MeshStandardMaterial({
       map: backTex,
@@ -324,6 +323,15 @@ export function ShirtViewer3D({ shirt }: ShirtViewer3DProps) {
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerdown', onPointerDown);
+      scene.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        obj.geometry.dispose();
+        for (const mat of [obj.material].flat()) {
+          mat.map?.dispose();
+          mat.alphaMap?.dispose();
+          mat.dispose();
+        }
+      });
       renderer.dispose();
       if (dom.parentNode) dom.parentNode.removeChild(dom);
     };

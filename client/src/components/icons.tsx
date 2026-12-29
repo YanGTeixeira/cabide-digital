@@ -23,6 +23,7 @@ function base(paths: string) {
         strokeWidth={1.8}
         strokeLinecap="round"
         strokeLinejoin="round"
+        aria-hidden
         dangerouslySetInnerHTML={{ __html: paths }}
       />
     );
@@ -55,6 +56,11 @@ export const LogOutIcon = base('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4
 export const ChatIcon = base('<path d="M21 11.5a8.4 8.4 0 0 1-8.9 8.4 9 9 0 0 1-3.8-.9L3 20l1.2-5.3A8.4 8.4 0 1 1 21 11.5z"/>');
 export const SendIcon = base('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>');
 export const ArrowLeftIcon = base('<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>');
+
+export const UsersIcon = base('<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c1-3.8 3.600-5.600 6.500-5.600s5.500 1.800 6.500 5.600"/><path d="M16 5.200a3.200 3.200 0 0 1 0 5.800M18 14.800c1.900.8 3 2.500 3.600 5.200"/>');
+export const CameraIcon = base('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.500" r="3.500"/>');
+export const TrashIcon = base('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>');
+export const HangerIcon = base('<path d="M12 9V7.800c0-.9.600-1.300 1.200-1.800a2 2 0 1 0-3.200-1.600"/><path d="M12 9l9 6.800a1.200 1.200 0 0 1-.7 2.200H3.700a1.200 1.200 0 0 1-.7-2.200z"/>');
 
 export const BADGE_ICONS: Record<string, ReturnType<typeof base>> = {
   shirt: ShirtIcon,

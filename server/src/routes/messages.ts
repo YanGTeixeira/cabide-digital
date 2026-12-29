@@ -1,111 +1,96 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { Message } from '../models/Message.js';
-import { User } from '../models/User.js';
-import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
+import { z } from 'zod';
+import { Message, type MessageDoc } from '../models/Message.js';
+import { User, toPerson } from '../models/User.js';
+import { requireAuth } from '../middleware/auth.js';
+import { badRequest, notFound } from '../lib/errors.js';
 
 export const messagesRouter = Router();
 messagesRouter.use(requireAuth);
 
-function serializeMessage(m: any, viewerId: string) {
-  return {
-    id: m._id.toString(),
-    text: m.text,
-    fromMe: m.from.toString() === viewerId,
-    createdAt: m.createdAt.getTime(),
-  };
-}
+const PAGE_SIZE = 50;
 
-/** GET /api/messages/conversations — uma linha por pessoa com quem você já
- *  trocou mensagem, com a última mensagem e quantas estão sem ler. */
-messagesRouter.get('/conversations', async (req: AuthedRequest, res) => {
-  const userId = new mongoose.Types.ObjectId(req.userId);
+const serialize = (m: Pick<MessageDoc, '_id' | 'text' | 'from' | 'createdAt'>, viewerId: string) => ({
+  id: m._id.toString(),
+  text: m.text,
+  fromMe: m.from.toString() === viewerId,
+  createdAt: m.createdAt.getTime(),
+});
 
+messagesRouter.get('/unread-count', async (req, res) => {
+  res.json({ count: await Message.countDocuments({ to: req.userId, read: false }) });
+});
+
+/** Uma linha por pessoa, com a última mensagem e quantas estão sem ler. */
+messagesRouter.get('/conversations', async (req, res) => {
+  const me = new mongoose.Types.ObjectId(req.userId);
   const groups = await Message.aggregate([
-    { $match: { $or: [{ from: userId }, { to: userId }] } },
-    { $sort: { createdAt: -1 } },
+    { $match: { $or: [{ from: me }, { to: me }] } },
+    { $sort: { _id: -1 } },
     {
       $group: {
-        _id: { $cond: [{ $eq: ['$from', userId] }, '$to', '$from'] },
+        _id: { $cond: [{ $eq: ['$from', me] }, '$to', '$from'] },
         lastText: { $first: '$text' },
         lastAt: { $first: '$createdAt' },
-        lastFromMe: { $first: { $eq: ['$from', userId] } },
-        unreadCount: {
-          $sum: { $cond: [{ $and: [{ $eq: ['$to', userId] }, { $eq: ['$read', false] }] }, 1, 0] },
-        },
+        lastFromMe: { $first: { $eq: ['$from', me] } },
+        unreadCount: { $sum: { $cond: [{ $and: [{ $eq: ['$to', me] }, { $eq: ['$read', false] }] }, 1, 0] } },
       },
     },
     { $sort: { lastAt: -1 } },
   ]);
-
-  const otherIds = groups.map((g) => g._id);
-  const users = await User.find({ _id: { $in: otherIds } }, 'name avatar');
-  const userMap = new Map(users.map((u) => [u._id.toString(), u]));
-
-  const conversations = groups
-    .map((g) => {
-      const other = userMap.get(g._id.toString());
-      if (!other) return null;
-      return {
-        userId: other._id.toString(),
-        userName: other.name,
-        userAvatar: other.avatar,
+  const users = await User.find({ _id: { $in: groups.map((g) => g._id) } }, 'name avatar').lean();
+  const byId = new Map(users.map((u) => [u._id.toString(), u]));
+  res.json({
+    conversations: groups
+      .filter((g) => byId.has(g._id.toString()))
+      .map((g) => ({
+        user: toPerson(byId.get(g._id.toString())),
         lastMessageText: g.lastText,
         lastMessageAt: new Date(g.lastAt).getTime(),
         lastMessageFromMe: g.lastFromMe,
         unreadCount: g.unreadCount,
-      };
-    })
-    .filter(Boolean);
-
-  res.json({ conversations });
+      })),
+  });
 });
 
-/** GET /api/messages/:userId — thread completo com uma pessoa; marca as
- *  mensagens dela como lidas ao buscar. */
-messagesRouter.get('/:userId', async (req: AuthedRequest, res) => {
-  const me = req.userId!;
-  const other = req.params.userId;
+const ThreadQuery = z.object({ before: z.string().regex(/^[0-9a-f]{24}$/i, 'Cursor inválido.').optional() });
 
-  const messages = await Message.find({
+/**
+ * As 50 mensagens mais recentes (em ordem cronológica); `before` traz as anteriores.
+ * Abrir a conversa marca como lidas as que chegaram.
+ */
+messagesRouter.get('/:userId', async (req, res) => {
+  const me = req.userId;
+  const other = req.params.userId;
+  const { before } = ThreadQuery.parse(req.query);
+  const rows = await Message.find({
     $or: [
       { from: me, to: other },
       { from: other, to: me },
     ],
+    ...(before && { _id: { $lt: before } }),
   })
-    .sort({ createdAt: 1 })
-    .limit(300);
-
-  await Message.updateMany({ from: other, to: me, read: false }, { $set: { read: true } });
-
-  res.json({ messages: messages.map((m) => serializeMessage(m, me)) });
+    .sort({ _id: -1 })
+    .limit(PAGE_SIZE + 1)
+    .lean();
+  if (!before) await Message.updateMany({ from: other, to: me, read: false }, { read: true });
+  res.json({
+    messages: rows.slice(0, PAGE_SIZE).reverse().map((m) => serialize(m, me)),
+    hasMore: rows.length > PAGE_SIZE,
+  });
 });
 
-/** POST /api/messages/:userId — envia uma mensagem pra essa pessoa. */
-messagesRouter.post('/:userId', async (req: AuthedRequest, res) => {
-  const me = req.userId!;
+const MessageBody = z.object({
+  text: z.string('Escreva uma mensagem.').trim().min(1, 'Escreva uma mensagem.').max(2000, 'Use no máximo 2000 caracteres.'),
+});
+
+messagesRouter.post('/:userId', async (req, res) => {
+  const me = req.userId;
   const other = req.params.userId;
-
-  if (other === me) {
-    res.status(400).json({ error: 'Não dá pra mandar mensagem pra você mesmo.' });
-    return;
-  }
-  const text = String(req.body?.text || '').trim();
-  if (!text) {
-    res.status(400).json({ error: 'Escreve alguma coisa antes de enviar.' });
-    return;
-  }
-  if (text.length > 2000) {
-    res.status(400).json({ error: 'Mensagem muito longa.' });
-    return;
-  }
-
-  const recipient = await User.findById(other);
-  if (!recipient) {
-    res.status(404).json({ error: 'Usuário não encontrado.' });
-    return;
-  }
-
+  const { text } = MessageBody.parse(req.body);
+  if (other === me) throw badRequest('Não dá pra mandar mensagem pra você mesmo.');
+  if (!(await User.exists({ _id: other }))) throw notFound('Usuário não encontrado.');
   const message = await Message.create({ from: me, to: other, text });
-  res.status(201).json({ message: serializeMessage(message, me) });
+  res.status(201).json({ message: serialize(message, me) });
 });

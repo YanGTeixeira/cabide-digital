@@ -1,50 +1,39 @@
 import { Router } from 'express';
-import { User, toPublicUser } from '../models/User.js';
-import { Shirt } from '../models/Shirt.js';
-import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
+import { z } from 'zod';
+import { User, toPerson, toPublicUser } from '../models/User.js';
+import { SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
+import { relationshipBetween } from '../models/Friendship.js';
+import { requireAuth } from '../middleware/auth.js';
+import { notFound } from '../lib/errors.js';
 
 export const usersRouter = Router();
 usersRouter.use(requireAuth);
 
-/** Perfil público — mesmos campos do "me", exceto o e-mail. */
-usersRouter.get('/:id', async (req, res) => {
-  const user = await User.findById(req.params.id);
-  if (!user) {
-    res.status(404).json({ error: 'Usuário não encontrado.' });
+const SearchQuery = z.object({ q: z.string().trim().max(80).default('') });
+
+/** Busca por nome, pra encontrar amigos. */
+usersRouter.get('/', async (req, res) => {
+  const { q } = SearchQuery.parse(req.query);
+  if (q.length < 2) {
+    res.json({ users: [] });
     return;
   }
-  const { email: _email, ...publicFields } = toPublicUser(user);
-  res.json({ user: publicFields });
+  const pattern = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const users = await User.find({ _id: { $ne: req.userId }, name: { $regex: pattern, $options: 'i' } }, 'name avatar')
+    .limit(20)
+    .lean();
+  res.json({ users: users.map(toPerson) });
 });
 
-/** Camisas de qualquer conta — mesmo formato de /api/shirts, mas sem o
- *  escopo de dono (qualquer usuário logado pode ver a coleção de outro). */
-usersRouter.get('/:id/shirts', async (req: AuthedRequest, res) => {
-  const shirts = await Shirt.find({ owner: req.params.id }).sort({ createdAt: -1 });
-  const viewerId = req.userId;
-  res.json({
-    shirts: shirts.map((s) => ({
-      id: s._id.toString(),
-      name: s.name,
-      year: s.year,
-      team: s.team,
-      size: s.size,
-      type: s.type,
-      model: s.garmentModel,
-      condition: s.condition,
-      tags: s.tags,
-      details: s.details,
-      status: s.status,
-      price: s.price,
-      front: s.front,
-      back: s.back,
-      gallery: s.gallery,
-      color: s.color,
-      favorite: false, // "favorito" é um conceito pessoal do dono, não expomos pra quem visita
-      likeCount: s.likedBy.length,
-      likedByMe: viewerId ? s.likedBy.some((id) => id.toString() === viewerId) : false,
-      commentCount: s.commentCount || 0,
-      createdAt: s.createdAt.getTime(),
-    })),
-  });
+usersRouter.get('/:id', async (req, res) => {
+  const user = await User.findById(req.params.id).lean();
+  if (!user) throw notFound('Usuário não encontrado.');
+  res.json({ user: toPublicUser(user), relationship: await relationshipBetween(req.userId, user._id.toString()) });
+});
+
+usersRouter.get('/:id/shirts', async (req, res) => {
+  const shirts = await Shirt.find({ $and: [{ owner: req.params.id }, await visibleTo(req.userId)] }, SUMMARY_PROJECTION)
+    .sort({ _id: -1 })
+    .lean();
+  res.json({ shirts: shirts.map((s) => toSummary(s, req.userId)) });
 });
