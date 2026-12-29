@@ -80,6 +80,8 @@ export interface ShirtSummary {
   tags: string;
   details: string;
   status: ShirtStatus;
+  /** Presa a uma negociação aceita. */
+  reserved: boolean;
   visibility: Visibility;
   price: number | null;
   thumb: string | null;
@@ -171,13 +173,71 @@ export interface WishMatch {
 }
 export interface Notice {
   id: string;
-  kind: 'found' | 'wanted' | 'like' | 'comment' | 'reply' | 'friend';
+  kind: 'found' | 'wanted' | 'like' | 'comment' | 'reply' | 'friend' | 'deal';
+  deal: string | null;
+  event: 'offer' | 'counter' | 'accepted' | 'refused' | 'cancelled' | 'proof' | 'proofOk' | 'proofRetry' | 'paid' | 'paidOk' | 'sent' | 'done' | 'problem' | 'solved' | null;
   from: Person;
   shirt: { id: string; name: string; year: number | null; team: string; thumb: string | null; status: ShirtSummary['status']; price: number | null } | null;
   /** O comentário. */
   text: string;
   read: boolean;
   createdAt: number;
+}
+
+export type DealStatus = 'open' | 'accepted' | 'problem' | 'done' | 'refused' | 'cancelled';
+export type DealItem = Pick<ShirtSummary, 'id' | 'name' | 'team' | 'year' | 'size' | 'thumb'>;
+/** Sempre do ponto de vista de quem está olhando. */
+export interface DealRound {
+  mine: boolean;
+  give: DealItem[];
+  get: DealItem[];
+  cash: number;
+  cashFrom: 'me' | 'them' | null;
+  note: string;
+  at: number;
+}
+export interface OfferInput {
+  give: string[];
+  get: string[];
+  cash: number;
+  cashFrom: 'me' | 'them';
+  note: string;
+}
+export interface DealCard {
+  id: string;
+  with: Person;
+  status: DealStatus;
+  /** Parada esperando quem está olhando. */
+  waiting: boolean;
+  offer: DealRound;
+  updatedAt: number;
+}
+export interface DealSide {
+  address: string;
+  proof: string[];
+  proofOk: boolean;
+  proofNote: string;
+  paidAt: number | null;
+  paidOk: boolean;
+  sentAt: number | null;
+  tracking: string;
+  receivedAt: number | null;
+  rating: { good: boolean; text: string } | null;
+}
+export interface Deal extends DealCard {
+  /** Vai escrito num papel na foto de conferência. */
+  code: string;
+  rounds: DealRound[];
+  me: DealSide;
+  them: DealSide;
+  /** O que dá para fazer agora; quem decide é o servidor. */
+  steps: Record<'answer' | 'withdraw' | 'proof' | 'review' | 'pay' | 'confirmPay' | 'send' | 'receive' | 'problem' | 'solve' | 'rate', boolean>;
+  problem: { mine: boolean; text: string } | null;
+}
+export interface Reputation {
+  deals: number;
+  ratings: number;
+  good: number;
 }
 
 export type HistoryKind = 'trophy' | 'idol' | 'crest' | 'moment' | 'stadium' | 'coach' | 'fact';

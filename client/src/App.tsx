@@ -32,6 +32,9 @@ const TeamsPage = lazy(() => import('@/pages/TeamsPage').then((m) => ({ default:
 const TeamPage = lazy(() => import('@/pages/TeamPage').then((m) => ({ default: m.TeamPage })));
 const HistoryFormPage = lazy(() => import('@/pages/HistoryFormPage').then((m) => ({ default: m.HistoryFormPage })));
 const ProposalsPage = lazy(() => import('@/pages/ProposalsPage').then((m) => ({ default: m.ProposalsPage })));
+const DealsPage = lazy(() => import('@/pages/DealsPage').then((m) => ({ default: m.DealsPage })));
+const DealPage = lazy(() => import('@/pages/DealPage').then((m) => ({ default: m.DealPage })));
+const DealFormPage = lazy(() => import('@/pages/DealFormPage').then((m) => ({ default: m.DealFormPage })));
 const NoticesPage = lazy(() => import('@/pages/NoticesPage').then((m) => ({ default: m.NoticesPage })));
 const WishesPage = lazy(() => import('@/pages/WishesPage').then((m) => ({ default: m.WishesPage })));
 
@@ -85,6 +88,10 @@ const router = createBrowserRouter([
       { path: '/times/:slug/contar', element: <HistoryFormPage /> },
       { path: '/historia', element: <ProposalsPage /> },
       { path: '/feed', element: <FeedPage /> },
+      { path: '/negociacoes', element: <DealsPage /> },
+      { path: '/negociacoes/:id', element: <DealPage /> },
+      { path: '/negociacoes/:id/contraproposta', element: <DealFormPage key="counter" /> },
+      { path: '/negociar/:userId', element: <DealFormPage key="new" /> },
       { path: '/avisos', element: <NoticesPage /> },
       { path: '/amigos', element: <FriendsPage /> },
       { path: '/mensagens', element: <MessagesPage /> },

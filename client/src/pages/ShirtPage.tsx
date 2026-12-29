@@ -262,6 +262,7 @@ export function ShirtPage() {
             {shirt.status === 'venda' && shirt.price != null && `: ${formatPrice(shirt.price, locale)}`}
           </Offer>
         )}
+        {shirt.reserved && <p>{t('deal.reserved')}</p>}
         {shirt.details && <Story>{shirt.details}</Story>}
         <Specs>
           {specs
@@ -293,8 +294,13 @@ export function ShirtPage() {
             </>
           ) : (
             <>
+              {user && shirt.status !== 'colecao' && !shirt.reserved && (
+                <ButtonLink to={`/negociar/${owner.id}?camisa=${shirt.id}`} $variant="solid">
+                  {t('deal.make')}
+                </ButtonLink>
+              )}
               {user && (
-                <ButtonLink to={`/mensagens/${owner.id}`} $variant={shirt.status === 'colecao' ? undefined : 'solid'}>
+                <ButtonLink to={`/mensagens/${owner.id}`}>
                   {t('shirtDetail.contact', { name: owner.name })}
                 </ButtonLink>
               )}

@@ -6,6 +6,7 @@ import { relationshipFor } from '../models/Friendship.js';
 import { roomsOf } from './rooms.js';
 import { sponsorOf, sponsorsOf } from './sponsors.js';
 import { wishesOf } from './wishes.js';
+import { reputationOf } from '../lib/deals.js';
 import { allowGuest, requireAuth } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 
@@ -36,7 +37,7 @@ usersRouter.get('/', async (req, res) => {
 usersRouter.get('/:id', async (req, res) => {
   const user = await User.findById(req.params.id).lean();
   if (!user) throw notFound('Usuário não encontrado.');
-  res.json({ user: toPublicUser(user), relationship: await relationshipFor(req, user._id.toString()) });
+  res.json({ user: toPublicUser(user), relationship: await relationshipFor(req, user._id.toString()), reputation: await reputationOf(user._id.toString()) });
 });
 
 usersRouter.get('/:id/shirts', async (req, res) => {

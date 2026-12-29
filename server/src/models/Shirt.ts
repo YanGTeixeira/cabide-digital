@@ -99,6 +99,7 @@ export interface ShirtDoc {
   favorite: boolean; // marcação pessoal do dono
   likedBy: Types.ObjectId[]; // curtidas sociais
   commentCount: number;
+  deal: Types.ObjectId | null; // negociação que a reservou
   createdAt: Date;
 }
 
@@ -151,6 +152,7 @@ const ShirtSchema = new Schema<ShirtDoc>(
     favorite: { type: Boolean, default: false },
     likedBy: { type: [Schema.Types.ObjectId], ref: 'User', default: [] },
     commentCount: { type: Number, default: 0 },
+    deal: { type: Schema.Types.ObjectId, ref: 'Deal', default: null, index: { sparse: true } },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
@@ -215,6 +217,7 @@ export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery' | 'receipts' | 'p
     tags: s.tags,
     details: s.details,
     status: s.status,
+    reserved: !!s.deal,
     visibility: s.visibility || 'public',
     price: s.price ?? null,
     thumb: thumbUrl(s.front),

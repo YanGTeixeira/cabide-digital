@@ -169,8 +169,11 @@ shirtsRouter.put('/:id', async (req, res) => {
 });
 
 shirtsRouter.delete('/:id', async (req, res) => {
-  const shirt = await Shirt.findOneAndDelete({ _id: req.params.id, owner: req.userId });
-  if (!shirt) throw notFound('Camisa não encontrada.');
+  const shirt = await Shirt.findOneAndDelete({ _id: req.params.id, owner: req.userId, deal: null });
+  if (!shirt) {
+    if (await Shirt.exists({ _id: req.params.id, owner: req.userId })) throw badRequest('Esta camisa está reservada numa negociação. Termine ou cancele a negociação antes.', 'shirt_reserved');
+    throw notFound('Camisa não encontrada.');
+  }
   const hung = (await Room.find({ 'items.shirt': shirt._id }, 'items').lean()).flatMap((r) => r.items.filter((i) => i.shirt.equals(shirt._id)));
   await Promise.all([
     Comment.deleteMany({ shirt: shirt._id }),

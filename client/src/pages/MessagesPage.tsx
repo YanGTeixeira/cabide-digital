@@ -6,20 +6,23 @@ import * as api from '@/utils/api';
 import { formatDateTime } from '@/utils/format';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
-import { Avatar, Button, EmptyState, ErrorState, IconButton, Input, Loading } from '@/components/ui';
+import { Avatar, Button, ButtonLink, EmptyState, ErrorState, IconButton, Input, Loading } from '@/components/ui';
+import { DealLine } from '@/components/DealLine';
+import { TalkTabs } from '@/components/TalkTabs';
+import { useDeals } from '@/hooks/deals';
 import { ArrowLeftIcon, SendIcon } from '@/components/icons';
 
 const Layout = styled.div<{ $open: boolean }>`
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
-  height: calc(100dvh - var(--nav-height) - 64px);
+  height: calc(100dvh - var(--nav-height) - 64px - 56px);
   overflow: hidden;
   border-radius: var(--radius-lg);
   background: var(--surface);
 
   @media (max-width: 820px) {
     grid-template-columns: minmax(0, 1fr);
-    height: calc(100dvh - var(--nav-height) * 2 - 44px - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--nav-height) * 2 - 44px - ${({ $open }) => ($open ? '0px' : '56px')} - env(safe-area-inset-bottom));
     > :${({ $open }) => ($open ? 'first' : 'last')}-child {
       display: none;
     }
@@ -78,16 +81,30 @@ const Head = styled.header`
   border-bottom: 1px solid var(--line);
   font-weight: 650;
 
-  > a:last-child {
+  > .person {
     display: flex;
+    flex: 1;
     align-items: center;
     gap: 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .back {
     margin-left: -10px;
     @media (min-width: 821px) {
       display: none;
     }
+  }
+`;
+/* o que está em negociação com esta pessoa fica à vista enquanto se conversa */
+const Running = styled.div`
+  max-height: 34%;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
+`;
+const TabsBox = styled.div<{ $open: boolean }>`
+  @media (max-width: 820px) {
+    display: ${({ $open }) => ($open ? 'none' : 'block')};
   }
 `;
 /* invertida: a conversa nasce no fim e não pula quando entram mensagens antigas */
@@ -132,6 +149,7 @@ function Chat({ userId }: { userId: string }) {
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState(() => (params.get('texto') ?? '').slice(0, 2000));
   const person = useQuery({ queryKey: ['user', userId], queryFn: () => api.fetchUser(userId), select: (d) => d.user });
+  const running = useDeals(userId).data?.filter((d) => ['open', 'accepted', 'problem'].includes(d.status)) ?? [];
   const thread = useInfiniteQuery({
     queryKey: ['thread', userId],
     queryFn: ({ pageParam }) => api.fetchThread(userId, pageParam),
@@ -173,12 +191,20 @@ function Chat({ userId }: { userId: string }) {
           <ArrowLeftIcon />
         </IconButton>
         {person.data && (
-          <Link to={`/pessoas/${userId}`}>
+          <Link className="person" to={`/pessoas/${userId}`}>
             <Avatar person={person.data} size={36} />
             {person.data.name}
           </Link>
         )}
+        <ButtonLink to={`/negociar/${userId}`}>{t('deal.negotiate')}</ButtonLink>
       </Head>
+      {running.length > 0 && (
+        <Running>
+          {running.map((d) => (
+            <DealLine key={d.id} deal={d} showName={false} />
+          ))}
+        </Running>
+      )}
       <Thread tabIndex={0} aria-label={t('nav.messages')}>
         {thread.isPending && <Loading />}
         {thread.isError && !messages.length && <ErrorState error={thread.error} onRetry={thread.refetch} />}
@@ -217,6 +243,9 @@ export function MessagesPage() {
   return (
     <>
       <h1 className="sr-only">{t('nav.messages')}</h1>
+      <TabsBox $open={!!userId}>
+        <TalkTabs />
+      </TabsBox>
       <Layout $open={!!userId}>
         <List aria-label={t('nav.messages')}>
           {conversations.isPending && <Loading />}

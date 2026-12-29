@@ -64,6 +64,7 @@ function useDestination() {
   const { t } = useT();
   return (n: Notice) => {
     const talk = (key: 'notices.askText' | 'wishes.haveText') => `/mensagens/${n.from.id}?texto=${encodeURIComponent(t(key, { name: n.shirt!.name }))}`;
+    if (n.kind === 'deal') return { to: `/negociacoes/${n.deal}` };
     if (n.kind === 'friend') return { to: `/pessoas/${n.from.id}` };
     if (n.kind === 'found') return { to: `/camisas/${n.shirt!.id}`, talk: talk('notices.askText') };
     if (n.kind === 'wanted') return { to: `/pessoas/${n.from.id}/procuradas`, talk: talk('wishes.haveText') };
@@ -102,7 +103,7 @@ export function NoticesPage() {
               <div>
                 <p>
                   <Link className="what" to={to}>
-                    {t(`notices.${n.kind}`, { name: n.from.name, shirt: n.shirt?.name ?? '' })}
+                    {t(n.kind === 'deal' ? `deal.event.${n.event!}` : `notices.${n.kind}`, { name: n.from.name, shirt: n.shirt?.name ?? '' })}
                   </Link>
                 </p>
                 {n.text && <p className="more">{n.text}</p>}

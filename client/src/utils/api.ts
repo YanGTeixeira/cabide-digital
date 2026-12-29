@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, History, HistoryInput, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, Proposal, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, Team, TeamCard, UploadedImage, User, Visibility, Wish, WishInput, WishMatch, Notice,
+  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, History, HistoryInput, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, Proposal, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, Team, TeamCard, UploadedImage, User, Visibility, Wish, WishInput, WishMatch, Notice, Deal, DealCard, OfferInput, Reputation,
 } from '@/types';
 
 import { shrink } from '@/utils/shrink';
@@ -111,7 +111,7 @@ export const postComment = (shirtId: string, text: string) => post<{ comment: Co
 export const deleteComment = (shirtId: string, id: string) => del(`/shirts/${shirtId}/comments/${id}`);
 
 export const searchUsers = (q: string) => get<{ users: Person[] }>(`/users?q=${encodeURIComponent(q)}`);
-export const fetchUser = (id: string) => get<{ user: PublicUser; relationship: Relationship }>(`/users/${id}`);
+export const fetchUser = (id: string) => get<{ user: PublicUser; relationship: Relationship; reputation: Reputation }>(`/users/${id}`);
 export const fetchUserShirts = (id: string) => get<{ shirts: ShirtSummary[] }>(`/users/${id}/shirts`);
 
 export const fetchRooms = (userId: string) => get<{ rooms: RoomCard[] }>(`/users/${userId}/rooms`);
@@ -148,6 +148,11 @@ export const fetchFriends = () => get<{ friends: Person[]; incoming: Person[]; o
 export const addFriend = (id: string) => put<{ relationship: Relationship }>(`/friends/${id}`);
 export const removeFriend = (id: string) => del<{ relationship: Relationship }>(`/friends/${id}`);
 
+export const fetchDeals = (person?: string) => get<{ deals: DealCard[] }>(`/deals${person ? `?com=${person}` : ''}`);
+export const fetchDeal = (id: string) => get<{ deal: Deal }>(`/deals/${id}`);
+export const fetchDealCount = () => get<{ count: number }>('/deals/waiting-count');
+export const createDeal = (to: string, offer: OfferInput) => post<{ deal: Deal }>('/deals', { to, ...offer });
+export const dealStep = (id: string, step: string, body: object = {}) => put<{ deal: Deal }>(`/deals/${id}/${step}`, body);
 export const fetchNotices = () => get<{ notices: Notice[] }>('/notices');
 export const fetchNoticeCount = () => get<{ count: number }>('/notices/unread-count');
 export const readNotices = (until: string) => put<void>('/notices/read', { until });

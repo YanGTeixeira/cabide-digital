@@ -1,12 +1,14 @@
 import { Schema, model, Types } from 'mongoose';
+import { DEAL_EVENT, type DealEvent } from './Deal.js';
 
 /**
  * found   alguém tem uma camisa que eu procuro
  * wanted  alguém procura uma camisa que eu tenho
  * reply   alguém comentou depois de mim na mesma camisa
  * friend  aceitaram o meu pedido (o pedido em si aparece em Amigos)
+ * deal    uma negociação andou; `event` diz o quê
  */
-export const NOTICE_KIND = ['found', 'wanted', 'like', 'comment', 'reply', 'friend'] as const;
+export const NOTICE_KIND = ['found', 'wanted', 'like', 'comment', 'reply', 'friend', 'deal'] as const;
 
 export interface NoticeDoc {
   _id: Types.ObjectId;
@@ -17,6 +19,8 @@ export interface NoticeDoc {
   shirt: Types.ObjectId | null;
   wish: Types.ObjectId | null;
   comment: Types.ObjectId | null;
+  deal: Types.ObjectId | null;
+  event: DealEvent | null;
   read: boolean;
   createdAt: Date;
 }
@@ -30,6 +34,8 @@ const NoticeSchema = new Schema<NoticeDoc>(
     shirt: { type: Schema.Types.ObjectId, ref: 'Shirt', default: null, index: true },
     wish: { type: Schema.Types.ObjectId, ref: 'Wish', default: null },
     comment: { type: Schema.Types.ObjectId, ref: 'Comment', default: null },
+    deal: { type: Schema.Types.ObjectId, ref: 'Deal', default: null },
+    event: { type: String, enum: [...DEAL_EVENT, null], default: null },
     read: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: true, updatedAt: false } }

@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
-import type { PublicUser, Relationship, ShirtSummary } from '@/types';
+import type { PublicUser, Reputation, Relationship, ShirtSummary } from '@/types';
 import * as api from '@/utils/api';
 import { slug, splitList } from '@/utils/format';
 import { BADGES, computeLevel, computeXP } from '@/utils/shirtHelpers';
@@ -235,7 +235,7 @@ function Stats({ shirts }: { shirts: ShirtSummary[] }) {
   );
 }
 
-function Profile({ user, relationship, shirts }: { user: PublicUser; relationship: Relationship; shirts: ShirtSummary[] }) {
+function Profile({ user, relationship, shirts, reputation }: { user: PublicUser; relationship: Relationship; shirts: ShirtSummary[]; reputation?: Reputation }) {
   const { t } = useT();
   const { see } = useViewAs();
   const navigate = useNavigate();
@@ -255,6 +255,7 @@ function Profile({ user, relationship, shirts }: { user: PublicUser; relationshi
           {facts && <p className="quiet">{facts}</p>}
           {bio && <p>{bio}</p>}
           {teams && <p className="quiet">{teams}</p>}
+          {!!reputation?.deals && <p>{[t('deal.reputation', { count: reputation.deals }), reputation.ratings > 0 && t('deal.ratings', { good: reputation.good, total: reputation.ratings })].filter(Boolean).join(' ')}</p>}
           <Actions>
             {isSelf ? (
               <>
@@ -332,7 +333,7 @@ function OtherProfile({ id }: { id: string }) {
   if (user.isError) return <ErrorState error={user.error} onRetry={user.refetch} />;
   if (shirts.isError) return <ErrorState error={shirts.error} onRetry={shirts.refetch} />;
   if (!user.data || !shirts.data) return <Loading />;
-  return <Profile user={user.data.user} relationship={user.data.relationship} shirts={shirts.data} />;
+  return <Profile user={user.data.user} relationship={user.data.relationship} reputation={user.data.reputation} shirts={shirts.data} />;
 }
 
 export function ProfilePage() {

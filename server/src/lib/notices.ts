@@ -1,5 +1,6 @@
 import type { Types } from 'mongoose';
 import { Comment } from '../models/Comment.js';
+import { Deal, other, type DealDoc, type DealEvent, type Seat } from '../models/Deal.js';
 import { friendIdsOf } from '../models/Friendship.js';
 import { Notice, type NoticeDoc } from '../models/Notice.js';
 import { Shirt, visibleTo, type ShirtDoc } from '../models/Shirt.js';
@@ -33,13 +34,13 @@ const quietly =
   (...args: A) =>
     work(...args).catch((err) => console.error('[avisos]', err instanceof Error ? err.message : err));
 
-type News = { to: Id; from: Id; kind: NoticeDoc['kind']; shirt?: Id; wish?: Id; comment?: Id };
+type News = { to: Id; from: Id; kind: NoticeDoc['kind']; shirt?: Id; wish?: Id; comment?: Id; deal?: Id; event?: DealEvent; step?: string };
 async function send(news: News[]) {
   const others = news.filter((n) => String(n.to) !== String(n.from));
   if (!others.length) return;
   await Notice.bulkWrite(
-    others.map((n) => {
-      const key = [n.kind, n.to, n.from, n.shirt, n.wish, n.comment].map((v) => (v ? String(v) : '')).join(':');
+    others.map(({ step, ...n }) => {
+      const key = [n.kind, n.to, n.from, n.shirt, n.wish, n.comment, ...(n.deal ? [n.deal, n.event, step] : [])].map((v) => (v ? String(v) : '')).join(':');
       return { updateOne: { filter: { key }, update: { $setOnInsert: { ...n, key, read: false } }, upsert: true } };
     }) as Parameters<typeof Notice.bulkWrite>[0],
     { ordered: false }
@@ -87,6 +88,9 @@ export const tellComment = quietly(async (from: string, shirt: { _id: Id; owner:
 
 export const tellFriend = quietly((from: string, to: string) => send([{ to, from, kind: 'friend' }]));
 
+/** Cada passo avisa uma vez; `step` distingue passos iguais, como duas contrapropostas. */
+export const tellDeal = quietly((d: DealDoc, by: Seat, event: DealEvent) => send([{ to: d[other(by)], from: d[by], kind: 'deal', deal: d._id, event, step: String(Date.now()) }]));
+
 const LIMIT = 100;
 /**
  * Os avisos que ainda fazem sentido. O que mudou depois (camisa que ficou privada, curtida desfeita,
@@ -95,18 +99,20 @@ const LIMIT = 100;
 export async function noticesOf(userId: string, unreadOnly = false) {
   const rows = await Notice.find({ to: userId, ...(unreadOnly && { read: false }) }).sort({ _id: -1 }).limit(LIMIT).lean();
   if (!rows.length) return [];
-  const ids = (field: 'from' | 'shirt' | 'wish' | 'comment') => rows.map((r) => r[field]).filter((id) => id);
+  const ids = (field: 'from' | 'shirt' | 'wish' | 'comment' | 'deal') => rows.map((r) => r[field]).filter((id) => id);
   const viewer = { userId, viewAs: null };
-  const [people, shirts, wishes, comments, friends] = await Promise.all([
+  const [people, shirts, wishes, comments, friends, deals] = await Promise.all([
     User.find({ _id: { $in: ids('from') } }, 'name avatar wishVisibility').lean(),
     Shirt.find({ $and: [{ _id: { $in: ids('shirt') } }, await visibleTo(viewer)] }, `${MATCH_FIELDS} name front status price likedBy`).lean(),
     Wish.find({ _id: { $in: ids('wish') } }).lean(),
     Comment.find({ _id: { $in: ids('comment') } }, 'text').lean(),
     friendIdsOf(userId),
+    Deal.find({ _id: { $in: ids('deal') } }, '_id').lean(),
   ]);
   const by = <T extends { _id: Types.ObjectId }>(list: T[]) => new Map(list.map((d) => [String(d._id), d]));
   const [person, shirt, wish, comment] = [by(people), by(shirts), by(wishes), by(comments)];
   const friendly = new Set(friends.map(String));
+  const deal = by(deals);
 
   const seen = new Set<string>(); // a mesma camisa pode servir a dois pedidos
   return rows.flatMap((r) => {
@@ -121,6 +127,7 @@ export async function noticesOf(userId: string, unreadOnly = false) {
       comment: () => s && c,
       reply: () => s && c,
       friend: () => friendly.has(String(r.from)),
+      deal: () => deal.has(String(r.deal)),
     }[r.kind]();
     if (!from || !holds) return [];
     if (r.wish) {
@@ -134,6 +141,8 @@ export async function noticesOf(userId: string, unreadOnly = false) {
       from: toPerson(from),
       shirt: s ? { id: String(s._id), name: s.name, year: s.year ?? null, team: s.team, thumb: thumbUrl(s.front), status: s.status, price: s.price ?? null } : null,
       text: c?.text ?? '',
+      deal: r.deal ? String(r.deal) : null,
+      event: r.event ?? null,
       read: r.read,
       createdAt: r.createdAt.getTime(),
     }];

@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { Comment } from '../models/Comment.js';
+import { Deal } from '../models/Deal.js';
 import { Friendship } from '../models/Friendship.js';
 import { History } from '../models/History.js';
 import { Image, discardImages } from '../models/Image.js';
@@ -10,6 +11,7 @@ import { Shirt } from '../models/Shirt.js';
 import { Sponsor } from '../models/Sponsor.js';
 import { User } from '../models/User.js';
 import { Wish } from '../models/Wish.js';
+import { forgetPrivate, release } from './deals.js';
 import { removeModel3d } from './model3d.js';
 
 /** Apaga a conta e tudo que é dela. Os jogos ficam: são de todos e não dizem quem cadastrou. */
@@ -31,6 +33,14 @@ export async function deleteAccount(userId: string) {
   for (const { _id, n } of left) await Shirt.updateOne({ _id }, { $inc: { commentCount: -n } });
   await Shirt.updateMany({ likedBy: userId }, { $pull: { likedBy: userId } });
   await Friendship.deleteMany({ $or: [{ requester: userId }, { recipient: userId }] });
+  // a outra pessoa continua com o histórico; o que estava em andamento acaba e solta as camisas dela
+  const open = await Deal.find({ status: { $in: ['open', 'accepted', 'problem'] }, $or: [{ a: userId }, { b: userId }] });
+  for (const deal of open) {
+    deal.status = 'cancelled';
+    await deal.save();
+    await forgetPrivate(deal);
+    await release(deal);
+  }
   await Notice.deleteMany({ $or: [{ from: userId }, { to: userId }, { shirt: { $in: shirts } }] });
   await Message.deleteMany({ $or: [{ from: userId }, { to: userId }] });
   await discardImages((await Image.find({ owner: userId, url: { $nin: shared } }, 'url').lean()).map((i) => i.url));

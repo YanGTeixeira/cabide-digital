@@ -9,6 +9,7 @@ import { CONTENT_POLICY, hasSite, siteRouter } from './lib/site.js';
 import { UPLOAD_PREFIX, serveUploads } from './lib/storage.js';
 import { authRouter } from './routes/auth.js';
 import { commentsRouter } from './routes/comments.js';
+import { dealsRouter } from './routes/deals.js';
 import { feedRouter } from './routes/feed.js';
 import { friendsRouter } from './routes/friends.js';
 import { imagesRouter } from './routes/images.js';
@@ -61,6 +62,7 @@ export function createApp() {
   app.use('/api/history', historyRouter);
   app.use('/api/teams', teamsRouter);
   app.use('/api/wishes', wishesRouter);
+  app.use('/api/deals', dealsRouter);
   app.use('/api/feed', feedRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/friends', friendsRouter);

@@ -7,6 +7,7 @@ import { LOCALES } from '@/i18n/translations';
 import { useAuth, useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { Avatar, ButtonLink, Loading } from '@/components/ui';
+import { useDealCount } from '@/components/TalkTabs';
 import { ViewAsBar } from '@/components/ViewAsBar';
 import { BellIcon, BuildingIcon, ChatIcon, HangerIcon, LayersIcon, LogOutIcon, PlusIcon, ShirtIcon, UserIcon, UsersIcon, ShieldIcon } from '@/components/icons';
 
@@ -269,6 +270,8 @@ function AccountMenu() {
 export function AppLayout() {
   const { t } = useT();
   const unread = useQuery({ queryKey: ['unread'], queryFn: api.fetchUnreadCount, refetchInterval: 15_000 });
+  const deals = useDealCount();
+  const { pathname } = useLocation();
   const notices = useQuery({ queryKey: ['noticeCount'], queryFn: api.fetchNoticeCount, refetchInterval: 30_000 });
   const friends = useQuery({ queryKey: ['friends'], queryFn: api.fetchFriends, refetchInterval: 60_000 });
   const proposals = useQuery({ queryKey: ['proposals'], queryFn: api.fetchProposals, enabled: useUser().admin, refetchInterval: 60_000 });
@@ -277,7 +280,7 @@ export function AppLayout() {
     { to: '/perfil', label: t('nav.museum'), Icon: BuildingIcon },
     { to: '/times', label: t('team.all'), Icon: ShieldIcon, count: proposals.data?.waiting.length },
     { to: '/feed', label: t('nav.feed'), Icon: LayersIcon },
-    { to: '/mensagens', label: t('nav.messages'), Icon: ChatIcon, count: unread.data?.count },
+    { to: '/mensagens', label: t('nav.messages'), Icon: ChatIcon, count: (unread.data?.count ?? 0) + (deals.data?.count ?? 0) },
     { to: '/amigos', label: t('nav.friends'), Icon: UsersIcon, count: friends.data?.incoming.length },
   ];
   return (
@@ -290,7 +293,7 @@ export function AppLayout() {
           </Brand>
           <Tabs>
             {tabs.map(({ to, label, Icon, count }) => (
-              <Tab key={to} to={to}>
+              <Tab key={to} to={to} className={to === '/mensagens' && pathname.startsWith('/negoci') ? 'active' : undefined}>
                 <Icon size={21} />
                 {label}
                 {!!count && <Badge>{count > 99 ? '99+' : count}</Badge>}
