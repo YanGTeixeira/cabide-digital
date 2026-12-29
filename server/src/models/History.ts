@@ -10,6 +10,14 @@ export const MEDIUM = ['newspaper', 'photo', 'document', 'edition'] as const;
 export const FACT_TOPIC = ['fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival'] as const;
 export const TROPHY_LEVEL = ['national', 'regional', 'state', 'city', 'friendly'] as const;
 
+/** Uma obra ou virada na vida de um estádio. Sem fonte própria, vale a do estádio. */
+export interface Work {
+  year: number;
+  title: string;
+  text: string;
+  source: string;
+}
+
 /**
  * Um pedaço da história de um time: taça, ídolo, escudo, momento, estádio, técnico, dado da ficha ou peça do acervo. É de todos: qualquer pessoa propõe, com fonte,
  * e só aparece depois que um administrador aprova.
@@ -35,6 +43,7 @@ export interface HistoryDoc {
   source: string;
   photo: string | null;
   match: Types.ObjectId | null; // taça e momento: o jogo que decidiu; acervo: o jogo de que fala; súmula: o jogo dela
+  works: Work[]; // estádio: o que mudou nele, do mais antigo ao mais novo
   sheet: Sheet | null; // só na proposta de súmula; aprovada, ela passa para o jogo
   status: 'pending' | 'approved' | 'refused';
   replaces: Types.ObjectId | null; // correção de um que já está na página
@@ -64,6 +73,7 @@ const HistorySchema = new Schema<HistoryDoc>(
     source: { type: String, required: true },
     photo: { type: String, default: null },
     match: { type: Schema.Types.ObjectId, ref: 'Match', default: null },
+    works: { type: [{ _id: false, year: Number, title: String, text: String, source: String }], default: [] },
     sheet: { type: Schema.Types.Mixed, default: null },
     status: { type: String, enum: ['pending', 'approved', 'refused'], default: 'pending' },
     replaces: { type: Schema.Types.ObjectId, ref: 'History', default: null },
@@ -96,6 +106,7 @@ export const toHistory = (h: HistoryDoc) => ({
   number: h.number,
   text: h.text,
   source: h.source,
+  works: h.works ?? [],
   photo: h.photo,
   thumb: thumbUrl(h.photo),
   match: h.match ? String((h.match as any)._id ?? h.match) : null,

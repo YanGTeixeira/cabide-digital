@@ -310,6 +310,13 @@ export type Medium = 'newspaper' | 'photo' | 'document' | 'edition';
 export type FactTopic = 'fullname' | 'founded' | 'city' | 'colors' | 'nickname' | 'mascot' | 'anthem' | 'rival';
 export type TrophyLevel = 'national' | 'regional' | 'state' | 'city' | 'friendly';
 /** Um pedaço da história de um time: taça, ídolo, escudo, momento, estádio, técnico, dado da ficha ou peça do acervo. */
+/** Uma obra ou virada na vida de um estádio. Sem fonte própria, vale a do estádio. */
+export interface Work {
+  year: number;
+  title: string;
+  text: string;
+  source: string;
+}
 export interface History {
   id: string;
   kind: HistoryKind;
@@ -334,6 +341,8 @@ export interface History {
   number: string;
   text: string;
   source: string;
+  /** Só no estádio: o que mudou nele, do mais antigo ao mais novo. */
+  works: Work[];
   photo: string | null;
   thumb: string | null;
   match: string | null;

@@ -74,6 +74,13 @@ function Content({ item, label }: { item: History; label?: string }) {
       {item.photo && <img src={api.mediaUrl(item.photo)} alt="" />}
       {item.outlet && <p className="quiet">{item.outlet}</p>}
       {item.text && <p>{item.text}</p>}
+      {item.works.map((w, i) => (
+        <p key={i}>
+          <b>{`${w.year}, ${w.title}`}</b>
+          {w.text && `\n${w.text}`}
+          {w.source && `\n${t('crests.sourceValue', { source: w.source })}`}
+        </p>
+      ))}
       <p className="quiet">
         <Source item={item} />
       </p>

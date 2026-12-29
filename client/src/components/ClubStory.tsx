@@ -427,11 +427,6 @@ export function Coaches({ coaches, onOpen }: { coaches: History[]; onOpen: Open 
   const { t } = useT();
   return <CardList id="tecnicos" title={t('team.coaches')} list={coaches} onOpen={onOpen} />;
 }
-export function Stadiums({ stadiums, onOpen }: { stadiums: History[]; onOpen: Open }) {
-  const { t } = useT();
-  return <CardList id="estadios" title={t('team.stadiums')} list={stadiums} onOpen={onOpen} />;
-}
-
 /** O jogo ligado a uma taça ou a um momento. */
 export function GameOf({ item, team }: { item: History; team: Team }) {
   const { t } = useT();

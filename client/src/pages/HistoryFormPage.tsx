@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useQuery } from '@tanstack/react-query';
-import type { FactTopic, History, HistoryInput, HistoryKind, Match, Medium, Team, TrophyLevel } from '@/types';
+import type { FactTopic, History, HistoryInput, HistoryKind, Match, Medium, Team, TrophyLevel, Work } from '@/types';
 import * as api from '@/utils/api';
 import { useUser } from '@/contexts/AuthContext';
 import { useErrorText, useFeedback } from '@/contexts/FeedbackContext';
@@ -51,6 +51,31 @@ const Form = styled.form`
     padding: 12px;
     object-fit: contain;
   }
+  .works {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .works legend {
+    margin-bottom: 6px;
+    font-weight: 650;
+  }
+  .work {
+    display: grid;
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .work .line {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .works button {
+    justify-self: start;
+  }
   .check,
   .actions {
     display: flex;
@@ -68,6 +93,45 @@ const Form = styled.form`
     font-weight: 600;
   }
 `;
+
+type WorkDraft = Omit<Work, 'year'> & { year: string };
+/** O que mudou no estádio, uma linha por obra. */
+function WorksField({ works, onChange }: { works: WorkDraft[]; onChange: (works: WorkDraft[]) => void }) {
+  const { t } = useT();
+  const change = (i: number, patch: Partial<WorkDraft>) => onChange(works.map((w, k) => (k === i ? { ...w, ...patch } : w)));
+  return (
+    <fieldset className="works">
+      <legend>{t('stadium.works')}</legend>
+      <p className="hint">{t('stadium.worksHint')}</p>
+      {works.map((w, i) => (
+        <div key={i} className="work">
+          <div className="line">
+            <Field label={t('stadium.year')}>
+              <Input type="number" inputMode="numeric" value={w.year} onChange={(e) => change(i, { year: e.target.value })} />
+            </Field>
+            <Field label={t('stadium.workTitle')}>
+              <Input value={w.title} maxLength={80} onChange={(e) => change(i, { title: e.target.value })} />
+            </Field>
+          </div>
+          <Field label={t('crests.text')}>
+            <Textarea value={w.text} maxLength={1000} onChange={(e) => change(i, { text: e.target.value })} />
+          </Field>
+          <Field label={t('history.source')}>
+            <Input value={w.source} maxLength={300} onChange={(e) => change(i, { source: e.target.value })} />
+          </Field>
+          <Button type="button" $variant="quiet" onClick={() => onChange(works.filter((_, k) => k !== i))}>
+            {t('common.remove')}
+          </Button>
+        </div>
+      ))}
+      {works.length < 30 && (
+        <Button type="button" onClick={() => onChange([...works, { year: '', title: '', text: '', source: '' }])}>
+          {t('stadium.addWork')}
+        </Button>
+      )}
+    </fieldset>
+  );
+}
 
 function HistoryForm({ team, item, start, about, game }: { team: Team; item?: History; start: HistoryKind; about: FactTopic; game?: Match }) {
   const { t } = useT();
@@ -92,6 +156,7 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
     number: item?.number ?? '',
     text: item?.text ?? '',
     source: item?.source ?? '',
+    works: (item?.works ?? []).map((w): WorkDraft => ({ ...w, year: String(w.year) })),
     photo: item?.photo ?? null,
     match: item?.match ?? game?.id ?? null,
   }));
@@ -132,10 +197,13 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
     if (archive && !draft.photo && !draft.text.trim()) return setError(t('archive.needImage'));
     if (kind === 'chapter' && !draft.text.trim()) return setError(t('history.needChapter'));
     if (wrong(year) || wrong(until) || (hasYear && !STAYS.includes(kind) && !year) || (until && (!year || until < year))) return setError(t('wishes.badYear'));
+    // linha deixada em branco não conta
+    const works = kind === 'stadium' ? draft.works.filter((w) => w.year || w.title.trim() || w.text.trim()).map((w) => ({ ...w, year: Number(w.year) })) : [];
+    if (works.some((w) => !w.title.trim() || wrong(w.year))) return setError(t('stadium.needWork'));
     if (draft.source.trim().length < 3) return setError(t('history.needSource'));
     // mudou de tipo no meio: o que é só do acervo não vai junto
     const own = archive ? { date } : { medium: null, date: '', outlet: '', deck: '', aside: '' };
-    const input: HistoryInput = { ...draft, ...own, team: team.name, topic: kind === 'fact' ? topic : null, year: hasYear ? year : null, until: LASTS.includes(kind) ? until : null, replaces: item?.id ?? null };
+    const input: HistoryInput = { ...draft, ...own, works, team: team.name, topic: kind === 'fact' ? topic : null, year: hasYear ? year : null, until: LASTS.includes(kind) ? until : null, replaces: item?.id ?? null };
     try {
       await tell.mutateAsync(input);
     } catch (err) {
@@ -279,6 +347,7 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
           <Textarea value={draft.aside} maxLength={1500} placeholder={t('archive.asideHint')} onChange={(e) => update({ aside: e.target.value })} style={{ minHeight: 90 }} />
         </Field>
       )}
+      {kind === 'stadium' && <WorksField works={draft.works} onChange={(works) => update({ works })} />}
       <Field label={t('history.source')}>
         <Input value={draft.source} maxLength={300} placeholder={t('history.sourcePlaceholder')} onChange={(e) => update({ source: e.target.value })} />
       </Field>
@@ -322,7 +391,7 @@ export function HistoryFormPage() {
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
   if (!query.data || linked.isLoading) return <Loading />;
   const team = query.data;
-  const item = [...team.trophies, ...team.idols, ...team.crests, ...team.moments, ...team.stadiums, ...team.coaches, ...team.facts, ...team.archive].find((h) => h.id === params.get('corrigir'));
+  const item = [...team.trophies, ...team.idols, ...team.crests, ...team.moments, ...team.stadiums, ...team.coaches, ...team.facts, ...team.archive, ...team.chapters].find((h) => h.id === params.get('corrigir'));
   const played = team.archive.find((h) => h.id === item?.id)?.played;
   return (
     <>

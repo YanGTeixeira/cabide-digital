@@ -123,6 +123,21 @@ it('ficha, estádio, técnico e momento seguem o mesmo caminho', async () => {
   expect((await ana.get('/teams/galo')).body.facts.find((f: any) => f.id === id)).toMatchObject({ topic: 'mascot', name: 'Leão' });
 });
 
+it('estádio guarda as obras em ordem, e a correção leva junto', async () => {
+  const chefe = await user('Chefe');
+  await makeAdmin(chefe.id);
+  const works = [{ year: 1986, title: 'Refletores', text: 'Contra o Fluminense', source: 'Jornal' }, { year: 1983, title: 'Inauguração' }];
+  const base = { team: 'Raposa', source: 'Livro', kind: 'stadium', name: 'Ressacada', year: 1983 };
+  await chefe.post('/history').send({ ...base, works: [{ year: 1983, title: ' ' }] }).expect(400);
+  await chefe.post('/history').send({ ...base, works: [{ title: 'Sem ano' }] }).expect(400);
+  const { item } = (await chefe.post('/history').send({ ...base, works }).expect(201)).body;
+  expect(item.works).toEqual([{ year: 1983, title: 'Inauguração', text: '', source: '' }, works[0]]);
+  await chefe.post('/history').send({ ...base, works: works.slice(0, 1), replaces: item.id }).expect(201);
+  expect((await chefe.get('/teams/raposa')).body.stadiums).toMatchObject([{ id: item.id, works: [{ year: 1986 }] }]);
+  // só estádio tem obras
+  expect((await chefe.post('/history').send({ ...base, kind: 'coach', name: 'Silas', works }).expect(201)).body.item.works).toEqual([]);
+});
+
 it('acervo: recorte, foto ou documento, ligado ao jogo de que fala', async () => {
   const [chefe, ana, bia] = [await user('Chefe'), await user('Ana'), await user('Bia')];
   await makeAdmin(chefe.id);
