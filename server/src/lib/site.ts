@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import express, { Router } from 'express';
+import { previewRouter, withCard } from './preview.js';
 
 /** Pasta do client já construído. Existindo, a API entrega o site no mesmo endereço. */
 export const siteDir = () => path.resolve(process.env.CLIENT_DIST || path.join('..', 'client', 'dist'));
@@ -15,8 +16,10 @@ export function siteRouter() {
     res.status(404).type('text').send('Não encontrado.');
   });
   router.use(express.static(dir, { maxAge: '1h', index: false }));
-  router.get(/^\/(?!api\/|uploads\/)/, (_req, res) => {
-    res.set('Cache-Control', 'no-cache').sendFile(path.join(dir, 'index.html'));
+  router.use('/previa', previewRouter);
+  const html = readFileSync(path.join(dir, 'index.html'), 'utf8');
+  router.get(/^\/(?!api\/|uploads\/)/, async (req, res) => {
+    res.set('Cache-Control', 'no-cache').type('html').send(await withCard(html, req));
   });
   return router;
 }

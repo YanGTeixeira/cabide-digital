@@ -93,6 +93,9 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
   Gravar e compartilhar exigem HTTPS ou `localhost`.
 - **Sem login:** só as páginas de camisas e salas públicas abrem (`allowGuest`, em `server/src/middleware/auth.ts`), porque
   são o destino dos links e QR Codes. Comentários, perfis e feed pedem conta.
+- **Prévia do link:** em produção, o servidor põe título, resumo e imagem na página de cada camisa e sala pública
+  (`server/src/lib/preview.ts`), para o cartão do WhatsApp e afins. O endereço vem do próprio pedido, ou de
+  `PUBLIC_URL`. Coisa reservada recebe a página comum.
 - **Ver como visitante:** o client manda o cabeçalho `X-View-As` e o servidor responde como responderia a um
   estranho ou a um amigo. Só vale para leitura e nunca abre nada de outra pessoa.
 - **QR Code:** cada camisa tem o seu, com o endereço `/camisas/<id>`. Como ele vai impresso, essa rota não pode

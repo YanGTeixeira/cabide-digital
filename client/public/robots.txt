@@ -1,3 +1,14 @@
 # Versão de testes: fora dos buscadores
 User-agent: *
 Disallow: /
+
+# Só montam o cartão de um link que alguém mandou
+User-agent: WhatsApp
+User-agent: facebookexternalhit
+User-agent: Facebot
+User-agent: TelegramBot
+User-agent: Twitterbot
+User-agent: Discordbot
+User-agent: Slackbot-LinkExpanding
+User-agent: LinkedInBot
+Allow: /
