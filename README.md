@@ -59,7 +59,7 @@ não entra. Quem restaura noutra máquina cria um novo.
 
 ## No ar
 
-`tools/no-ar/cabide.sh ligar` põe uma cópia no ar a partir deste computador, e `render.yaml` serve para hospedar de
+`tools/no-ar/cabide.sh ligar` põe uma cópia no ar a partir deste computador, e `render.yaml` com `tools/no-ar/nuvem.sh` hospeda de
 graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API entrega também o site
 (`server/src/lib/site.ts`), e recusa subir com um `JWT_SECRET` fraco.
 

@@ -31,6 +31,6 @@ services:
       - key: MODEL3D
         value: remoto
       - key: MAX_PHOTOS
-        value: "600"
+        value: "900"
       - key: CLIENT_IP_HEADER
         value: cf-connecting-ip

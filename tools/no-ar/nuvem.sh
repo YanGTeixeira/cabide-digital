@@ -33,7 +33,7 @@ case "${1:-}" in
     (umask 077; printf "MONGODB_URI='%s'\nSTORAGE=mongo\nUPLOAD_DIR=%s\nMODEL3D_WORK=%s\n" "$URI" "$CASA/fotos" "$CASA/trabalho" >"$CASA/.env")
     echo "Conectado. Agora: tools/no-ar/nuvem.sh levar seu@email.com" ;;
   copiar)
-    conexao | tr -d '\n' | /mnt/c/Windows/System32/clip.exe
+    URI="$(conexao)"; printf %s "$URI" | /mnt/c/Windows/System32/clip.exe
     echo "A conexão está na área de transferência. Cole no Render, em MONGODB_URI." ;;
   levar)
     EMAIL="${2:?Diga o e-mail da conta}"; URI="$(conexao)"
