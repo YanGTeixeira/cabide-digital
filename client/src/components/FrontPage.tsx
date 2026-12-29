@@ -8,12 +8,17 @@ import '@fontsource/roboto-slab/latin-400.css';
 import '@fontsource/roboto-slab/latin-800.css';
 import '@fontsource/pt-serif/latin-400.css';
 import '@fontsource/pt-serif/latin-700.css';
-import { forwardRef } from 'react';
+import { forwardRef, useState } from 'react';
 import styled from 'styled-components';
 import type { Goal, History, Lineup, Match, Sheet } from '@/types';
 import * as api from '@/utils/api';
 import { paperOf } from '@/utils/papers';
 import { inOrder } from '@/components/MatchSheet';
+import dobras from '@/assets/papel/dobras.webp';
+import falhas from '@/assets/papel/falhas.webp';
+import grao from '@/assets/papel/grao.webp';
+import idade from '@/assets/papel/idade.webp';
+import verso from '@/assets/papel/verso.webp';
 
 /**
  * A folha inteira é medida em `cqw` (centésimos da largura dela): a mesma capa serve de miniatura, de página aberta e
@@ -41,6 +46,51 @@ const Paper = styled.article`
   font: 400 1.62cqw/1.32 var(--body);
   overflow-wrap: break-word;
   hyphens: auto;
+  isolation: isolate;
+  /* a tinta se espalha um pouco na fibra */
+  text-shadow: 0 0 0.07cqw currentColor;
+
+  /* o papel: cada época liga as camadas dela (as imagens saem de tools/papel) */
+  > i {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-size: 100% 100%;
+  }
+  .grain {
+    background-size: 58cqw 58cqw;
+    mix-blend-mode: multiply;
+  }
+  .worn {
+    background-size: 46cqw 46cqw;
+    opacity: 0.5;
+  }
+  .age,
+  .folds,
+  .back {
+    mix-blend-mode: multiply;
+  }
+  .age {
+    opacity: 0;
+  }
+  .back {
+    z-index: -1;
+    opacity: 0.75;
+  }
+  &:is([data-era='color'], [data-era='digital'], [data-era='screen']) {
+    .grain {
+      opacity: 0.55;
+    }
+    .back {
+      opacity: 0.3;
+    }
+    .folds {
+      opacity: 0.7;
+    }
+    .worn {
+      opacity: 0.28;
+    }
+  }
 
   p,
   h2,
@@ -106,12 +156,15 @@ const Paper = styled.article`
     font-size: 1.25em;
   }
   .story[data-size='huge'] {
-    font-size: 1.75em;
+    column-count: 2;
+    font-size: 1.95em;
   }
   figure img {
     display: block;
     width: 100%;
-    height: 40cqw;
+    /* mínimo e máximo, e não altura: ver download em Archive.tsx */
+    min-height: 40cqw;
+    max-height: 40cqw;
     object-fit: cover;
     object-position: 50% 30%;
   }
@@ -193,8 +246,15 @@ const Paper = styled.article`
 
   /* até 1949: chumbo, letra gótica, colunas estreitas, papel amarelado */
   &[data-era='lead'] {
-    background: radial-gradient(120% 90% at 50% 45%, #eadfc2 55%, #cfbb8d);
+    background: radial-gradient(120% 90% at 50% 45%, #e6d8b4 45%, #cdb685);
     font-size: 1.6cqw;
+
+    .age {
+      opacity: 1;
+    }
+    .worn {
+      opacity: 0.85;
+    }
 
     .name {
       font: 700 10cqw/1 'UnifrakturCook', serif;
@@ -203,9 +263,6 @@ const Paper = styled.article`
     .deck,
     h3 {
       text-align: center;
-    }
-    .story {
-      column-count: 4;
     }
     .frame img {
       filter: grayscale(1) sepia(0.45) contrast(1.3);
@@ -216,7 +273,14 @@ const Paper = styled.article`
   &[data-era='linotype'] {
     --head: 'Abril Fatface', serif;
     --body: 'Old Standard TT', serif;
-    background: linear-gradient(100deg, #ece5d2, #e2d8be);
+    background: linear-gradient(100deg, #ece4cf, #e0d4b6);
+
+    .age {
+      opacity: 0.6;
+    }
+    .worn {
+      opacity: 0.7;
+    }
 
     .name {
       padding-bottom: 0.4cqw;
@@ -254,8 +318,12 @@ const Paper = styled.article`
     --head: 'Anton', sans-serif;
     --body: 'Roboto Slab', serif;
     --spot: #b3201b;
-    background: #ebe7dc;
+    background: #e9e4d4;
     font-size: 1.42cqw;
+
+    .age {
+      opacity: 0.35;
+    }
 
     .name {
       padding: 1cqw 0 1.2cqw;
@@ -362,6 +430,7 @@ const Paper = styled.article`
     --body: 'PT Serif', serif;
     --spot: #c4161c;
     --rule: 0.1cqw solid #b9b9b9;
+    background: #f3f1ea;
     font-size: 1.5cqw;
 
     .name {
@@ -387,7 +456,8 @@ const Paper = styled.article`
       text-align: left;
     }
     figure img {
-      height: 46cqw;
+      min-height: 46cqw;
+      max-height: 46cqw;
     }
     aside {
       font-family: var(--head);
@@ -417,6 +487,7 @@ const Paper = styled.article`
     --body: 'Archivo Variable', sans-serif;
     --spot: #0067b1;
     --rule: 0.1cqw solid #d5dade;
+    background: #f8f7f3;
     font-size: 1.55cqw;
     line-height: 1.45;
 
@@ -453,7 +524,8 @@ const Paper = styled.article`
       order: -1;
     }
     figure img {
-      height: 50cqw;
+      min-height: 50cqw;
+      max-height: 50cqw;
     }
     .story {
       column-count: 2;
@@ -490,15 +562,26 @@ const dayOf = (iso: string) => {
   return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('pt-BR', d ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : m ? { month: 'long', year: 'numeric' } : { year: 'numeric' });
 };
 
+const LAYERS = [
+  ['back', verso],
+  ['grain', grao],
+  ['worn', falhas],
+  ['folds', dobras],
+  ['age', idade],
+];
+
 type Props = { piece: Pick<History, 'name' | 'deck' | 'text' | 'aside' | 'outlet' | 'photo' | 'date' | 'source'>; match: Match; sheet: Sheet | null };
 
 /** A capa de um jornal que nunca existiu, montada com o que a súmula conta. */
 const FrontPage = forwardRef<HTMLDivElement, Props>(function FrontPage({ piece, match, sheet }, ref) {
   const paper = paperOf(piece.date || match.date);
   const notes = piece.aside.split(/\n\s*\n/).map((n) => n.trim().split('\n')).filter(([title]) => title);
-  const goals = inOrder(sheet?.goals ?? []);
-  // a legenda diz se a camisa ou a taça precisa aparecer inteira
-  const whole = /camisa|réplica|troféu|taça/i.test(piece.outlet);
+  // sem o minuto, os gols do mesmo jogador viram um só: "Saul (5)"
+  const times = new Map<string, number>();
+  for (const g of inOrder(sheet?.goals ?? []).map(goalText)) times.set(g, (times.get(g) ?? 0) + 1);
+  const goals = [...times].map(([g, n]) => (n > 1 ? `${g} (${n})` : g));
+  // foto em pé (camisa, taça, retrato) aparece inteira; a deitada enche a largura
+  const [whole, setWhole] = useState(false);
   return (
     <Fit ref={ref} lang="pt-BR">
       <Paper data-era={paper.era}>
@@ -517,7 +600,7 @@ const FrontPage = forwardRef<HTMLDivElement, Props>(function FrontPage({ piece, 
             {piece.photo && (
               <figure data-whole={whole || undefined}>
                 <div className="frame">
-                  <img src={api.mediaUrl(piece.photo)} alt="" />
+                  <img src={api.mediaUrl(piece.photo)} alt="" onLoad={(e) => setWhole(e.currentTarget.naturalWidth < e.currentTarget.naturalHeight * 1.1)} />
                 </div>
                 {piece.outlet && <figcaption>{piece.outlet}</figcaption>}
               </figure>
@@ -540,7 +623,7 @@ const FrontPage = forwardRef<HTMLDivElement, Props>(function FrontPage({ piece, 
                 {[
                   ['Competição', [match.competition, sheet?.phase].filter(Boolean).join(', ')],
                   ['Local', match.stadium],
-                  ['Gols', goals.map(goalText).join('; ')],
+                  ['Gols', goals.join('; ')],
                   ['Pênaltis', sheet?.penHome != null && `${sheet.penHome} a ${sheet.penAway}`],
                   [match.home, sheet && eleven(sheet.home)],
                   [match.away, sheet && eleven(sheet.away)],
@@ -579,6 +662,9 @@ const FrontPage = forwardRef<HTMLDivElement, Props>(function FrontPage({ piece, 
           ))}
         </div>
         <footer>Jornal fictício, criado pelo Cabide Digital para lembrar este jogo. Os fatos têm fonte; os anúncios são de brincadeira.</footer>
+        {LAYERS.map(([name, image]) => (
+          <i key={name} className={name} style={{ backgroundImage: `url(${image})` }} aria-hidden />
+        ))}
       </Paper>
     </Fit>
   );

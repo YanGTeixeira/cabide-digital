@@ -17,7 +17,7 @@ import { CloseIcon, ShieldIcon } from '@/components/icons';
 import { Cup, TrophyRoom } from '@/components/TrophyRoom';
 import { IdolShelf, JerseyBack } from '@/components/IdolShelf';
 import { ArchiveReader, ArchiveRow, ArchiveWall } from '@/components/Archive';
-import { ClubFile, Coaches, GameOf, HistoricMatches, Missing, Source, Stadiums, Timeline } from '@/components/ClubStory';
+import { Chapters, ClubFile, Coaches, GameOf, HistoricMatches, Missing, Source, Stadiums, Timeline } from '@/components/ClubStory';
 import { ShirtRail } from '@/components/ShirtRail';
 
 const Cup3D = lazy(() => import('@/components/Cup3D'));
@@ -463,6 +463,7 @@ export function TeamPage() {
         {(waiting > 0 || !!proposals?.mine.length) && <ButtonLink to="/historia">{waiting ? t('team.waiting', { n: waiting }) : t('team.mine')}</ButtonLink>}
       </Tools>
       <ClubFile facts={team.facts} onOpen={setOpen} />
+      <Chapters chapters={team.chapters} onOpen={setOpen} />
 
       {team.trophies.length > 0 ? (
         <TrophyRoom trophies={team.trophies} onOpen={setOpen} />

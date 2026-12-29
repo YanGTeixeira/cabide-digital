@@ -305,7 +305,7 @@ export interface Reputation {
   good: number;
 }
 
-export type HistoryKind = 'trophy' | 'idol' | 'crest' | 'moment' | 'stadium' | 'coach' | 'fact' | 'match' | 'archive';
+export type HistoryKind = 'trophy' | 'idol' | 'crest' | 'moment' | 'stadium' | 'coach' | 'fact' | 'match' | 'archive' | 'chapter';
 export type Medium = 'newspaper' | 'photo' | 'document' | 'edition';
 export type FactTopic = 'fullname' | 'founded' | 'city' | 'colors' | 'nickname' | 'mascot' | 'anthem' | 'rival';
 export type TrophyLevel = 'national' | 'regional' | 'state' | 'city' | 'friendly';
@@ -367,6 +367,8 @@ export interface Team {
   trophies: History[];
   idols: History[];
   crests: History[];
+  /** A história contada em capítulos, em ordem. */
+  chapters: History[];
   moments: History[];
   stadiums: History[];
   coaches: History[];

@@ -18,7 +18,7 @@ import { MatchForm } from '@/components/MatchForm';
 import { matchTitle } from '@/components/MatchLine';
 import { TOPICS } from '@/components/ClubStory';
 
-const KINDS: HistoryKind[] = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact', 'match', 'archive'];
+const KINDS: HistoryKind[] = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact', 'match', 'archive', 'chapter'];
 const MEDIA: Medium[] = ['newspaper', 'photo', 'document', 'edition'];
 const FrontPage = lazy(() => import('@/components/FrontPage'));
 
@@ -27,6 +27,7 @@ const nextDay = (iso: string) => (iso.length < 10 ? iso : new Date(Date.parse(is
 /** Lei 9.610, arts. 43 e 44: sem assinatura, e nas fotos, o direito dura 70 anos a contar do 1º de janeiro seguinte. */
 const FREE_UNTIL = new Date().getFullYear() - 71;
 const STAYS: HistoryKind[] = ['idol', 'coach', 'stadium'];
+const LASTS: HistoryKind[] = [...STAYS, 'chapter'];
 const Form = styled.form`
   display: grid;
   gap: 18px;
@@ -111,8 +112,8 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
   const chosen = useQuery({ queryKey: ['match', draft.match], queryFn: () => api.fetchMatch(draft.match!), enabled: cover && !!draft.match }).data;
   const date = cover ? (chosen ? nextDay(chosen.match.date) : '') : draft.date;
   const hasYear = !archive && (kind !== 'fact' || topic === 'founded');
-  const nameLabel = kind === 'fact' ? t(`history.topic.${topic}`) : kind === 'crest' || kind === 'match' ? '' : t(({ trophy: 'history.competition', idol: 'history.idol', moment: 'history.happened', stadium: 'history.stadium', coach: 'history.coach', archive: 'archive.headline' } as const)[kind]);
-  const yearLabel = t(({ trophy: 'history.year', idol: 'history.from', coach: 'history.from', crest: 'crests.year', stadium: 'history.home', moment: 'history.when', fact: 'history.when', match: 'history.when', archive: 'history.when' } as const)[kind]);
+  const nameLabel = kind === 'fact' ? t(`history.topic.${topic}`) : kind === 'crest' || kind === 'match' ? '' : t(({ trophy: 'history.competition', idol: 'history.idol', moment: 'history.happened', stadium: 'history.stadium', coach: 'history.coach', archive: 'archive.headline', chapter: 'history.chapter' } as const)[kind]);
+  const yearLabel = t(({ trophy: 'history.year', idol: 'history.from', coach: 'history.from', crest: 'crests.year', stadium: 'history.home', moment: 'history.when', fact: 'history.when', match: 'history.when', archive: 'history.when', chapter: 'history.starts' } as const)[kind]);
 
   // a decisão de um título às vezes fica para o ano seguinte
   const year = Number(archive ? draft.date.slice(0, 4) : draft.year);
@@ -129,11 +130,12 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
     if (archive && !/^\d{4}(-\d{2}){0,2}$/.test(date)) return setError(t('archive.needDate'));
     if (cover && !draft.text.trim()) return setError(t('archive.needText'));
     if (archive && !draft.photo && !draft.text.trim()) return setError(t('archive.needImage'));
+    if (kind === 'chapter' && !draft.text.trim()) return setError(t('history.needChapter'));
     if (wrong(year) || wrong(until) || (hasYear && !STAYS.includes(kind) && !year) || (until && (!year || until < year))) return setError(t('wishes.badYear'));
     if (draft.source.trim().length < 3) return setError(t('history.needSource'));
     // mudou de tipo no meio: o que é só do acervo não vai junto
     const own = archive ? { date } : { medium: null, date: '', outlet: '', deck: '', aside: '' };
-    const input: HistoryInput = { ...draft, ...own, team: team.name, topic: kind === 'fact' ? topic : null, year: hasYear ? year : null, until: STAYS.includes(kind) ? until : null, replaces: item?.id ?? null };
+    const input: HistoryInput = { ...draft, ...own, team: team.name, topic: kind === 'fact' ? topic : null, year: hasYear ? year : null, until: LASTS.includes(kind) ? until : null, replaces: item?.id ?? null };
     try {
       await tell.mutateAsync(input);
     } catch (err) {
@@ -235,7 +237,7 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
             </Select>
           </Field>
         )}
-        {STAYS.includes(kind) && (
+        {LASTS.includes(kind) && (
           <Field label={t('history.until')}>
             <Input type="number" inputMode="numeric" value={draft.until} onChange={(e) => update({ until: e.target.value })} />
           </Field>
@@ -270,7 +272,7 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
         </Field>
       )}
       <Field label={t(cover ? 'archive.article' : archive ? 'archive.text' : 'crests.text')}>
-        <Textarea value={draft.text} maxLength={archive ? 4000 : 1000} onChange={(e) => update({ text: e.target.value })} style={{ minHeight: 120 }} />
+        <Textarea value={draft.text} maxLength={archive || kind === 'chapter' ? 4000 : 1000} onChange={(e) => update({ text: e.target.value })} style={{ minHeight: 120 }} />
       </Field>
       {cover && (
         <Field label={t('archive.aside')}>
@@ -280,7 +282,7 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
       <Field label={t('history.source')}>
         <Input value={draft.source} maxLength={300} placeholder={t('history.sourcePlaceholder')} onChange={(e) => update({ source: e.target.value })} />
       </Field>
-      <div className="photo" data-whole={['trophy', 'crest', 'fact', 'archive'].includes(kind) || undefined}>
+      <div className="photo" data-whole={['trophy', 'crest', 'fact', 'archive', 'chapter'].includes(kind) || undefined}>
         <PhotoInput
           label={t(archive ? 'archive.image' : kind === 'crest' ? 'crests.photo' : 'history.photo')}
           hint={t('shirtForm.addPhoto')}

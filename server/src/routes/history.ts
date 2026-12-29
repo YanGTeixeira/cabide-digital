@@ -19,7 +19,7 @@ export async function requireAdmin(req: Request) {
 
 /** Destes pode haver vários; dos outros dados da ficha, um só. */
 const MANY = ['nickname', 'rival'];
-const STAYS = ['idol', 'coach', 'stadium'];
+const STAYS = ['idol', 'coach', 'stadium', 'chapter'];
 
 const year = z.number().int().min(1860, 'Ano inválido.').max(2100, 'Ano inválido.').nullable().default(null);
 const Body = z
@@ -49,7 +49,7 @@ const Body = z
     const wrong = (message: string) => ctx.addIssue({ code: 'custom', message });
     if (v.kind !== 'crest' && !slug(v.name)) wrong('Informe o nome.');
     if (v.kind === 'fact' && !v.topic) wrong('Escolha qual dado é.');
-    if ((['trophy', 'crest', 'moment'].includes(v.kind) || v.topic === 'founded') && !v.year) wrong('Informe o ano.');
+    if ((['trophy', 'crest', 'moment', 'chapter'].includes(v.kind) || v.topic === 'founded') && !v.year) wrong('Informe o ano.');
     if (v.kind === 'trophy' && !v.level) wrong('Informe o tipo de competição.');
     if (v.kind === 'crest' && !v.photo) wrong('Coloque a imagem do escudo.');
     if (v.kind === 'archive') {
@@ -57,6 +57,8 @@ const Body = z
       if (!v.date) wrong('Informe a data.');
       if (v.medium === 'edition' && !v.match) wrong('Escolha o jogo da capa.');
       if (v.medium === 'edition' ? !v.text : !v.photo && !v.text) wrong('Coloque a imagem ou conte o que ela diz.');
+    } else if (v.kind === 'chapter') {
+      if (!v.text) wrong('Escreva o capítulo.');
     } else if (v.text.length > 1000) wrong('O texto pode ter até 1000 letras.');
     if (v.until && (!v.year || v.until < v.year)) wrong('Confira os anos.');
   })

@@ -3,7 +3,7 @@ import { thumbUrl } from '../lib/storage.js';
 import { toPerson } from './User.js';
 import { toMatch, toSheet, type MatchDoc, type Sheet } from './Match.js';
 
-export const HISTORY_KIND = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact', 'match', 'archive'] as const;
+export const HISTORY_KIND = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact', 'match', 'archive', 'chapter'] as const;
 /** O que é a peça do acervo. `edition` é a capa que o próprio site monta a partir da súmula, e nunca se passa por recorte de verdade. */
 export const MEDIUM = ['newspaper', 'photo', 'document', 'edition'] as const;
 /** Os dados da ficha do clube. */

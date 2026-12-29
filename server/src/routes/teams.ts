@@ -90,6 +90,7 @@ teamsRouter.get('/:slug', async (req, res) => {
     stadiums: of('stadium'),
     coaches: of('coach'),
     facts: of('fact'),
+    chapters: of('chapter'),
     archive: archive.map(toArchive),
     matches: matches.map((m) => ({ ...toMatch(m, req.userId), phase: m.sheet!.phase, text: m.sheet!.text })),
     makers: marks((s) => s.maker || ''),

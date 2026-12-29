@@ -224,7 +224,9 @@ export function ArchiveReader({ pieces, start, onClose, tools }: { pieces: Piece
     try {
       const { toBlob } = await import('html-to-image');
       const node = folha.current!;
-      const blob = await toBlob(node, { pixelRatio: 1400 / node.offsetWidth });
+      // com a altura copiada junto, o texto em colunas não se divide direito na cópia
+      const includeStyleProperties = [...getComputedStyle(node)].filter((p) => !['height', 'block-size', 'grid-template-rows'].includes(p));
+      const blob = await toBlob(node, { pixelRatio: 1400 / node.offsetWidth, includeStyleProperties });
       saveBlob(blob!, `${slug(item.name)}.png`);
     } catch (err) {
       notifyError(err);

@@ -185,7 +185,7 @@ export function SourceText({ source }: { source: string }) {
   return (
     <>
       {t('crests.sourceValue', { source })
-        .split(/(https?:\/\/[^\s,;()]+)/)
+        .split(/(https?:\/\/[^\s,;()]*[^\s,;().])/)
         .map((part, i) => {
           if (i % 2 === 0) return part;
           const host = part.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
@@ -220,6 +220,94 @@ export function ClubFile({ facts, onOpen }: { facts: History[]; onOpen: Open }) 
         );
       })}
     </File>
+  );
+}
+
+const Story = styled.ol`
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr) 260px;
+    gap: 8px 32px;
+    padding: 24px 0 32px;
+    border-top: 1px solid var(--line);
+  }
+  .years {
+    color: var(--ink-2);
+    font-size: var(--text-md);
+    font-variant-numeric: tabular-nums;
+  }
+  h3 {
+    margin: 0 0 12px;
+    font-size: var(--text-xl);
+    font-weight: 750;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  p {
+    max-width: 66ch;
+    margin: 0 0 12px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  small {
+    display: block;
+    max-width: 66ch;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+  img {
+    display: block;
+    width: 100%;
+    max-height: 340px;
+    border-radius: var(--radius-photo);
+    object-fit: cover;
+    object-position: top;
+  }
+  @media (max-width: 900px) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    img {
+      max-height: 280px;
+    }
+  }
+`;
+const FIRST = 3;
+/** A história do clube para ler do começo ao fim. */
+export function Chapters({ chapters, onOpen }: { chapters: History[]; onOpen: Open }) {
+  const { t } = useT();
+  const when = useWhen();
+  const [all, setAll] = useState(false);
+  if (!chapters.length) return null;
+  return (
+    <Section id="historia">
+      <h2>{t('team.story')}</h2>
+      <Story>
+        {(all ? chapters : chapters.slice(0, FIRST)).map((c) => (
+          <li key={c.id}>
+            <span className="years">{when(c)}</span>
+            <div>
+              <h3>
+                <Tap onClick={() => onOpen(c)}>{c.name}</Tap>
+              </h3>
+              {c.text.split(/\n+/).map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+              <small>
+                <Source item={c} />
+              </small>
+            </div>
+            {c.photo && <img src={api.mediaUrl(c.photo)} alt="" loading="lazy" />}
+          </li>
+        ))}
+      </Story>
+      {!all && chapters.length > FIRST && <Button onClick={() => setAll(true)}>{t('team.storyAll')}</Button>}
+    </Section>
   );
 }
 
@@ -402,7 +490,7 @@ export function HistoricMatches({ matches }: { matches: Team['matches'] }) {
 /** O que a página ainda não tem, cada um levando direto para o formulário certo. */
 export function Missing({ team }: { team: Team }) {
   const { t } = useT();
-  const kinds = ([['match', team.matches], ['archive', team.archive.filter((h) => h.medium !== 'edition')], ['moment', team.moments], ['stadium', team.stadiums], ['coach', team.coaches]] as [HistoryKind, unknown[]][]).filter(([, list]) => !list.length).map(([k]) => ({ key: k, label: t(`history.kind.${k}`), to: `tipo=${k}` }));
+  const kinds = ([['chapter', team.chapters], ['match', team.matches], ['archive', team.archive.filter((h) => h.medium !== 'edition')], ['moment', team.moments], ['stadium', team.stadiums], ['coach', team.coaches]] as [HistoryKind, unknown[]][]).filter(([, list]) => !list.length).map(([k]) => ({ key: k, label: t(`history.kind.${k}`), to: `tipo=${k}` }));
   const topics = TOPICS.filter((k) => !team.facts.some((f) => f.topic === k)).map((k) => ({ key: k, label: t(`history.topic.${k}`), to: `tipo=fact&dado=${k}` }));
   const all = [...topics, ...kinds];
   if (!all.length) return null;

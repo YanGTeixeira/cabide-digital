@@ -175,3 +175,16 @@ it('acervo: capa comemorativa, feita da súmula de um jogo', async () => {
   const clipping = (await ana.post('/history').send({ ...cover, medium: 'newspaper', date: '1983-11-17' }).expect(201)).body.item;
   expect(clipping).toMatchObject({ deck: '', aside: '' });
 });
+
+it('história em capítulos, em ordem, com texto longo', async () => {
+  const [chefe, ana] = [await user('Chefe'), await user('Ana')];
+  await makeAdmin(chefe.id);
+  const chapter = { kind: 'chapter', team: 'Avaí', name: 'A casa nova', year: 1983, until: 1997, text: 'x'.repeat(3000), source: 'Site do clube' };
+  await ana.post('/history').send({ ...chapter, year: null, until: null }).expect(400);
+  await ana.post('/history').send({ ...chapter, text: '' }).expect(400);
+  const { id } = (await ana.post('/history').send(chapter).expect(201)).body.item;
+  await chefe.put(`/history/${id}/approve`).expect(200);
+  await chefe.post('/history').send({ ...chapter, name: 'O começo', year: 1923, until: 1930 }).expect(201);
+  await ana.post('/history').send(chapter).expect(400);
+  expect((await ana.get('/teams/avai')).body.chapters).toMatchObject([{ name: 'O começo', until: 1930 }, { name: 'A casa nova', until: 1997 }]);
+});
