@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, statSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -57,6 +58,12 @@ async function centerColor(image: Buffer): Promise<string> {
 export function thumbUrl(url: string | null): string | null {
   return url?.startsWith(UPLOAD_PREFIX) ? url.replace(/\.webp$/, '_t.webp') : url;
 }
+
+/** Modelo 3D preparado a partir das fotos: uploads/3d/<id da camisa>/. */
+export const modelDir = (shirtId: string) => path.join(uploadDir(), '3d', shirtId);
+export const hasModel3d = (shirtId: string) => existsSync(path.join(modelDir(shirtId), 'shape.json'));
+/** Muda quando o modelo é refeito; o cliente usa para não mostrar o antigo. */
+export const model3dVersion = (shirtId: string) => statSync(path.join(modelDir(shirtId), 'shape.json'), { throwIfNoEntry: false })?.mtimeMs ?? 0;
 
 export async function removeImage(url: string) {
   if (!url.startsWith(UPLOAD_PREFIX)) return;

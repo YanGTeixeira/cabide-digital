@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { lazy, Suspense, useMemo } from 'react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
 import type { PublicUser, Relationship, ShirtSummary } from '@/types';
@@ -9,10 +9,12 @@ import { BADGES, computeLevel, computeXP } from '@/utils/shirtHelpers';
 import { useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useMyShirts } from '@/hooks/shirts';
-import { Avatar, ButtonLink, EmptyState, ErrorState, Loading, Panel } from '@/components/ui';
+import { Avatar, ButtonLink, EmptyState, ErrorState, FilterButton, Loading, Panel } from '@/components/ui';
 import { BADGE_ICONS, LockIcon } from '@/components/icons';
 import { FriendActions } from '@/components/FriendActions';
 import { ShirtRail } from '@/components/ShirtRail';
+
+const Wardrobe = lazy(() => import('@/components/Wardrobe'));
 
 const Header = styled.header`
   display: grid;
@@ -52,6 +54,10 @@ const Layout = styled.div`
   @media (max-width: 980px) {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* o guarda-roupa ocupa a largura toda e os números descem */
+  &[data-wide] {
+    grid-template-columns: minmax(0, 1fr);
+  }
   h2 {
     margin-bottom: 16px;
   }
@@ -59,6 +65,27 @@ const Layout = styled.div`
 const Side = styled.aside`
   display: grid;
   gap: 16px;
+
+  [data-wide] > & {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    align-items: start;
+  }
+`;
+const SectionHead = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+
+  h2 {
+    margin: 0;
+  }
+  div {
+    display: flex;
+    gap: 4px;
+  }
 `;
 const Track = styled.div`
   display: flex;
@@ -200,6 +227,9 @@ function Stats({ shirts }: { shirts: ShirtSummary[] }) {
 
 function Profile({ user, relationship, shirts }: { user: PublicUser; relationship: Relationship; shirts: ShirtSummary[] }) {
   const { t } = useT();
+  // na URL, pra voltar do detalhe da camisa pro mesmo modo
+  const [params, setParams] = useSearchParams();
+  const wardrobe = params.get('modo') === 'guarda-roupa' && shirts.length > 0;
   const isSelf = relationship === 'self';
   const facts = [user.age && t('profile.metaAge', { age: user.age }), user.location].filter(Boolean).join(', ');
   const teams = splitList(user.teams).join(', ');
@@ -225,12 +255,32 @@ function Profile({ user, relationship, shirts }: { user: PublicUser; relationshi
           </Actions>
         </div>
       </Header>
-      <Layout>
+      <Layout data-wide={wardrobe || undefined}>
         <section>
-          <h2>
-            {t('profile.collection')} ({shirts.length})
-          </h2>
-          {shirts.length ? <ShirtRail shirts={shirts} /> : <EmptyState>{t('profile.noShirts')}</EmptyState>}
+          <SectionHead>
+            <h2>
+              {t('profile.collection')} ({shirts.length})
+            </h2>
+            {shirts.length > 0 && (
+              <div role="group" aria-label={t('wardrobe.view')}>
+                <FilterButton aria-pressed={!wardrobe} onClick={() => setParams({}, { replace: true })}>
+                  {t('wardrobe.grid')}
+                </FilterButton>
+                <FilterButton aria-pressed={wardrobe} onClick={() => setParams({ modo: 'guarda-roupa' }, { replace: true })}>
+                  {t('wardrobe.mode')}
+                </FilterButton>
+              </div>
+            )}
+          </SectionHead>
+          {wardrobe ? (
+            <Suspense fallback={<Loading />}>
+              <Wardrobe shirts={shirts} />
+            </Suspense>
+          ) : shirts.length ? (
+            <ShirtRail shirts={shirts} />
+          ) : (
+            <EmptyState>{t('profile.noShirts')}</EmptyState>
+          )}
         </section>
         <Stats shirts={shirts} />
       </Layout>

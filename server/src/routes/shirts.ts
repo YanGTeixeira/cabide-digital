@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { SHIRT_STATUS, SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt, shirtImages, toDetail, toSummary, visibleTo } from '../models/Shirt.js';
+import { SHIRT_STATUS, SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt, photosOf, shirtImages, toDetail, toSummary, visibleTo } from '../models/Shirt.js';
 import { Comment } from '../models/Comment.js';
 import { assertOwnImages, attachImages, discardImages } from '../models/Image.js';
 import { toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
-import { notFound } from '../lib/errors.js';
+import { badRequest, notFound } from '../lib/errors.js';
+import { canAdjustNeck, forgetSide, model3dEnabled, queueModel3d, readNeck, removeModel3d, saveNeck } from '../lib/model3d.js';
 
 export const shirtsRouter = Router();
 shirtsRouter.use(requireAuth);
@@ -50,6 +51,7 @@ shirtsRouter.post('/', async (req, res) => {
   await assertOwnImages(req.userId, images);
   const shirt = await Shirt.create({ ...data, owner: req.userId });
   await attachImages(images);
+  queueModel3d(photosOf(shirt));
   res.status(201).json({ shirt: toDetail(shirt, req.userId) });
 });
 
@@ -68,6 +70,7 @@ shirtsRouter.put('/:id', async (req, res) => {
   if (!shirt) throw notFound('Camisa não encontrada.');
 
   const before = shirtImages(shirt);
+  const old = photosOf(shirt);
   shirt.set(data);
   const after = shirtImages(shirt);
   const added = after.filter((u) => !before.includes(u));
@@ -75,14 +78,45 @@ shirtsRouter.put('/:id', async (req, res) => {
   await shirt.save();
   await attachImages(added);
   await discardImages(before.filter((u) => !after.includes(u)));
+  if (model3dEnabled()) {
+    if (old.front !== shirt.front) await forgetSide(shirt.id, 'f');
+    if (old.back !== shirt.back) await forgetSide(shirt.id, 'b');
+    if (before.join() !== after.join()) queueModel3d(photosOf(shirt));
+  }
   res.json({ shirt: toDetail(shirt, req.userId) });
 });
 
 shirtsRouter.delete('/:id', async (req, res) => {
   const shirt = await Shirt.findOneAndDelete({ _id: req.params.id, owner: req.userId });
   if (!shirt) throw notFound('Camisa não encontrada.');
-  await Promise.all([Comment.deleteMany({ shirt: shirt._id }), discardImages(shirtImages(shirt))]);
+  await Promise.all([Comment.deleteMany({ shirt: shirt._id }), discardImages(shirtImages(shirt)), removeModel3d(shirt.id)]);
   res.status(204).end();
+});
+
+/** Pede para gerar o 3D de novo (por exemplo, depois de uma falha). */
+shirtsRouter.post('/:id/model3d', async (req, res) => {
+  const shirt = await Shirt.findOne({ _id: req.params.id, owner: req.userId });
+  if (!shirt) throw notFound('Camisa não encontrada.');
+  if (!model3dEnabled()) throw badRequest('A geração do 3D está desligada neste servidor.', 'model3d_off');
+  queueModel3d(photosOf(shirt));
+  res.status(202).json({ shirt: toDetail(shirt, req.userId) });
+});
+
+shirtsRouter.get('/:id/model3d/neck', async (req, res) => {
+  const shirt = await Shirt.findOne({ _id: req.params.id, owner: req.userId });
+  if (!shirt || !canAdjustNeck(shirt.id)) throw notFound('Esta camisa não tem gola para ajustar.');
+  res.json({ sides: readNeck(shirt.id) });
+});
+
+const NeckPath = z.array(z.tuple([z.number().min(-200).max(3000), z.number().min(-200).max(3000)])).min(5).max(30);
+const NeckBody = z.object({ f: NeckPath, b: NeckPath }).partial();
+
+shirtsRouter.put('/:id/model3d/neck', async (req, res) => {
+  const necks = NeckBody.parse(req.body);
+  const shirt = await Shirt.findOne({ _id: req.params.id, owner: req.userId });
+  if (!shirt || !canAdjustNeck(shirt.id)) throw notFound('Esta camisa não tem gola para ajustar.');
+  await saveNeck(photosOf(shirt), necks);
+  res.status(202).json({ shirt: toDetail(shirt, req.userId) });
 });
 
 const FavoriteBody = z.object({ favorite: z.boolean() });

@@ -1,7 +1,9 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
 import { connectDB } from './db.js';
+import { model3dEnabled, resumeModels3d } from './lib/model3d.js';
 import { purgeAbandonedImages } from './models/Image.js';
+import { Shirt, photosOf } from './models/Shirt.js';
 
 const PORT = Number(process.env.PORT) || 4000;
 
@@ -13,6 +15,11 @@ async function main() {
   const purge = () => purgeAbandonedImages().catch((err) => console.error('[images] Falha na limpeza:', err));
   purge();
   setInterval(purge, 6 * 3_600_000).unref();
+
+  if (model3dEnabled()) {
+    const shirts = await Shirt.find({ front: /^\/uploads\// }, 'front back gallery').sort({ _id: -1 }).lean();
+    resumeModels3d(shirts.map(photosOf));
+  }
 }
 
 main().catch((err) => {

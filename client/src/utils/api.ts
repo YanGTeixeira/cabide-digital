@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Person, PublicUser, Relationship, Shirt, ShirtInput, ShirtSummary, UploadedImage, User,
+  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, NeckPoint, NeckSides, Person, PublicUser, Relationship, Shirt, ShirtInput, ShirtSummary, UploadedImage, User,
 } from '@/types';
 
 const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
@@ -69,6 +69,9 @@ export const fetchShirt = (id: string) => get<{ shirt: Shirt; owner: Person }>(`
 export const createShirt = (input: ShirtInput) => post<{ shirt: Shirt }>('/shirts', input);
 export const updateShirt = (id: string, input: ShirtInput) => put<{ shirt: Shirt }>(`/shirts/${id}`, input);
 export const deleteShirt = (id: string) => del(`/shirts/${id}`);
+export const rebuildModel3d = (id: string) => post<{ shirt: Shirt }>(`/shirts/${id}/model3d`);
+export const fetchNeck = (id: string) => get<{ sides: NeckSides }>(`/shirts/${id}/model3d/neck`);
+export const saveNeck = (id: string, necks: Partial<Record<'f' | 'b', NeckPoint[]>>) => put<{ shirt: Shirt }>(`/shirts/${id}/model3d/neck`, necks);
 export const setFavorite = (id: string, favorite: boolean) => put<{ favorite: boolean }>(`/shirts/${id}/favorite`, { favorite });
 export const setLike = (id: string, liked: boolean) => put<{ likeCount: number; likedByMe: boolean }>(`/shirts/${id}/like`, { liked });
 

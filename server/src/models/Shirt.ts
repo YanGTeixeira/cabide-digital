@@ -1,5 +1,6 @@
 import { Schema, model, Types, type QueryFilter } from 'mongoose';
-import { thumbUrl } from '../lib/storage.js';
+import { canAdjustNeck, model3dStatus, type Photos } from '../lib/model3d.js';
+import { hasModel3d, model3dVersion, thumbUrl } from '../lib/storage.js';
 import { friendIdsOf } from './Friendship.js';
 
 export const SHIRT_STATUS = ['colecao', 'venda', 'troca'] as const;
@@ -75,6 +76,13 @@ export async function visibleTo(viewerId: string): Promise<QueryFilter<ShirtDoc>
 export const shirtImages = (s: Pick<ShirtDoc, 'front' | 'back' | 'gallery'>) =>
   [s.front, s.back, ...(s.gallery || [])].filter((u): u is string => !!u);
 
+export const photosOf = (s: Pick<ShirtDoc, '_id' | 'front' | 'back' | 'gallery'>): Photos => ({
+  id: s._id.toString(),
+  front: s.front,
+  back: s.back,
+  gallery: [...(s.gallery || [])],
+});
+
 /** Versão leve, pra listas: só a miniatura da frente, sem costas nem galeria. */
 export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery'>, viewerId: string) {
   const isMine = (((s.owner as any)?._id ?? s.owner) || '').toString() === viewerId;
@@ -94,6 +102,7 @@ export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery'>, viewerId: strin
     price: s.price ?? null,
     thumb: thumbUrl(s.front),
     color: s.color,
+    model3d: hasModel3d(s._id.toString()),
     isMine,
     favorite: isMine && s.favorite, // é pessoal: visitante não vê
     likeCount: s.likedBy?.length || 0,
@@ -104,7 +113,17 @@ export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery'>, viewerId: strin
 }
 
 export function toDetail(s: ShirtDoc, viewerId: string) {
-  return { ...toSummary(s, viewerId), front: s.front, back: s.back, gallery: s.gallery || [] };
+  const id = s._id.toString();
+  const summary = toSummary(s, viewerId);
+  return {
+    ...summary,
+    front: s.front,
+    back: s.back,
+    gallery: s.gallery || [],
+    model3dStatus: model3dStatus(id),
+    model3dVersion: model3dVersion(id),
+    canAdjustNeck: summary.isMine && canAdjustNeck(id),
+  };
 }
 
 /** Campos que as listas não usam e não precisam sair do banco. */

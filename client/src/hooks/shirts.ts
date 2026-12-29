@@ -1,11 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ShirtInput, ShirtSummary } from '@/types';
+import type { Shirt, ShirtInput, ShirtSummary } from '@/types';
 import * as api from '@/utils/api';
 import { useFeedback } from '@/contexts/FeedbackContext';
 
 export const useMyShirts = () => useQuery({ queryKey: ['shirts'], queryFn: api.fetchShirts, select: (d) => d.shirts });
 export const useShirt = (id: string | undefined) =>
-  useQuery({ queryKey: ['shirt', id], queryFn: () => api.fetchShirt(id!), enabled: !!id });
+  useQuery({
+    queryKey: ['shirt', id],
+    queryFn: () => api.fetchShirt(id!),
+    enabled: !!id,
+    // enquanto o 3D está sendo gerado, espera por ele
+    refetchInterval: (query) => (isBuilding(query.state.data?.shirt) ? 4000 : false),
+  });
+
+export const isBuilding = (shirt: Shirt | undefined) => shirt?.model3dStatus === 'queued' || shirt?.model3dStatus === 'working';
+
+/** Pede o 3D de novo ou manda a gola ajustada; nos dois casos a camisa volta para a fila. */
+export function useRebuildModel3d(id: string) {
+  const queryClient = useQueryClient();
+  const { notifyError } = useFeedback();
+  return useMutation({
+    mutationFn: (necks?: Parameters<typeof api.saveNeck>[1]) => (necks ? api.saveNeck(id, necks) : api.rebuildModel3d(id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['shirt', id] }),
+    onError: notifyError,
+  });
+}
 
 /** Depois de mudar uma camisa, tudo que a mostra fica desatualizado. */
 function useRefreshShirts() {

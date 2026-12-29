@@ -57,6 +57,13 @@ const Body = styled.div`
     overflow-wrap: anywhere;
     white-space: pre-line;
   }
+  /* o texto inteiro fica na página da camisa */
+  .story {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+  }
   .meta {
     margin-top: 2px;
     color: var(--ink-2);
@@ -103,7 +110,7 @@ function PostCard({ post }: { post: FeedPost }) {
               {post.status === 'venda' && post.price != null && `: ${formatPrice(post.price, locale)}`}
             </Offer>
           )}
-          {post.details && <p>{post.details}</p>}
+          {post.details && <p className="story">{post.details}</p>}
         </Body>
       </Link>
       <Actions>

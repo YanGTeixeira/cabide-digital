@@ -9,7 +9,9 @@
     "start": "node dist/index.js",
     "lint": "tsc --noEmit && tsc --noEmit -p tests",
     "test": "vitest run",
-    "seed": "tsx src/scripts/seed.ts"
+    "seed": "tsx src/scripts/seed.ts",
+    "migrate": "tsx src/scripts/migrate-photos.ts",
+    "3d": "tsx src/scripts/models3d.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

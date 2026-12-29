@@ -25,6 +25,8 @@ export interface ShirtSummary {
   price: number | null;
   thumb: string | null;
   color: string | null;
+  /** Já tem modelo 3D feito a partir das fotos. */
+  model3d: boolean;
   isMine: boolean;
   favorite: boolean;
   likeCount: number;
@@ -37,7 +39,21 @@ export interface Shirt extends ShirtSummary {
   front: string | null;
   back: string | null;
   gallery: string[];
+  model3dStatus: 'none' | 'queued' | 'working' | 'ready' | 'failed';
+  /** Muda quando o modelo é refeito. */
+  model3dVersion: number;
+  canAdjustNeck: boolean;
 }
+
+export type NeckPoint = [number, number];
+/** Foto recortada e os pontos da borda da gola, em pixels dessa foto. */
+export interface NeckSide {
+  image: string;
+  width: number;
+  height: number;
+  neck: NeckPoint[];
+}
+export type NeckSides = Partial<Record<'f' | 'b', NeckSide>>;
 
 export type ShirtInput = Pick<
   Shirt,
