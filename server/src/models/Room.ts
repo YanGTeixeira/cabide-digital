@@ -29,7 +29,7 @@ export interface RoomDoc {
   createdAt: Date;
 }
 
-const MediaSchema = new Schema<RoomMedia>(
+export const MediaSchema = new Schema<RoomMedia>(
   { kind: { type: String, enum: ['photo', 'link'], required: true }, url: { type: String, required: true }, caption: { type: String, default: '' } },
   { _id: false }
 );

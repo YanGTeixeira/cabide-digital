@@ -1,7 +1,7 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { assertFreshImages, attachImages, discardImages } from '../models/Image.js';
-import { ROOM_WALL, Room, roomPhotos, type RoomDoc } from '../models/Room.js';
+import { ROOM_WALL, Room, roomPhotos, type RoomDoc, type RoomMedia } from '../models/Room.js';
 import { SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
 import { toPerson } from '../models/User.js';
 import { allowGuest, requireAuth } from '../middleware/auth.js';
@@ -26,7 +26,8 @@ const MediaBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('photo'), url: z.string().startsWith(UPLOAD_PREFIX, 'Foto inválida.'), caption: text(300).default('') }),
   z.object({ kind: z.literal('link'), url: z.url({ protocol: /^https?$/, error: 'Cole um link completo, começando com https://.' }).max(600), caption: text(300).default('') }),
 ]);
-const ItemBody = z.object({
+/** Texto curto, história, fotos e links: serve pras camisas de uma sala e pros patrocinadores. */
+export const StoryBody = z.object({
   text: text(600),
   story: text(6000),
   media: z
@@ -34,6 +35,7 @@ const ItemBody = z.object({
     .max(24, 'São no máximo 24 fotos e links por camisa.')
     .refine((list) => new Set(list.map((m) => m.url)).size === list.length, 'A mesma foto ou link aparece duas vezes.'),
 });
+export const toMedia = (m: RoomMedia) => ({ ...m, thumb: m.kind === 'photo' ? thumbUrl(m.url) : null });
 const CreateBody = RoomFields.partial().required({ name: true });
 
 async function assertOwnShirts(owner: string, items: { shirt: string }[] | undefined) {
@@ -90,7 +92,7 @@ roomsRouter.get('/:id', allowGuest, async (req, res) => {
       isMine: !!req.viewerId && owner.id === req.viewerId,
       items: room.items.flatMap((i) => {
         const shirt = shirts.get(i.shirt.toString());
-        return shirt ? [{ shirt, text: i.text, story: i.story ?? '', media: (i.media ?? []).map((m) => ({ ...m, thumb: m.kind === 'photo' ? thumbUrl(m.url) : null })) }] : [];
+        return shirt ? [{ shirt, text: i.text, story: i.story ?? '', media: (i.media ?? []).map(toMedia) }] : [];
       }),
     },
     owner,
@@ -143,7 +145,7 @@ roomsRouter.put('/:id', async (req, res) => {
 
 /** A história de uma camisa nesta sala: plaquinha, texto longo, fotos e links. */
 roomsRouter.put('/:id/items/:shirt', async (req, res) => {
-  const data = ItemBody.parse(req.body);
+  const data = StoryBody.parse(req.body);
   const room = await mine(req);
   const item = room.items.find((i) => i.shirt.toString() === req.params.shirt);
   if (!item) throw notFound('Essa camisa não está mais na sala.');

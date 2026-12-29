@@ -4,6 +4,7 @@ import { User, toPerson, toPublicUser } from '../models/User.js';
 import { SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
 import { relationshipFor } from '../models/Friendship.js';
 import { roomsOf } from './rooms.js';
+import { sponsorOf, sponsorsOf } from './sponsors.js';
 import { requireAuth } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 
@@ -41,4 +42,12 @@ usersRouter.get('/:id/shirts', async (req, res) => {
 
 usersRouter.get('/:id/rooms', async (req, res) => {
   res.json({ rooms: await roomsOf(req.params.id, req) });
+});
+
+usersRouter.get('/:id/sponsors', async (req, res) => {
+  res.json({ sponsors: await sponsorsOf(req.params.id, req) });
+});
+
+usersRouter.get('/:id/sponsors/:slug', async (req, res) => {
+  res.json(await sponsorOf(req.params.id, req.params.slug, req));
 });

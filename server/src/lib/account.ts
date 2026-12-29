@@ -5,6 +5,7 @@ import { Image, discardImages } from '../models/Image.js';
 import { Message } from '../models/Message.js';
 import { Room } from '../models/Room.js';
 import { Shirt } from '../models/Shirt.js';
+import { Sponsor } from '../models/Sponsor.js';
 import { User } from '../models/User.js';
 import { removeModel3d } from './model3d.js';
 
@@ -14,6 +15,7 @@ export async function deleteAccount(userId: string) {
   await User.deleteOne({ _id: userId });
   const shirts = (await Shirt.find({ owner: userId }, '_id').lean()).map((s) => s._id);
   await Room.deleteMany({ owner: userId });
+  await Sponsor.deleteMany({ owner: userId });
   await Shirt.deleteMany({ owner: userId });
   await Comment.deleteMany({ shirt: { $in: shirts } });
   const left = await Comment.aggregate<{ _id: Types.ObjectId; n: number }>([{ $match: { author: new Types.ObjectId(userId) } }, { $group: { _id: '$shirt', n: { $sum: 1 } } }]);
