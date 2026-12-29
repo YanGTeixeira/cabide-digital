@@ -24,7 +24,7 @@ construir() {
 servidor() {
   vivo servidor && return
   # se cair, volta sozinho
-  (cd "$RAIZ/server" && setsid bash -c 'echo $$ >"$0/servidor.pid"; while true; do node dist/index.js; sleep 3; done' "$CASA" >>"$CASA/servidor.log" 2>&1 </dev/null &)
+  (cd "$RAIZ/server" && exec setsid bash -c 'echo $$ >"$0/servidor.pid"; while true; do node dist/index.js; sleep 3; done' "$CASA" >>"$CASA/servidor.log" 2>&1 </dev/null &)
   for _ in $(seq 40); do curl -fs "localhost:$PORTA/api/health" >/dev/null && return; sleep 0.5; done
   echo "O servidor não respondeu. Veja $CASA/servidor.log"; exit 1
 }
