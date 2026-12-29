@@ -144,6 +144,21 @@ export interface RoomItem {
   media: RoomMedia[];
 }
 export type StoryInput = Pick<RoomItem, 'text' | 'story' | 'media'>;
+/** Um patrocinador no museu de alguém; `years` e `shirts` vêm das camisas que quem olha pode ver. */
+export interface SponsorCard {
+  slug: string;
+  name: string;
+  text: string;
+  told: boolean;
+  years: number[];
+  shirts: string[];
+}
+export interface Sponsor extends StoryInput {
+  slug: string;
+  name: string;
+  saved: boolean;
+  isMine: boolean;
+}
 export type NextRoom = Pick<Room, 'id' | 'name' | 'wall'>;
 /** Sala do museu: camisas na parede, na ordem da visita. */
 export interface Room {

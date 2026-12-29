@@ -25,6 +25,10 @@ const RoomPage = lazy(() => import('@/pages/RoomPage').then((m) => ({ default: m
 const ShirtFormPage = lazy(() => import('@/pages/ShirtFormPage').then((m) => ({ default: m.ShirtFormPage })));
 const ShirtPage = lazy(() => import('@/pages/ShirtPage').then((m) => ({ default: m.ShirtPage })));
 
+const SponsorPage = lazy(() => import('@/pages/SponsorPage').then((m) => ({ default: m.SponsorPage })));
+const SponsorsPage = lazy(() => import('@/pages/SponsorsPage').then((m) => ({ default: m.SponsorsPage })));
+const TimelinePage = lazy(() => import('@/pages/TimelinePage').then((m) => ({ default: m.TimelinePage })));
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -77,6 +81,9 @@ const router = createBrowserRouter([
       { path: '/perfil', element: <ProfilePage /> },
       { path: '/perfil/editar', element: <ProfileEditPage /> },
       { path: '/pessoas/:id', element: <ProfilePage /> },
+      { path: '/pessoas/:id/linha-do-tempo', element: <TimelinePage /> },
+      { path: '/pessoas/:id/patrocinadores', element: <SponsorsPage /> },
+      { path: '/pessoas/:id/patrocinadores/:slug', element: <SponsorPage /> },
       { path: '/entrar', element: <AfterLogin /> },
       { path: '*', element: <Navigate to="/colecao" replace /> },
     ],

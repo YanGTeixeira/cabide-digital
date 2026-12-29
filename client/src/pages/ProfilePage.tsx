@@ -47,6 +47,12 @@ const Actions = styled.div`
   gap: 10px;
   margin-top: 8px;
 `;
+const Paths = styled.nav`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 32px;
+`;
 const Layout = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -269,6 +275,12 @@ function Profile({ user, relationship, shirts }: { user: PublicUser; relationshi
           </Actions>
         </div>
       </Header>
+      {(shirts.length > 0 || isSelf) && (
+        <Paths aria-label={t('rooms.museumOf', { name: user.name })}>
+          {shirts.length > 0 && <ButtonLink to={`/pessoas/${user.id}/linha-do-tempo`}>{t('timeline.title')}</ButtonLink>}
+          <ButtonLink to={`/pessoas/${user.id}/patrocinadores`}>{t('record.sponsors')}</ButtonLink>
+        </Paths>
+      )}
       <RoomDoors owner={user.id} own={isSelf} canCreate={shirts.length > 0} />
       <Layout data-wide={wardrobe || undefined}>
         <section>

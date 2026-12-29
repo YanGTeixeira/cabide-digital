@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import type { RoomItem, Wall } from '@/types';
 import { useT } from '@/contexts/LocaleContext';
+import { useSaveStory } from '@/hooks/rooms';
 import { useShirt } from '@/hooks/shirts';
 import { Button, IconButton } from '@/components/ui';
 import { CloseIcon, EditIcon } from '@/components/icons';
@@ -70,6 +71,7 @@ export function StoryPanel({ room, wall, item, isMine, onClose }: { room: string
   const { shirt, text, story, media } = item;
   const data = useShirt(shirt.id).data;
   const details = data?.shirt;
+  const save = useSaveStory(room, shirt.id);
   const [poster, setPoster] = useState(false);
   const [editing, setEditing] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -113,7 +115,7 @@ export function StoryPanel({ room, wall, item, isMine, onClose }: { room: string
         )}
       </Head>
       {editing ? (
-        <StoryEditor room={room} item={item} onDone={() => setEditing(false)} />
+        <StoryEditor initial={item} save={save} about="story" onDone={() => setEditing(false)} />
       ) : (
         <>
           {text && <p className="plaque">{text}</p>}

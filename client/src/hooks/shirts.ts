@@ -37,6 +37,7 @@ function useRefreshShirts() {
       queryClient.invalidateQueries({ queryKey: ['match'] }),
       queryClient.invalidateQueries({ queryKey: ['player'] }),
       queryClient.invalidateQueries({ queryKey: ['rooms'] }),
+      queryClient.invalidateQueries({ queryKey: ['sponsors'] }),
       queryClient.invalidateQueries({ queryKey: ['room'] }),
       id && queryClient.invalidateQueries({ queryKey: ['shirt', id] }),
     ]);

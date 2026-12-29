@@ -21,19 +21,18 @@ async function sponsored(owner: string, req: Request) {
 
 /** Todos os patrocinadores do museu: os das camisas e, para o dono, os cadastrados que ainda não têm camisa. */
 export async function sponsorsOf(owner: string, req: Request) {
-  const list = new Map<string, { slug: string; name: string; text: string; told: boolean; years: number[]; count: number; thumbs: (string | null)[] }>();
+  const list = new Map<string, { slug: string; name: string; text: string; told: boolean; years: number[]; shirts: string[] }>();
   const entry = (name: string) => {
     const key = slug(name);
-    if (!list.has(key)) list.set(key, { slug: key, name, text: '', told: false, years: [], count: 0, thumbs: [] });
+    if (!list.has(key)) list.set(key, { slug: key, name, text: '', told: false, years: [], shirts: [] });
     return list.get(key)!;
   };
   for (const { shirt, names } of await sponsored(owner, req))
     // o mesmo nome escrito duas vezes na ficha conta uma camisa só
     for (const name of new Map(names.map((n) => [slug(n), n])).values()) {
       const s = entry(name);
-      s.count++;
+      s.shirts.push(shirt._id.toString());
       if (shirt.year && !s.years.includes(shirt.year)) s.years.push(shirt.year);
-      if (s.thumbs.length < 4) s.thumbs.push(toSummary(shirt, req.viewerId).thumb);
     }
   for (const doc of await Sponsor.find({ owner }).lean()) {
     // sem nenhuma camisa que a visita possa ver, nem o nome aparece

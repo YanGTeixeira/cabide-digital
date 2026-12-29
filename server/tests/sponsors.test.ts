@@ -16,7 +16,7 @@ it('junta as camisas pelo nome, sem mostrar o que é reservado', async () => {
 
   expect((await list(ana)).map((s: any) => s.slug)).toEqual(['pauta', 'unimed', 'lideranca', 'segredo', 'futuro']);
   expect((await list(bia)).map((s: any) => s.slug)).toEqual(['pauta', 'unimed', 'lideranca']);
-  expect((await list(bia))[1]).toMatchObject({ name: 'Unimed', years: [2008, 2019], count: 2, told: false });
+  expect((await list(bia))[1]).toMatchObject({ name: 'Unimed', years: [2008, 2019], shirts: [old.id, recent.id], told: false });
   for (const key of ['segredo', 'futuro', 'nada']) await bia.get(`/users/${ana.id}/sponsors/${key}`).expect(404);
   await ana.get(`/users/${ana.id}/sponsors/segredo`).set('X-View-As', 'public').expect(404);
   const { shirts, sponsor } = (await bia.get(`/users/${ana.id}/sponsors/unimed`).expect(200)).body;

@@ -1,11 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react';
 import styled from 'styled-components';
-import type { RoomItem, RoomMedia, StoryInput } from '@/types';
+import type { RoomMedia, StoryInput } from '@/types';
 import * as api from '@/utils/api';
 import { parseUrl, playerOf, siteOf } from '@/utils/media';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
-import { useSaveStory } from '@/hooks/rooms';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { Button, Field, IconButton, Input, Textarea } from '@/components/ui';
 import { ArrowLeftIcon, CameraIcon, CloseIcon, LinkIcon, PlayIcon } from '@/components/icons';
@@ -100,12 +99,19 @@ const List = styled.ol`
   }
 `;
 
-/** Edita a plaquinha, a história, as fotos e os links de uma camisa, sem sair da sala. */
-export function StoryEditor({ room, item, onDone }: { room: string; item: RoomItem; onDone: () => void }) {
+interface Props {
+  initial: StoryInput;
+  save: { mutateAsync: (input: StoryInput) => Promise<unknown>; isPending: boolean };
+  /** Do que se fala: muda só os textos de ajuda. */
+  about: 'story' | 'sponsors';
+  onDone: () => void;
+}
+
+/** Edita texto curto, história, fotos e links, no lugar onde são lidos: a camisa de uma sala ou um patrocinador. */
+export function StoryEditor({ initial, save, about, onDone }: Props) {
   const { t } = useT();
   const { notify, notifyError, confirm } = useFeedback();
-  const save = useSaveStory(room, item.shirt.id);
-  const [draft, setDraft] = useState<StoryInput>({ text: item.text, story: item.story, media: item.media });
+  const [draft, setDraft] = useState<StoryInput>({ text: initial.text, story: initial.story, media: initial.media });
   const [dirty, setDirty] = useState(false);
   const [link, setLink] = useState('');
   const [error, setError] = useState('');
@@ -177,12 +183,12 @@ export function StoryEditor({ room, item, onDone }: { room: string; item: RoomIt
 
   return (
     <Form onSubmit={submit} noValidate>
-      <Field label={t('story.plaque')}>
+      <Field label={t(`${about}.plaque`)}>
         <Textarea value={draft.text} maxLength={600} onChange={(e) => update({ text: e.target.value })} style={{ minHeight: 90 }} />
-        <small>{t('story.plaqueHint')}</small>
+        <small>{t(`${about}.plaqueHint`)}</small>
       </Field>
       <Field label={t('story.text')}>
-        <Textarea value={draft.story} maxLength={6000} placeholder={t('story.textPlaceholder')} onChange={(e) => update({ story: e.target.value })} style={{ minHeight: 150 }} />
+        <Textarea value={draft.story} maxLength={6000} placeholder={t(`${about}.textPlaceholder`)} onChange={(e) => update({ story: e.target.value })} style={{ minHeight: 150 }} />
       </Field>
       <h3>{t('story.media')}</h3>
       {media.length > 0 && (

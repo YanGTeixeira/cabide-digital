@@ -6,7 +6,10 @@ import { EDITIONS, RARITIES, SHIRT_MODELS, SHIRT_TYPES } from '@/utils/shirtHelp
 import { useErrorText, useFeedback } from '@/contexts/FeedbackContext';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useT } from '@/contexts/LocaleContext';
+import { useUser } from '@/contexts/AuthContext';
 import { useMyShirts, useSaveShirt, useShirt } from '@/hooks/shirts';
+import { useSponsors } from '@/hooks/sponsors';
+import { slug, splitList } from '@/utils/format';
 import { Button, ErrorState, Field, Input, Loading, PageHeader, Panel, Select, Textarea } from '@/components/ui';
 import { RecordFields } from '@/components/RecordFields';
 import { PhotoInput } from '@/components/PhotoInput';
@@ -47,6 +50,27 @@ const Grid = styled.div`
   }
   @media (max-width: 480px) {
     grid-template-columns: minmax(0, 1fr);
+  }
+`;
+const Suggested = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+
+  button {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px dashed var(--steel);
+    border-radius: 18px;
+    background: none;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  button:hover {
+    background: var(--surface-2);
+    color: var(--ink);
   }
 `;
 const Footer = styled.div`
@@ -114,6 +138,17 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
     value: draft[key],
     onChange: (e: { target: { value: string } }) => update({ [key]: e.target.value }),
   });
+
+  const sponsors = useSponsors(useUser().id).data;
+  const suggested = useMemo(() => {
+    const used = new Set(splitList(draft.sponsors).map(slug));
+    // os mais usados primeiro, só os que ainda cabem no campo
+    return [...(sponsors ?? [])]
+      .sort((a, b) => b.shirts.length - a.shirts.length)
+      .filter((s) => !used.has(s.slug) && draft.sponsors.length + s.name.length + 2 <= 200)
+      .slice(0, 8)
+      .map((s) => s.name);
+  }, [sponsors, draft.sponsors]);
 
   useLeaveGuard(dirty, leaving);
 
@@ -247,9 +282,20 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
           <Field label={t('record.maker')}>
             <Input {...text('maker')} maxLength={60} list="makers" placeholder={t('record.makerPlaceholder')} />
           </Field>
-          <Field label={t('record.sponsors')}>
-            <Input {...text('sponsors')} maxLength={200} />
-          </Field>
+          <div>
+            <Field label={t('record.sponsors')}>
+              <Input {...text('sponsors')} maxLength={200} placeholder={t('sponsors.formPlaceholder')} />
+            </Field>
+            {suggested.length > 0 && (
+              <Suggested role="group" aria-label={t('sponsors.suggested')}>
+                {suggested.map((name) => (
+                  <button key={name} type="button" onClick={() => update({ sponsors: [...splitList(draft.sponsors), name].join(', ') })}>
+                    {name}
+                  </button>
+                ))}
+              </Suggested>
+            )}
+          </div>
           <Field label={t('record.player')}>
             <Input {...text('player')} maxLength={80} list="players" placeholder={t('record.playerPlaceholder')} />
           </Field>

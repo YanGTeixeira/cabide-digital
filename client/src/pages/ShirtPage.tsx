@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import type { Shirt } from '@/types';
@@ -220,7 +220,15 @@ export function ShirtPage() {
     ['record.player', shirt.player && <PlayerLink to={`/jogadores/${slug(shirt.player)}`}>{[shirt.player, shirt.number].filter(Boolean).join(', ')}</PlayerLink>],
     ['record.number', shirt.player ? '' : shirt.number],
     ['record.maker', shirt.maker],
-    ['record.sponsors', shirt.sponsors],
+    [
+      'record.sponsors',
+      splitList(shirt.sponsors).map((name, i) => (
+        <Fragment key={name + i}>
+          {i > 0 && ', '}
+          {user && slug(name) ? <PlayerLink to={`/pessoas/${owner.id}/patrocinadores/${slug(name)}`}>{name}</PlayerLink> : name}
+        </Fragment>
+      )),
+    ],
     ['record.edition', shirt.edition && t(`edition.${shirt.edition}`)],
     ['shirtDetail.size', shirt.size],
     ['record.grade', shirt.grade && t('record.gradeValue', { n: shirt.grade })],
@@ -247,7 +255,7 @@ export function ShirtPage() {
         {shirt.details && <Story>{shirt.details}</Story>}
         <Specs>
           {specs
-            .filter(([, value]) => value)
+            .filter(([, value]) => (Array.isArray(value) ? value.length : value))
             .map(([key, value]) => (
               <div key={key} style={{ display: 'contents' }}>
                 <dt>{t(key).replace(/ \(.*\)$/, '')}</dt>

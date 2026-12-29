@@ -80,6 +80,11 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
 - **Salas do museu:** cada sala é um salão para andar, com as camisas em ordem nas duas paredes
   (`server/src/routes/rooms.ts`, `client/src/three/museum.ts`). Cada camisa guarda ali a plaquinha, a história,
   fotos e links de vídeo. Uma sala nunca abre uma camisa mais reservada do que ela.
+- **Patrocinadores:** os nomes vêm do campo da ficha, separados por vírgula, e se juntam sem ligar para acento ou
+  maiúscula (`server/src/routes/sponsors.ts`). `Sponsor` guarda só a história que cada colecionador conta. Visitantes
+  veem um patrocinador apenas se puderem ver alguma camisa dele.
+- **Linha do tempo:** `client/src/pages/TimelinePage.tsx`, montada no navegador com as camisas que quem olha pode ver,
+  um time por vez.
 - **Imagem para stories:** feita no navegador (`client/src/three/poster.ts` e `client/src/utils/poster.ts`), sem
   passar pelo servidor. O dono sempre tem o botão; visitantes, só se ele liberar (`shareable`) e a camisa for pública.
 - **Vídeo para stories:** para camisas com 3D, também feito no navegador e sem som. `client/src/three/film.ts` é o
