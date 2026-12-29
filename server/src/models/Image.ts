@@ -29,6 +29,12 @@ export async function assertOwnImages(owner: string, urls: string[]) {
   if (count !== unique.length) throw badRequest('Foto inválida. Envie a imagem novamente.', 'bad_image');
 }
 
+/** Como `assertOwnImages`, mas a foto não pode estar em uso: quem a apaga depois não leva a de outro lugar junto. */
+export async function assertFreshImages(owner: string, urls: string[]) {
+  if (urls.length && (await Image.countDocuments({ owner, attached: false, url: { $in: urls } })) !== urls.length)
+    throw badRequest('Foto inválida. Envie a imagem novamente.', 'bad_image');
+}
+
 export async function attachImages(urls: string[]) {
   if (urls.length) await Image.updateMany({ url: { $in: urls } }, { attached: true });
 }

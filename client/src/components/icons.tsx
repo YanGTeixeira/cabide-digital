@@ -54,6 +54,9 @@ export const GemIcon = base('<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M
 export const ShieldIcon = base('<path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6z"/>');
 export const LogOutIcon = base('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>');
 export const ChatIcon = base('<path d="M21 11.5a8.4 8.4 0 0 1-8.9 8.4 9 9 0 0 1-3.8-.9L3 20l1.2-5.3A8.4 8.4 0 1 1 21 11.5z"/>');
+export const PlayIcon = base('<path d="M8 5.500v13l10.500-6.500z"/>');
+export const TurnIcon = base('<path d="M20 11a8 8 0 1 0-2.300 6.300"/><path d="M20.500 5v6h-6"/>');
+export const LinkIcon = base('<path d="M14 5h5v5M19 5l-9 9"/><path d="M17 14v5H5V7h5"/>');
 export const SendIcon = base('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>');
 export const ArrowLeftIcon = base('<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>');
 

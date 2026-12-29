@@ -6,7 +6,7 @@ import {
 } from '../models/Shirt.js';
 import { Match } from '../models/Match.js';
 import { relationshipFor } from '../models/Friendship.js';
-import { Room } from '../models/Room.js';
+import { Room, roomPhotos } from '../models/Room.js';
 import { Comment } from '../models/Comment.js';
 import { assertOwnImages, attachImages, discardImages } from '../models/Image.js';
 import { toPerson } from '../models/User.js';
@@ -159,7 +159,8 @@ shirtsRouter.put('/:id', async (req, res) => {
 shirtsRouter.delete('/:id', async (req, res) => {
   const shirt = await Shirt.findOneAndDelete({ _id: req.params.id, owner: req.userId });
   if (!shirt) throw notFound('Camisa não encontrada.');
-  await Promise.all([Comment.deleteMany({ shirt: shirt._id }), Room.updateMany({ 'items.shirt': shirt._id }, { $pull: { items: { shirt: shirt._id } } }), discardImages(allImages(shirt)), removeModel3d(shirt.id)]);
+  const hung = (await Room.find({ 'items.shirt': shirt._id }, 'items').lean()).flatMap((r) => r.items.filter((i) => i.shirt.equals(shirt._id)));
+  await Promise.all([Comment.deleteMany({ shirt: shirt._id }), Room.updateMany({ 'items.shirt': shirt._id }, { $pull: { items: { shirt: shirt._id } } }), discardImages([...allImages(shirt), ...roomPhotos(hung)]), removeModel3d(shirt.id)]);
   res.status(204).end();
 });
 

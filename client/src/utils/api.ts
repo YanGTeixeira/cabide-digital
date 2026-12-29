@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Match, MatchInput, NeckPoint, NeckSides, Person, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, UploadedImage, User,
+  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, StoryInput, UploadedImage, User,
 } from '@/types';
 
 const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
@@ -110,9 +110,11 @@ export const fetchUser = (id: string) => get<{ user: PublicUser; relationship: R
 export const fetchUserShirts = (id: string) => get<{ shirts: ShirtSummary[] }>(`/users/${id}/shirts`);
 
 export const fetchRooms = (userId: string) => get<{ rooms: RoomCard[] }>(`/users/${userId}/rooms`);
-export const fetchRoom = (id: string) => get<{ room: Room; owner: Person; next: { id: string; name: string } | null }>(`/rooms/${id}`);
+export const fetchRoom = (id: string) => get<{ room: Room; owner: Person; next: NextRoom | null }>(`/rooms/${id}`);
 export const createRoom = (input: RoomInput) => post<{ id: string }>('/rooms', input);
 export const updateRoom = (id: string, input: RoomInput) => put<{ id: string }>(`/rooms/${id}`, input);
+export const saveStory = (room: string, shirt: string, { text, story, media }: StoryInput) =>
+  put<{ id: string }>(`/rooms/${room}/items/${shirt}`, { text, story, media: media.map(({ kind, url, caption }) => ({ kind, url, caption })) });
 export const deleteRoom = (id: string) => del(`/rooms/${id}`);
 export const orderRooms = (ids: string[]) => put<{ rooms: RoomCard[] }>('/rooms/order', { ids });
 

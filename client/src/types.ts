@@ -126,11 +126,23 @@ export interface Shirt extends ShirtSummary {
 }
 
 export type Wall = 'white' | 'blue' | 'green' | 'burgundy' | 'graphite';
+/** Foto enviada pelo dono ou link de fora (vídeo, matéria). */
+export interface RoomMedia {
+  kind: 'photo' | 'link';
+  url: string;
+  thumb: string | null;
+  caption: string;
+}
 export interface RoomItem {
   shirt: ShirtSummary;
   /** Texto da plaquinha. */
   text: string;
+  /** O que se abre ao chegar perto. */
+  story: string;
+  media: RoomMedia[];
 }
+export type StoryInput = Pick<RoomItem, 'text' | 'story' | 'media'>;
+export type NextRoom = Pick<Room, 'id' | 'name' | 'wall'>;
 /** Sala do museu: camisas na parede, na ordem da visita. */
 export interface Room {
   id: string;

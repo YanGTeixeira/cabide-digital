@@ -7,7 +7,7 @@ import { useT } from '@/contexts/LocaleContext';
 export function useLeaveGuard(dirty: boolean, leaving: { current: boolean }) {
   const { t } = useT();
   const { confirm } = useFeedback();
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname + currentLocation.search !== nextLocation.pathname + nextLocation.search);
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
     confirm({ message: t('shirtForm.leave'), confirmLabel: t('shirtForm.leaveConfirm') }).then((ok) => (ok ? blocker.proceed() : blocker.reset()));

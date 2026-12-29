@@ -1,7 +1,9 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { setup } from './helpers.js';
 
-const { user } = setup();
+const { ctx, user } = setup();
 type Person = Awaited<ReturnType<typeof user>>;
 const befriend = async (a: Person, b: Person) => {
   await a.put(`/friends/${b.id}`).expect(200);
@@ -84,5 +86,43 @@ describe('salas', () => {
     await estranha.get(`/shirts/${all[1].id}`).set('X-View-As', 'friends').expect(404);
     await estranha.get(`/rooms/${hidden}`).expect(200); // endereço direto: sala aberta, sem revelar a camisa
     expect((await estranha.get(`/rooms/${hidden}`)).body.room.items).toEqual([]);
+  });
+
+  it('guarda a história de cada camisa, e as fotos saem do disco com ela', async () => {
+    const [ana, bia] = [await user(), await user()];
+    const [a, b] = [await ana.shirt({ name: 'A' }), await ana.shirt({ name: 'B' })];
+    const { id } = (await ana.post('/rooms').send({ name: 'X', items: hang(a.id, b.id) })).body;
+    const [one, two] = [await ana.image(), await ana.image()];
+    const link = { kind: 'link', url: 'https://youtu.be/H6_vtEE2Z-U', caption: 'A final' };
+    const photo = (url: string) => ({ kind: 'photo', url, caption: '' });
+    const tell = (who: Person, shirt: string, body: object) => who.put(`/rooms/${id}/items/${shirt}`).send({ text: 'Placa', story: 'Era uma vez', media: [], ...body });
+    const onDisk = (url: string) => existsSync(path.join(ctx.uploads, path.basename(url)));
+
+    await tell(ana, a.id, { media: [photo(one.url), link, photo(two.url)] }).expect(200);
+    const item = async () => (await bia.get(`/rooms/${id}`)).body.room.items.find((i: any) => i.shirt.id === a.id);
+    expect(await item()).toMatchObject({ text: 'Placa', story: 'Era uma vez', media: [{ url: one.url, thumb: one.thumb }, { ...link, thumb: null }, { url: two.url }] });
+
+    await tell(bia, a.id, {}).expect(404);
+    await tell(ana, '0'.repeat(24), {}).expect(404);
+    for (const bad of [photo(a.front), photo((await bia.image()).url), photo('https://x.com/a.webp'), { ...link, url: 'javascript:alert(1)' }]) await tell(ana, a.id, { media: [bad] }).expect(400);
+    await tell(ana, a.id, { media: [link, link] }).expect(400);
+
+    await tell(ana, a.id, { media: [link, photo(two.url)] }).expect(200);
+    expect([onDisk(one.url), onDisk(two.url)]).toEqual([false, true]);
+    // editar a sala não perde a história de quem fica
+    await ana.put(`/rooms/${id}`).send({ items: [{ shirt: b.id }, { shirt: a.id, text: 'Nova' }] }).expect(200);
+    expect(await item()).toMatchObject({ text: 'Nova', story: 'Era uma vez', media: [link, { url: two.url }] });
+    await ana.put(`/rooms/${id}`).send({ items: hang(b.id) }).expect(200);
+    expect(onDisk(two.url)).toBe(false);
+
+    const [three, four] = [await ana.image(), await ana.image()];
+    await tell(ana, b.id, { media: [photo(three.url)] }).expect(200);
+    await ana.del(`/shirts/${b.id}`).expect(204);
+    expect(onDisk(three.url)).toBe(false);
+    await ana.put(`/rooms/${id}`).send({ items: hang(a.id) }).expect(200);
+    await tell(ana, a.id, { media: [photo(four.url)] }).expect(200);
+    await ana.del(`/rooms/${id}`).expect(204);
+    expect(onDisk(four.url)).toBe(false);
+    await ana.get(`/shirts/${a.id}`).expect(200);
   });
 });

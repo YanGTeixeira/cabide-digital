@@ -1,10 +1,12 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { ROOM_WALL, Room, type RoomDoc } from '../models/Room.js';
+import { assertFreshImages, attachImages, discardImages } from '../models/Image.js';
+import { ROOM_WALL, Room, roomPhotos, type RoomDoc } from '../models/Room.js';
 import { SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
 import { toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
+import { UPLOAD_PREFIX, thumbUrl } from '../lib/storage.js';
 import { text } from '../lib/text.js';
 
 export const roomsRouter = Router();
@@ -20,6 +22,18 @@ const RoomFields = z.object({
     .array(z.object({ shirt: id, text: text(600).default('') }))
     .max(60, 'São no máximo 60 camisas por sala.')
     .refine((list) => new Set(list.map((i) => i.shirt)).size === list.length, 'A mesma camisa aparece duas vezes.'),
+});
+const MediaBody = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('photo'), url: z.string().startsWith(UPLOAD_PREFIX, 'Foto inválida.'), caption: text(300).default('') }),
+  z.object({ kind: z.literal('link'), url: z.url({ protocol: /^https?$/, error: 'Cole um link completo, começando com https://.' }).max(600), caption: text(300).default('') }),
+]);
+const ItemBody = z.object({
+  text: text(600),
+  story: text(6000),
+  media: z
+    .array(MediaBody)
+    .max(24, 'São no máximo 24 fotos e links por camisa.')
+    .refine((list) => new Set(list.map((m) => m.url)).size === list.length, 'A mesma foto ou link aparece duas vezes.'),
 });
 const CreateBody = RoomFields.partial().required({ name: true });
 
@@ -99,25 +113,52 @@ roomsRouter.get('/:id', async (req, res) => {
       isMine: owner.id === req.viewerId,
       items: room.items.flatMap((i) => {
         const shirt = shirts.get(i.shirt.toString());
-        return shirt ? [{ shirt, text: i.text }] : [];
+        return shirt ? [{ shirt, text: i.text, story: i.story ?? '', media: (i.media ?? []).map((m) => ({ ...m, thumb: m.kind === 'photo' ? thumbUrl(m.url) : null })) }] : [];
       }),
     },
     owner,
-    next: next && rooms.length > 1 ? { id: next.id, name: next.name } : null,
+    next: next && rooms.length > 1 ? { id: next.id, name: next.name, wall: next.wall } : null,
   });
 });
 
 roomsRouter.put('/:id', async (req, res) => {
-  const data = RoomFields.partial().parse(req.body);
+  const { items, ...data } = RoomFields.partial().parse(req.body);
   const room = await mine(req);
-  await assertOwnShirts(req.userId, data.items);
+  await assertOwnShirts(req.userId, items);
   room.set(data);
+  const before = roomPhotos(room.items);
+  if (items) {
+    // o formulário só conhece a plaquinha: a história de quem continua na parede fica
+    const old = new Map(room.toObject().items.map((i) => [i.shirt.toString(), i]));
+    room.set({ items: items.map((i) => ({ ...old.get(i.shirt), ...i })) });
+  }
   await room.save();
+  const kept = new Set(roomPhotos(room.items));
+  await discardImages(before.filter((url) => !kept.has(url)));
+  res.json({ id: room.id });
+});
+
+/** A história de uma camisa nesta sala: plaquinha, texto longo, fotos e links. */
+roomsRouter.put('/:id/items/:shirt', async (req, res) => {
+  const data = ItemBody.parse(req.body);
+  const room = await mine(req);
+  const item = room.items.find((i) => i.shirt.toString() === req.params.shirt);
+  if (!item) throw notFound('Essa camisa não está mais na sala.');
+  const before = roomPhotos([item]);
+  const after = roomPhotos([data as typeof item]);
+  const added = after.filter((url) => !before.includes(url));
+  await assertFreshImages(req.userId, added);
+  Object.assign(item, data);
+  await room.save();
+  await attachImages(added);
+  await discardImages(before.filter((url) => !after.includes(url)));
   res.json({ id: room.id });
 });
 
 /** Desmonta a sala; as camisas continuam na coleção. */
 roomsRouter.delete('/:id', async (req, res) => {
-  await (await mine(req)).deleteOne();
+  const room = await mine(req);
+  await room.deleteOne();
+  await discardImages(roomPhotos(room.items));
   res.status(204).end();
 });
