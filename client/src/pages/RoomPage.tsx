@@ -1,10 +1,13 @@
 import { lazy, Suspense } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import styled from 'styled-components';
+import { ApiError } from '@/utils/api';
 import { WALLS } from '@/utils/rooms';
+import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useTitle } from '@/hooks/useTitle';
 import { useRoom } from '@/hooks/rooms';
+import { Closed } from '@/components/Closed';
 import { ErrorState, Loading } from '@/components/ui';
 
 const Gallery = lazy(() => import('@/components/Gallery'));
@@ -16,9 +19,9 @@ const Hall = styled.div`
   margin: -32px calc(50% - 50vw) -80px;
 
   @media (max-width: 820px) {
-    height: max(480px, calc(100dvh - var(--nav-height) - var(--preview) - 60px - env(safe-area-inset-bottom)));
+    height: max(480px, calc(100dvh - var(--nav-height) - var(--preview) - var(--tabs, 60px) - 1px - env(safe-area-inset-bottom)));
     margin-top: -20px;
-    margin-bottom: calc(-1 * (var(--nav-height) + 48px + env(safe-area-inset-bottom)) + 60px);
+    margin-bottom: calc(-1 * (var(--nav-height) + 48px + env(safe-area-inset-bottom)) + var(--tabs, 60px));
   }
   /* celular deitado: cabe inteira, porque o dedo na sala não rola a página */
   @media (max-height: 520px) and (min-width: 560px) {
@@ -50,9 +53,11 @@ const Signs = styled.nav`
 export function RoomPage() {
   const { id } = useParams();
   const { t } = useT();
+  const { user } = useAuth();
   const query = useRoom(id);
   useTitle(query.data?.room.name);
   if (query.isPending) return <Loading />;
+  if (!user && query.error instanceof ApiError && query.error.status === 404) return <Closed />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
   const { room, owner, next } = query.data;
   return (

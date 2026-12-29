@@ -86,8 +86,8 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
   roteiro (a camisa sai da moldura, gira e, se houver assinatura traçada, o autógrafo é refeito) e
   `client/src/utils/record.ts` grava quadro a quadro em MP4 (H.264, 1080×1920, 30 qps) com WebCodecs, pelo `mediabunny`.
   Gravar e compartilhar exigem HTTPS ou `localhost`.
-- **Sem login:** só a página de uma camisa pública abre (`allowGuest`, em `server/src/middleware/auth.ts`), porque é o
-  destino dos links e QR Codes. Comentários, perfis, salas e feed pedem conta.
+- **Sem login:** só as páginas de camisas e salas públicas abrem (`allowGuest`, em `server/src/middleware/auth.ts`), porque
+  são o destino dos links e QR Codes. Comentários, perfis e feed pedem conta.
 - **Ver como visitante:** o client manda o cabeçalho `X-View-As` e o servidor responde como responderia a um
   estranho ou a um amigo. Só vale para leitura e nunca abre nada de outra pessoa.
 - **QR Code:** cada camisa tem o seu, com o endereço `/camisas/<id>`. Como ele vai impresso, essa rota não pode

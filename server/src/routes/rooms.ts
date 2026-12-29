@@ -4,13 +4,12 @@ import { assertFreshImages, attachImages, discardImages } from '../models/Image.
 import { ROOM_WALL, Room, roomPhotos, type RoomDoc } from '../models/Room.js';
 import { SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
 import { toPerson } from '../models/User.js';
-import { requireAuth } from '../middleware/auth.js';
+import { allowGuest, requireAuth } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { UPLOAD_PREFIX, thumbUrl } from '../lib/storage.js';
 import { text } from '../lib/text.js';
 
 export const roomsRouter = Router();
-roomsRouter.use(requireAuth);
 
 const id = z.string().regex(/^[0-9a-f]{24}$/i, 'Camisa inválida.');
 const RoomFields = z.object({
@@ -72,6 +71,36 @@ export async function roomsOf(owner: string, req: Request) {
     .filter((r) => r.count || owner === req.viewerId);
 }
 
+/** As salas públicas abrem sem login, só com as camisas que também são públicas. */
+roomsRouter.get('/:id', allowGuest, async (req, res) => {
+  const room = await Room.findOne({ $and: [{ _id: req.params.id }, await visibleTo(req)] })
+    .populate('owner', 'name avatar')
+    .lean();
+  if (!room) throw notFound('Sala não encontrada.');
+  const owner = toPerson(room.owner);
+  const [shirts, rooms] = [await shirtsOf([room], req), await roomsOf(owner.id, req)];
+  const next = rooms[(rooms.findIndex((r) => r.id === room._id.toString()) + 1) % (rooms.length || 1)];
+  res.json({
+    room: {
+      id: room._id.toString(),
+      name: room.name,
+      text: room.text,
+      wall: room.wall,
+      visibility: room.visibility,
+      isMine: !!req.viewerId && owner.id === req.viewerId,
+      items: room.items.flatMap((i) => {
+        const shirt = shirts.get(i.shirt.toString());
+        return shirt ? [{ shirt, text: i.text, story: i.story ?? '', media: (i.media ?? []).map((m) => ({ ...m, thumb: m.kind === 'photo' ? thumbUrl(m.url) : null })) }] : [];
+      }),
+    },
+    owner,
+    next: next && rooms.length > 1 ? { id: next.id, name: next.name, wall: next.wall } : null,
+  });
+});
+
+// daqui pra baixo, só com login
+roomsRouter.use(requireAuth);
+
 const mine = async (req: Request) => {
   const room = await Room.findOne({ _id: req.params.id, owner: req.userId });
   if (!room) throw notFound('Sala não encontrada.');
@@ -93,32 +122,6 @@ roomsRouter.put('/order', async (req, res) => {
   const { ids } = OrderBody.parse(req.body);
   if (ids.length) await Room.bulkWrite(ids.map((_id, position) => ({ updateOne: { filter: { _id, owner: req.userId }, update: { position } } })) as any);
   res.json({ rooms: await roomsOf(req.userId, req) });
-});
-
-roomsRouter.get('/:id', async (req, res) => {
-  const room = await Room.findOne({ $and: [{ _id: req.params.id }, await visibleTo(req)] })
-    .populate('owner', 'name avatar')
-    .lean();
-  if (!room) throw notFound('Sala não encontrada.');
-  const owner = toPerson(room.owner);
-  const [shirts, rooms] = [await shirtsOf([room], req), await roomsOf(owner.id, req)];
-  const next = rooms[(rooms.findIndex((r) => r.id === room._id.toString()) + 1) % (rooms.length || 1)];
-  res.json({
-    room: {
-      id: room._id.toString(),
-      name: room.name,
-      text: room.text,
-      wall: room.wall,
-      visibility: room.visibility,
-      isMine: owner.id === req.viewerId,
-      items: room.items.flatMap((i) => {
-        const shirt = shirts.get(i.shirt.toString());
-        return shirt ? [{ shirt, text: i.text, story: i.story ?? '', media: (i.media ?? []).map((m) => ({ ...m, thumb: m.kind === 'photo' ? thumbUrl(m.url) : null })) }] : [];
-      }),
-    },
-    owner,
-    next: next && rooms.length > 1 ? { id: next.id, name: next.name, wall: next.wall } : null,
-  });
 });
 
 roomsRouter.put('/:id', async (req, res) => {

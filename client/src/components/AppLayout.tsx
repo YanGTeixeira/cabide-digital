@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
@@ -290,10 +290,10 @@ export function AppLayout() {
   );
 }
 
-/** O que vê quem abriu uma camisa pública sem ter entrado. */
+/** O que vê quem abriu uma camisa ou sala pública sem ter entrado. */
 export function GuestLayout() {
   const { t } = useT();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   return (
     <>
       <Bar>
@@ -302,12 +302,13 @@ export function GuestLayout() {
             <HangerIcon size={26} />
             {t('app.name')}
           </Brand>
-          <ButtonLink to="/entrar" state={{ from: pathname }}>
+          <ButtonLink to="/entrar" state={{ from: pathname + search }}>
             {t('auth.login')}
           </ButtonLink>
         </div>
       </Bar>
-      <Main>
+      {/* sem as abas de baixo do celular, a sala usa também esse espaço */}
+      <Main style={{ '--tabs': '0px' } as CSSProperties}>
         <Suspense fallback={<Loading />}>
           <Outlet />
         </Suspense>

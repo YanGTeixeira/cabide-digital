@@ -35,8 +35,8 @@ const queryClient = new QueryClient({
   },
 });
 
-/** Sem login, só a página de uma camisa abre; o servidor decide se ela é pública. */
-const OPEN = /^\/camisas\/(?!nova$)[^/]+$/;
+/** Sem login, só a página de uma camisa ou de uma sala abre; o servidor decide se ela é pública. */
+const OPEN = /^\/(camisas|salas)\/(?!nova$)[^/]+$/;
 
 function Shell() {
   const { user } = useAuth();
@@ -50,7 +50,7 @@ function Shell() {
   return OPEN.test(pathname) ? <GuestLayout /> : <AuthPage />;
 }
 
-/** Quem entrou a partir de uma camisa volta para ela. */
+/** Quem entrou a partir de uma camisa ou sala volta para ela. */
 function AfterLogin() {
   const from = useLocation().state as { from?: string } | null;
   return <Navigate to={from?.from ?? '/colecao'} replace />;

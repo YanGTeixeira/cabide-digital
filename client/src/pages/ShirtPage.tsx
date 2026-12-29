@@ -11,7 +11,8 @@ import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useTitle } from '@/hooks/useTitle';
 import { useDeleteShirt, useShirt } from '@/hooks/shirts';
-import { Avatar, Button, ButtonLink, EmptyState, ErrorState, Loading } from '@/components/ui';
+import { Avatar, Button, ButtonLink, ErrorState, Loading } from '@/components/ui';
+import { Closed } from '@/components/Closed';
 import { Comments } from '@/components/Comments';
 import { ShirtRecord } from '@/components/ShirtRecord';
 import { ShirtQr } from '@/components/ShirtQr';
@@ -199,19 +200,7 @@ export function ShirtPage() {
   const [show, setShow] = useState<{ mark: string } | null>(null);
 
   if (query.isPending) return <Loading />;
-  // reservada ou apagada, a resposta é a mesma: entrar pode resolver
-  if (!user && query.error instanceof ApiError && query.error.status === 404)
-    return (
-      <EmptyState
-        action={
-          <ButtonLink to="/entrar" state={{ from: `/camisas/${id}` }} $variant="solid">
-            {t('guest.enter')}
-          </ButtonLink>
-        }
-      >
-        {t('guest.closed')}
-      </EmptyState>
-    );
+  if (!user && query.error instanceof ApiError && query.error.status === 404) return <Closed />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
   const { shirt, owner } = query.data;
 

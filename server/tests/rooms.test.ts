@@ -1,3 +1,4 @@
+import request from 'supertest';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -124,5 +125,26 @@ describe('salas', () => {
     await ana.del(`/rooms/${id}`).expect(204);
     expect(onDisk(four.url)).toBe(false);
     await ana.get(`/shirts/${a.id}`).expect(200);
+  });
+
+  it('sem login, a sala pública abre só com as camisas públicas', async () => {
+    const ana = await user('Ana');
+    const [open, friends] = [await ana.shirt(), await ana.shirt({ visibility: 'friends' })];
+    const make = async (extra: object) => (await ana.post('/rooms').send({ name: 'Sala', items: [{ shirt: open.id }, { shirt: friends.id }], ...extra }).expect(201)).body.id;
+    const [first, second] = [await make({}), await make({ name: 'Outra' })];
+    const closed = [await make({ visibility: 'friends', name: 'Reservada' }), await make({ visibility: 'private' })];
+    const get = (url: string) => request(ctx.app).get(`/api${url}`);
+
+    const { room, owner, next } = (await get(`/rooms/${first}`).expect(200)).body;
+    expect(room.isMine).toBe(false);
+    expect(room.items.map((i: any) => i.shirt.id)).toEqual([open.id]);
+    expect(owner).toEqual({ id: ana.id, name: 'Ana', avatar: null });
+    expect(next.id).toBe(second);
+    // a última pública volta pra primeira: a porta nunca revela uma sala reservada
+    expect((await get(`/rooms/${second}`).expect(200)).body.next.id).toBe(first);
+    for (const id of closed) await get(`/rooms/${id}`).expect(404);
+    await get(`/users/${ana.id}/rooms`).expect(401);
+    await request(ctx.app).put(`/api/rooms/${first}`).send({ name: 'x' }).expect(401);
+    await request(ctx.app).delete(`/api/rooms/${first}`).expect(401);
   });
 });
