@@ -122,3 +122,36 @@ it('ficha, estádio, técnico e momento seguem o mesmo caminho', async () => {
   await chefe.put(`/history/${fix.id}/approve`).expect(200);
   expect((await ana.get('/teams/galo')).body.facts.find((f: any) => f.id === id)).toMatchObject({ topic: 'mascot', name: 'Leão' });
 });
+
+it('acervo: recorte, foto ou documento, ligado ao jogo de que fala', async () => {
+  const [chefe, ana, bia] = [await user('Chefe'), await user('Ana'), await user('Bia')];
+  await makeAdmin(chefe.id);
+  const match = (await ana.post('/matches').send({ home: 'Avaí', away: 'Figueirense', homeScore: 4, awayScore: 3, date: '1924-04-13' }).expect(201)).body.match;
+  const photo = (await ana.image()).url;
+  const piece = { kind: 'archive', team: 'Avaí', name: 'Foot-ball', medium: 'newspaper', date: '1924-04-14', outlet: 'O Estado, página 2', text: 'x'.repeat(1500), source: 'Hemeroteca', photo, match: match.id, year: 1950 };
+  await ana.post('/history').send({ ...piece, medium: null }).expect(400);
+  await ana.post('/history').send({ ...piece, date: '' }).expect(400);
+  await ana.post('/history').send({ ...piece, date: '1924-02-31' }).expect(400);
+  await ana.post('/history').send({ ...piece, photo: null, text: '' }).expect(400);
+  await ana.post('/history').send({ ...cup, text: 'x'.repeat(1500) }).expect(400);
+  const { id } = (await ana.post('/history').send(piece).expect(201)).body.item;
+  expect((await bia.get(`/matches/${match.id}`)).body.archive).toEqual([]);
+  expect((await chefe.get('/history/proposals')).body.waiting).toMatchObject([{ id, medium: 'newspaper', played: { id: match.id }, sheet: null }]);
+  await chefe.put(`/history/${id}/approve`).expect(200);
+
+  // o ano vem da data, e o jogo mostra a peça
+  expect((await bia.get('/teams/avai')).body.archive).toMatchObject([{ id, year: 1924, date: '1924-04-14', played: { id: match.id } }]);
+  expect((await bia.get(`/matches/${match.id}`)).body.archive).toMatchObject([{ id, outlet: 'O Estado, página 2', author: { name: 'Ana' } }]);
+  await bia.post('/history').send({ ...piece, photo: null }).expect(400);
+  await bia.post('/history').send({ ...piece, photo: null, date: '1924-04-15' }).expect(201);
+
+  // a correção leva a data nova e mantém a foto
+  const fix = (await bia.post('/history').send({ ...piece, date: '1924-04', outlet: 'A Pátria', replaces: id }).expect(201)).body.item;
+  await chefe.put(`/history/${fix.id}/approve`).expect(200);
+  expect((await bia.get('/teams/avai')).body.archive).toMatchObject([{ id, date: '1924-04', outlet: 'A Pátria', photo }]);
+  expect(onDisk(photo)).toBe(true);
+
+  // tirada da página, a imagem vai junto
+  await chefe.del(`/history/${id}`).expect(204);
+  expect(onDisk(photo)).toBe(false);
+});

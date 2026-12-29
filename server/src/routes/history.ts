@@ -1,12 +1,12 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { FACT_TOPIC, HISTORY_KIND, History, TROPHY_LEVEL, toHistory, toProposal, type HistoryDoc } from '../models/History.js';
+import { FACT_TOPIC, HISTORY_KIND, History, MEDIUM, TROPHY_LEVEL, toHistory, toProposal, type HistoryDoc } from '../models/History.js';
 import { assertFreshImages, attachImages, discardImages } from '../models/Image.js';
 import { User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { Match } from '../models/Match.js';
 import { HttpError, badRequest, notFound } from '../lib/errors.js';
-import { slug, text } from '../lib/text.js';
+import { optionalDate, slug, text } from '../lib/text.js';
 
 export const historyRouter = Router();
 historyRouter.use(requireAuth);
@@ -29,13 +29,16 @@ const Body = z
     team: text(80).refine((v) => slug(v), 'Informe o time.'),
     topic: z.enum(FACT_TOPIC).nullable().default(null),
     name: text(80).default(''),
+    medium: z.enum(MEDIUM).nullable().default(null),
+    date: optionalDate.default(''),
+    outlet: text(80).default(''),
     year,
     until: year,
     decade: z.boolean().default(false),
     level: z.enum(TROPHY_LEVEL).nullable().default(null),
     number: text(4).default(''),
-    text: text(1000).default(''),
-    source: text(200).refine((v) => v.length > 2, 'Diga de onde veio essa informação.'),
+    text: text(4000).default(''),
+    source: text(300).refine((v) => v.length > 2, 'Diga de onde veio essa informação.'),
     photo: z.string().max(200).nullable().default(null),
     match: z.string().regex(/^[0-9a-f]{24}$/).nullable().default(null),
     replaces: z.string().regex(/^[0-9a-f]{24}$/).nullable().default(null),
@@ -47,6 +50,11 @@ const Body = z
     if ((['trophy', 'crest', 'moment'].includes(v.kind) || v.topic === 'founded') && !v.year) wrong('Informe o ano.');
     if (v.kind === 'trophy' && !v.level) wrong('Informe o tipo de competição.');
     if (v.kind === 'crest' && !v.photo) wrong('Coloque a imagem do escudo.');
+    if (v.kind === 'archive') {
+      if (!v.medium) wrong('Diga se é jornal, foto ou documento.');
+      if (!v.date) wrong('Informe a data.');
+      if (!v.photo && !v.text) wrong('Coloque a imagem ou conte o que ela diz.');
+    } else if (v.text.length > 1000) wrong('O texto pode ter até 1000 letras.');
     if (v.until && (!v.year || v.until < v.year)) wrong('Confira os anos.');
   })
   // o que não é daquele tipo não fica guardado
@@ -54,12 +62,15 @@ const Body = z
     ...v,
     name: v.kind === 'crest' ? '' : v.name,
     topic: v.kind === 'fact' ? v.topic : null,
-    year: v.kind === 'fact' && v.topic !== 'founded' ? null : v.year,
+    medium: v.kind === 'archive' ? v.medium : null,
+    date: v.kind === 'archive' ? v.date : '',
+    outlet: v.kind === 'archive' ? v.outlet : '',
+    year: v.kind === 'archive' ? Number(v.date.slice(0, 4)) : v.kind === 'fact' && v.topic !== 'founded' ? null : v.year,
     until: STAYS.includes(v.kind) ? v.until : null,
     number: v.kind === 'idol' ? v.number : '',
     decade: v.kind === 'crest' && v.decade,
     level: v.kind === 'trophy' ? v.level : null,
-    match: ['trophy', 'moment'].includes(v.kind) ? v.match : null,
+    match: ['trophy', 'moment', 'archive'].includes(v.kind) ? v.match : null,
   }));
 
 /** Leva uma proposta para a página. A correção muda a original e some. */
@@ -68,8 +79,8 @@ async function approve(id: unknown) {
   if (!doc) throw notFound('Essa proposta já foi respondida.');
   if (doc.kind === 'match') return publishSheet(doc);
   if (!doc.replaces) return doc;
-  const { team, slug: key, topic, name, year, until, decade, level, number, text, source, photo, match } = doc;
-  const old = await History.findOneAndUpdate({ _id: doc.replaces, status: 'approved' }, { team, slug: key, topic, name, year, until, decade, level, number, text, source, photo, match });
+  const { team, slug: key, topic, name, medium, date, outlet, year, until, decade, level, number, text, source, photo, match } = doc;
+  const old = await History.findOneAndUpdate({ _id: doc.replaces, status: 'approved' }, { team, slug: key, topic, name, medium, date, outlet, year, until, decade, level, number, text, source, photo, match });
   // a original foi apagada nesse meio tempo: a correção entra no lugar dela
   if (!old) return doc.set({ replaces: null }).save();
   await doc.deleteOne();
@@ -118,7 +129,7 @@ historyRouter.post('/', async (req, res) => {
   if (data.match && !(await Match.exists({ _id: data.match }))) throw notFound('Jogo não encontrado.');
   const key = slug(data.team);
   if (data.kind !== 'crest') {
-    const when = ['trophy', 'moment'].includes(data.kind) && { year: data.year };
+    const when = data.kind === 'archive' ? { date: data.date, outlet: data.outlet } : ['trophy', 'moment'].includes(data.kind) && { year: data.year };
     const same = await History.find({ slug: key, kind: data.kind, status: 'approved', topic: data.topic, ...when, _id: { $ne: old?._id } }, 'name').lean();
     const single = data.topic && !MANY.includes(data.topic);
     if (same.some((s) => single || slug(s.name) === slug(data.name))) throw badRequest('Isso já está na página do time. Abra e use "Corrigir".', 'duplicate');

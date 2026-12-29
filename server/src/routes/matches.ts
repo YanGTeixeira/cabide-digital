@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { CARD, GOAL_KIND, Match, PERIOD, SIDE, flipSheet, matchKey, matchSearch, toMatch, toSheet, type MatchDoc } from '../models/Match.js';
-import { History, type HistoryDoc } from '../models/History.js';
+import { History, toHistory, type HistoryDoc } from '../models/History.js';
 import { discardImages } from '../models/Image.js';
 import { User, toPerson } from '../models/User.js';
 import { propose, requireAdmin } from './history.js';
@@ -82,13 +82,19 @@ matchesRouter.get('/:id', async (req, res) => {
     .sort({ _id: -1 })
     .limit(200)
     .lean();
-  const [home, away, author] = await Promise.all([aboutSide(match, 'home', shown), aboutSide(match, 'away', shown), match.sheet?.author ? User.findById(match.sheet.author, 'name avatar').lean() : null]);
+  const [home, away, author, archive] = await Promise.all([
+    aboutSide(match, 'home', shown),
+    aboutSide(match, 'away', shown),
+    match.sheet?.author ? User.findById(match.sheet.author, 'name avatar').lean() : null,
+    History.find({ match: match._id, kind: 'archive', status: 'approved' }).sort({ date: 1, _id: 1 }).populate('author', 'name avatar').lean(),
+  ]);
   res.json({
     match: toMatch(match, req.userId),
     sheet: match.sheet ? toSheet(match.sheet) : null,
     author: author ? toPerson(author) : null,
     home,
     away,
+    archive: archive.map(toHistory),
     shirts: shirts.map((s) => toSummary(s, req.viewerId)),
   });
 });

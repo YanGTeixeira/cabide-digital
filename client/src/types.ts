@@ -86,6 +86,7 @@ export interface MatchDetail {
   author: Person | null;
   home: MatchSide;
   away: MatchSide;
+  archive: History[];
   shirts: ShirtSummary[];
 }
 export interface MatchLink {
@@ -304,10 +305,11 @@ export interface Reputation {
   good: number;
 }
 
-export type HistoryKind = 'trophy' | 'idol' | 'crest' | 'moment' | 'stadium' | 'coach' | 'fact' | 'match';
+export type HistoryKind = 'trophy' | 'idol' | 'crest' | 'moment' | 'stadium' | 'coach' | 'fact' | 'match' | 'archive';
+export type Medium = 'newspaper' | 'photo' | 'document';
 export type FactTopic = 'fullname' | 'founded' | 'city' | 'colors' | 'nickname' | 'mascot' | 'anthem' | 'rival';
 export type TrophyLevel = 'national' | 'regional' | 'state' | 'city' | 'friendly';
-/** Um pedaço da história de um time: taça, ídolo, escudo, momento, estádio, técnico ou dado da ficha. */
+/** Um pedaço da história de um time: taça, ídolo, escudo, momento, estádio, técnico, dado da ficha ou peça do acervo. */
 export interface History {
   id: string;
   kind: HistoryKind;
@@ -315,8 +317,12 @@ export interface History {
   slug: string;
   /** Qual dado da ficha; o valor vai no nome. */
   topic: FactTopic | null;
-  /** Competição, ídolo, estádio, técnico, o que aconteceu; vazio no escudo. */
+  /** Competição, ídolo, estádio, técnico, o que aconteceu, manchete; vazio no escudo. */
   name: string;
+  /** Só no acervo: o que é, quando saiu e em que jornal, ou de quem é a foto. */
+  medium: Medium | null;
+  date: string;
+  outlet: string;
   year: number | null;
   until: number | null;
   /** Só se sabe a década. */
@@ -362,6 +368,8 @@ export interface Team {
   stadiums: History[];
   coaches: History[];
   facts: History[];
+  /** Recortes de jornal, fotos e documentos, do mais antigo ao mais novo. */
+  archive: (History & { played: Match | null })[];
   /** Só os que têm súmula. */
   matches: (Match & { phase: string; text: string })[];
   makers: TeamMark[];

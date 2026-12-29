@@ -16,6 +16,7 @@ import { Button, ButtonLink, ErrorState, IconButton, Loading, Modal } from '@/co
 import { CloseIcon, ShieldIcon } from '@/components/icons';
 import { Cup, TrophyRoom } from '@/components/TrophyRoom';
 import { IdolShelf, JerseyBack } from '@/components/IdolShelf';
+import { ArchiveReader, ArchiveRow, ArchiveWall } from '@/components/Archive';
 import { ClubFile, Coaches, GameOf, HistoricMatches, Missing, Source, Stadiums, Timeline } from '@/components/ClubStory';
 import { ShirtRail } from '@/components/ShirtRail';
 
@@ -297,7 +298,7 @@ function CupStage({ item }: { item: History }) {
   );
 }
 
-function Detail({ item, team, color, onClose }: { item: History; team: Team; color: string; onClose: () => void }) {
+function Detail({ item, team, color, onClose, onOpen }: { item: History; team: Team; color: string; onClose: () => void; onOpen: (h: History) => void }) {
   const { t } = useT();
   const when = useWhen();
   const ref = useRef<HTMLDialogElement>(null);
@@ -328,6 +329,7 @@ function Detail({ item, team, color, onClose }: { item: History; team: Team; col
       {item.kind === 'trophy' && !item.photo && <CupStage item={item} />}
       {item.text && <p className="story">{item.text}</p>}
       <GameOf item={item} team={team} />
+      {item.match && <ArchiveRow pieces={team.archive.filter((h) => h.match === item.match)} onOpen={onOpen} />}
       <small>
         <Source item={item} />
         {item.author && (
@@ -360,6 +362,38 @@ function Detail({ item, team, color, onClose }: { item: History; team: Team; col
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** Uma peça do acervo aberta, com as vizinhas a um toque. */
+function Piece({ item, team, onClose }: { item: History; team: Team; onClose: () => void }) {
+  const { t } = useT();
+  const { viewAs } = useViewAs();
+  const admin = useUser().admin && !viewAs;
+  const { confirm } = useFeedback();
+  const remove = useDeleteHistory();
+  return (
+    <ArchiveReader
+      pieces={team.archive}
+      start={item.id}
+      onClose={onClose}
+      tools={(h, close) => (
+        <>
+          <ButtonLink to={`/times/${team.slug}/contar?corrigir=${h.id}`}>{t(admin ? 'common.edit' : 'team.fix')}</ButtonLink>
+          {admin && (
+            <Button
+              $variant="danger"
+              disabled={remove.isPending}
+              onClick={async () => {
+                if (await confirm({ message: t('team.confirmRemove', { name: h.name }), confirmLabel: t('common.remove') })) remove.mutate(h.id, { onSuccess: close });
+              }}
+            >
+              {t('common.remove')}
+            </Button>
+          )}
+        </>
+      )}
+    />
   );
 }
 
@@ -441,6 +475,14 @@ export function TeamPage() {
       <Timeline team={team} onOpen={setOpen} />
       <HistoricMatches matches={team.matches} />
 
+      {team.archive.length > 0 && (
+        <Section id="acervo">
+          <h2>{t('archive.title')}</h2>
+          <p>{t('archive.intro')}</p>
+          <ArchiveWall pieces={team.archive} onOpen={setOpen} />
+        </Section>
+      )}
+
       <Section id="idolos">
         <h2>{t('team.idols')}</h2>
         {team.idols.length > 0 ? (
@@ -494,7 +536,7 @@ export function TeamPage() {
         </Section>
       )}
       <Missing team={team} />
-      {open && <Detail key={open.id} item={open} team={team} color={color} onClose={() => setOpen(null)} />}
+      {open && (open.kind === 'archive' ? <Piece key={open.id} item={open} team={team} onClose={() => setOpen(null)} /> : <Detail key={open.id} item={open} team={team} color={color} onClose={() => setOpen(null)} onOpen={setOpen} />)}
     </>
   );
 }

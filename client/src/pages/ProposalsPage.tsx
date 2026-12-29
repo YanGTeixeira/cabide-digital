@@ -72,6 +72,7 @@ function Content({ item, label }: { item: History; label?: string }) {
       <h3>{[item.kind === 'crest' ? t('team.crestOf', { team: item.team }) : item.name, item.number, when(item)].filter(Boolean).join(', ')}</h3>
       {item.level && <p className="quiet">{t(`history.level.${item.level}`)}</p>}
       {item.photo && <img src={api.mediaUrl(item.photo)} alt="" />}
+      {item.outlet && <p className="quiet">{item.outlet}</p>}
       {item.text && <p>{item.text}</p>}
       <p className="quiet">
         <Source item={item} />
@@ -95,7 +96,22 @@ function SheetContent({ match, sheet, label }: { match: Match; sheet: Sheet; lab
     </div>
   );
 }
-const Told = ({ item }: { item: MyProposal }) => (item.played && item.sheet ? <SheetContent match={item.played} sheet={item.sheet} /> : <Content item={item} />);
+const Told = ({ item }: { item: MyProposal }) => (
+  item.played && item.sheet ? (
+    <SheetContent match={item.played} sheet={item.sheet} />
+  ) : (
+    <>
+      <Content item={item} />
+      {item.played && (
+        <p>
+          <Link to={`/jogos/${item.played.id}`}>
+            <u>{matchTitle(item.played)}</u>
+          </Link>
+        </p>
+      )}
+    </>
+  )
+);
 
 function Waiting({ item }: { item: Proposal }) {
   const { t } = useT();

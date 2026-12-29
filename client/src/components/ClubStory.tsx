@@ -7,6 +7,7 @@ import { slug } from '@/utils/format';
 import { useT } from '@/contexts/LocaleContext';
 import { useWhen } from '@/hooks/useWhen';
 import { Button } from '@/components/ui';
+import { ArchiveRow } from '@/components/Archive';
 import { MatchLine, matchTitle } from '@/components/MatchLine';
 
 export const TOPICS: FactTopic[] = ['fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival'];
@@ -227,7 +228,7 @@ const BIG = ['national', 'regional', 'state'];
 
 type Game = Team['matches'][number] & { kind: 'game'; year: number; decade: false };
 type Told = History | Game;
-const dayOf = (e: Told) => (e.kind === 'game' ? e.date : '');
+const dayOf = (e: Told) => (e.kind === 'game' || e.kind === 'archive' ? e.date : '');
 
 export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
   const { t } = useT();
@@ -247,12 +248,16 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
     // o jogo de um momento já está contado nele
     const told = new Set(team.moments.map((h) => h.match));
     for (const m of team.matches) if (!told.has(m.id)) at({ year: Number(m.date.slice(0, 4)) }).events.push({ ...m, kind: 'game', year: Number(m.date.slice(0, 4)), decade: false });
+    // a peça de um jogo já contado aparece junto dele
+    const placed = new Set([...told, ...team.matches.map((m) => m.id)]);
+    for (const h of team.archive) if (!h.match || !placed.has(h.match)) at(h).events.push(h);
     for (const { events } of map.values()) events.sort((a, b) => Number(b.decade) - Number(a.decade) || a.year! - b.year! || dayOf(a).localeCompare(dayOf(b)));
     return [...map].sort(([a], [b]) => a - b);
   }, [team]);
   // só taça já está contada na sala de troféus
   if (!decades.some(([, d]) => d.events.length)) return null;
   const title = (h: History) => (h.kind === 'fact' ? t('history.topic.founded') : h.kind === 'crest' ? t('team.timelineCrest') : h.kind === 'stadium' ? t('team.timelineStadium', { name: h.name }) : h.name);
+  const about = (match: string | null) => (match ? team.archive.filter((h) => h.match === match) : []);
   return (
     <Section id="tempo">
       <h2>{t('team.timeline')}</h2>
@@ -282,6 +287,7 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
                       <b>{matchTitle(h)}</b>
                     </Link>
                     {(h.competition || h.phase) && <p>{[h.competition, h.phase].filter(Boolean).join(', ')}</p>}
+                    <ArchiveRow pieces={about(h.id)} onOpen={onOpen} />
                   </div>
                 </li>
               ) : (
@@ -293,6 +299,8 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
                     </Tap>
                     {(h.kind === 'moment' || h.kind === 'fact') && h.text && <p>{h.text}</p>}
                     {h.kind === 'moment' && <GameOf item={h} team={team} />}
+                    {h.kind === 'moment' && <ArchiveRow pieces={about(h.match)} onOpen={onOpen} />}
+                    {h.kind === 'archive' && h.outlet && <p>{h.outlet}</p>}
                     {h.kind !== 'fact' && h.thumb && <img src={api.mediaUrl(h.thumb)} alt="" loading="lazy" />}
                   </div>
                 </li>
@@ -394,7 +402,7 @@ export function HistoricMatches({ matches }: { matches: Team['matches'] }) {
 /** O que a página ainda não tem, cada um levando direto para o formulário certo. */
 export function Missing({ team }: { team: Team }) {
   const { t } = useT();
-  const kinds = ([['match', team.matches], ['moment', team.moments], ['stadium', team.stadiums], ['coach', team.coaches]] as [HistoryKind, unknown[]][]).filter(([, list]) => !list.length).map(([k]) => ({ key: k, label: t(`history.kind.${k}`), to: `tipo=${k}` }));
+  const kinds = ([['match', team.matches], ['archive', team.archive], ['moment', team.moments], ['stadium', team.stadiums], ['coach', team.coaches]] as [HistoryKind, unknown[]][]).filter(([, list]) => !list.length).map(([k]) => ({ key: k, label: t(`history.kind.${k}`), to: `tipo=${k}` }));
   const topics = TOPICS.filter((k) => !team.facts.some((f) => f.topic === k)).map((k) => ({ key: k, label: t(`history.topic.${k}`), to: `tipo=fact&dado=${k}` }));
   const all = [...topics, ...kinds];
   if (!all.length) return null;

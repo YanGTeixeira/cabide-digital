@@ -11,6 +11,7 @@ import { useViewAs } from '@/contexts/ViewAsContext';
 import { useRemoveSheet } from '@/hooks/history';
 import { useTitle } from '@/hooks/useTitle';
 import { Button, ButtonLink, EmptyState, ErrorState, Loading, Panel } from '@/components/ui';
+import { ArchiveReader, ArchiveWall } from '@/components/Archive';
 import { MatchForm } from '@/components/MatchForm';
 import { matchTitle } from '@/components/MatchLine';
 import { MatchSheet, Scoreboard } from '@/components/MatchSheet';
@@ -53,6 +54,7 @@ export function MatchPage() {
   const { notify, confirm } = useFeedback();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const [piece, setPiece] = useState<string | null>(null);
   const { viewAs } = useViewAs();
   const admin = useUser().admin && !viewAs;
   const remove = useRemoveSheet();
@@ -60,7 +62,7 @@ export function MatchPage() {
   useTitle(query.data ? matchTitle(query.data.match) : t('matches.title'));
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
-  const { match, sheet, author, home, away, shirts } = query.data;
+  const { match, sheet, author, home, away, archive, shirts } = query.data;
   const pages = { home, away };
   async function handleRemove() {
     if (await confirm({ message: t('sheet.confirmRemove'), confirmLabel: t('common.remove') })) remove.mutate(match.id);
@@ -76,6 +78,7 @@ export function MatchPage() {
             <ButtonLink $variant={sheet ? undefined : 'solid'} to={`/jogos/${match.id}/sumula`}>
               {t(sheet ? 'sheet.fix' : 'sheet.tell')}
             </ButtonLink>
+            <ButtonLink to={`/times/${home.slug}/contar?tipo=archive&jogo=${match.id}`}>{t('archive.add')}</ButtonLink>
             {match.canEdit && !editing && <Button onClick={() => setEditing(true)}>{t('matches.edit')}</Button>}
             {admin && sheet && (
               <Button $variant="danger" disabled={remove.isPending} onClick={handleRemove}>
@@ -113,13 +116,27 @@ export function MatchPage() {
           )}
         </Section>
       )}
+      {archive.length > 0 && (
+        <Section>
+          <h2>{t('archive.ofMatch')}</h2>
+          <ArchiveWall pieces={archive} onOpen={(h) => setPiece(h.id)} />
+          {piece && (
+            <ArchiveReader
+              pieces={archive}
+              start={piece}
+              onClose={() => setPiece(null)}
+              tools={viewAs ? undefined : (h) => <ButtonLink to={`/times/${h.slug}/contar?corrigir=${h.id}`}>{t(admin ? 'common.edit' : 'team.fix')}</ButtonLink>}
+            />
+          )}
+        </Section>
+      )}
       {shirts.length ? (
         <section>
           <h2 style={{ marginBottom: 20 }}>{t('matches.shirts')}</h2>
           <ShirtRail shirts={shirts} />
         </section>
       ) : (
-        !sheet && <EmptyState>{t('matches.noShirts')}</EmptyState>
+        !sheet && !archive.length && <EmptyState>{t('matches.noShirts')}</EmptyState>
       )}
     </>
   );
