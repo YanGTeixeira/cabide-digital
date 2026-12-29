@@ -1,4 +1,4 @@
-import type { Shirt, Wall } from '@/types';
+import type { Autograph, Shirt, Wall } from '@/types';
 import { mediaUrl } from '@/utils/api';
 import { WALLS } from '@/utils/rooms';
 
@@ -13,9 +13,25 @@ const LEFT = (POSTER.width - FRAME.width) / 2;
 const TEXT_TOP = FRAME.top + FRAME.height + 56;
 const TEXT_BOTTOM = 1590;
 
+/** O que vai por cima do 3D num instante do filme. */
+export interface Shot {
+  text: number; // opacidade do texto na parede
+  card: number; // e da etiqueta de quem assinou
+  pen: { x: number; y: number } | null;
+}
+export interface Film {
+  duration: number;
+  /** Desenha o instante `t`, em segundos, no canvas da cena. */
+  show(t: number): Shot;
+}
 export interface Scene {
   paint(wall: Wall, side: 'front' | 'back'): CanvasImageSource;
   dispose(): void;
+  canvas?: HTMLCanvasElement;
+  /** Só com 3D. Devolve nada se outro pedido passou na frente. */
+  film?(wall: Wall, side: 'front' | 'back', autograph: Autograph | null): Promise<Film | null>;
+  /** Metade da resolução, pra prévia andar solta. */
+  draft?(on: boolean): void;
 }
 export interface PosterText {
   title: string;
@@ -24,17 +40,18 @@ export interface PosterText {
   museum: string;
 }
 
+export const loadImage = (src: string) =>
+  new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('foto'));
+    image.src = src;
+  });
+
 /** Sem 3D (camisa ou aparelho), a foto vai emoldurada na mesma parede. */
 export async function createPhotoScene(shirt: Shirt): Promise<Scene> {
-  const load = (url: string | null) =>
-    new Promise<HTMLImageElement | null>((resolve, reject) => {
-      if (!url) return resolve(null);
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error('foto'));
-      image.src = mediaUrl(url);
-    });
+  const load = async (url: string | null) => (url ? loadImage(mediaUrl(url)) : null);
   const [front, back] = await Promise.all([load(shirt.front), load(shirt.back)]);
   const canvas = Object.assign(document.createElement('canvas'), POSTER);
   const ctx = canvas.getContext('2d')!;
@@ -106,10 +123,15 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
 const HANGER = new Path2D('M12 9V7.800c0-.9.600-1.300 1.200-1.800a2 2 0 1 0-3.200-1.600 M12 9l9 6.800a1.200 1.200 0 0 1-.7 2.200H3.700a1.200 1.200 0 0 1-.7-2.200z');
 
 /** O cenário com o texto aplicado na parede, como o de uma exposição. */
-export function composePoster(canvas: HTMLCanvasElement, scene: Scene, wall: Wall, side: 'front' | 'back', { title, facts, phrase, museum }: PosterText) {
+export function composePoster(canvas: HTMLCanvasElement, scene: Scene, wall: Wall, side: 'front' | 'back', text: PosterText) {
   Object.assign(canvas, POSTER);
   const ctx = canvas.getContext('2d')!;
+  scene.draft?.(false);
   ctx.drawImage(scene.paint(wall, side), 0, 0);
+  writeOnWall(ctx, wall, text);
+}
+
+function writeOnWall(ctx: CanvasRenderingContext2D, wall: Wall, { title, facts, phrase, museum }: PosterText) {
   const [ink, soft] = WALLS[wall].dark ? ['#f6f1e7', 'rgba(246,241,231,.82)'] : ['#1c2329', '#424c55'];
   ctx.textBaseline = 'alphabetic';
 
@@ -152,4 +174,72 @@ export function composePoster(canvas: HTMLCanvasElement, scene: Scene, wall: Wal
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.stroke(HANGER);
   ctx.restore();
+}
+
+const layer = (draw: (ctx: CanvasRenderingContext2D) => void) => {
+  const canvas = Object.assign(document.createElement('canvas'), POSTER);
+  draw(canvas.getContext('2d')!);
+  return canvas;
+};
+export const textLayer = (wall: Wall, text: PosterText) => layer((ctx) => writeOnWall(ctx, wall, text));
+
+/** Etiqueta de museu com quem assinou, enquanto a câmera está perto. */
+export const cardLayer = (title: string, detail: string) =>
+  layer((ctx) => {
+    const inner = FRAME.width - 88;
+    ctx.font = `semi-expanded 750 58px ${FONT}`;
+    const rows = wrap(ctx, title, inner).slice(0, 3);
+    ctx.font = `400 38px ${FONT}`;
+    const notes = wrap(ctx, detail, inner).slice(0, 2);
+    const height = 72 + rows.length * 66 + (notes.length ? 14 + notes.length * 50 : 0);
+    let y = TEXT_BOTTOM - height;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.4)';
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = '#f8f6f1';
+    ctx.fillRect(LEFT, y, FRAME.width, height);
+    ctx.restore();
+    y += 36;
+    ctx.fillStyle = '#1c2329';
+    ctx.font = `semi-expanded 750 58px ${FONT}`;
+    for (const row of rows) ctx.fillText(row, LEFT + 44, (y += 66) - 14);
+    ctx.fillStyle = '#424c55';
+    ctx.font = `400 38px ${FONT}`;
+    y += 14;
+    for (const row of notes) ctx.fillText(row, LEFT + 44, (y += 50) - 14);
+  });
+
+const PEN = [
+  ['M0 64 5 50 14 59Z', '#141a3c'],
+  ['M5 50 47 8 56 17 14 59Z', '#e9edf0'],
+  ['M34 21 47 8 56 17 43 30Z', '#8a1538'],
+].map(([path, color]) => ({ path: new Path2D(path), color }));
+const PEN_SIZE = 3.6;
+
+/** Um quadro do vídeo: o 3D, o texto ou a etiqueta, e a caneta. */
+export function drawShot(canvas: HTMLCanvasElement, scene: HTMLCanvasElement, { text, card, pen }: Shot, layers: { text: HTMLCanvasElement; card: HTMLCanvasElement | null }) {
+  if (canvas.width !== POSTER.width) Object.assign(canvas, POSTER);
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(scene, 0, 0, POSTER.width, POSTER.height);
+  if (pen) {
+    ctx.save();
+    ctx.translate(pen.x, pen.y - 64 * PEN_SIZE);
+    ctx.scale(PEN_SIZE, PEN_SIZE);
+    ctx.shadowColor = 'rgba(0,0,0,.35)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 20;
+    for (const { path, color } of PEN) {
+      ctx.fillStyle = color;
+      ctx.fill(path);
+      ctx.shadowColor = 'transparent';
+    }
+    ctx.restore();
+  }
+  for (const [image, alpha] of [[layers.text, text], [layers.card, card]] as const) {
+    if (!image || alpha <= 0) continue;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(image, 0, 0);
+  }
+  ctx.globalAlpha = 1;
 }

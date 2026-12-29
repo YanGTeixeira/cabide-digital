@@ -75,6 +75,10 @@ não entra. Quem restaura noutra máquina cria um novo.
   fotos e links de vídeo. Uma sala nunca abre uma camisa mais reservada do que ela.
 - **Imagem para stories:** feita no navegador (`client/src/three/poster.ts` e `client/src/utils/poster.ts`), sem
   passar pelo servidor. O dono sempre tem o botão; visitantes, só se ele liberar (`shareable`) e a camisa for pública.
+- **Vídeo para stories:** para camisas com 3D, também feito no navegador e sem som. `client/src/three/film.ts` é o
+  roteiro (a camisa sai da moldura, gira e, se houver assinatura traçada, o autógrafo é refeito) e
+  `client/src/utils/record.ts` grava quadro a quadro em MP4 (H.264, 1080×1920, 30 qps) com WebCodecs, pelo `mediabunny`.
+  Gravar e compartilhar exigem HTTPS ou `localhost`.
 - **Ver como visitante:** o client manda o cabeçalho `X-View-As` e o servidor responde como responderia a um
   estranho ou a um amigo. Só vale para leitura e nunca abre nada de outra pessoa.
 - **QR Code:** cada camisa tem o seu, com o endereço `/camisas/<id>`. Como ele vai impresso, essa rota não pode

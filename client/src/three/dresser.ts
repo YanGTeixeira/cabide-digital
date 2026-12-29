@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { ShirtSummary } from '@/types';
 import { mediaUrl } from '@/utils/api';
 import { hangerGeometry, type ShirtShape } from './buildShirt';
-import { closetMaterial, type Twist } from './cloth';
+import { closetMaterial, createCover, type Twist } from './cloth';
 import { GENERIC_SHAPE } from './genericShape';
 import { createPanelMaker, type Panels } from './panels';
 
@@ -77,7 +77,9 @@ export function createDresser(renderer: THREE.WebGLRenderer) {
       }
       const color = new THREE.Color(shirt.color ?? '#8c9aa5');
       geometry.forEach((panel, i) => {
-        const material = closetMaterial(textures[i] ?? null, textures[2] ?? textures[1] ?? null, twist);
+        const cover = sharp ? createCover() : undefined; // de perto, a assinatura pode ser refeita
+        const material = closetMaterial(textures[i] ?? null, textures[2] ?? textures[1] ?? null, twist, cover);
+        material.userData.cover = cover;
         if (textures[2]) material.userData.fade.value = 0; // o avesso já vem pronto
         if (!textures.length) material.color.copy(color);
         const mesh = new THREE.Mesh(panel, material);

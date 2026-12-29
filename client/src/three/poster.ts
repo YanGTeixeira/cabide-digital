@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Shirt, Wall } from '@/types';
-import { FRAME, POSTER, SKIRTING } from '@/utils/poster';
+import type { Autograph, Shirt, Spot, Wall } from '@/types';
+import { mediaUrl } from '@/utils/api';
+import { FRAME, loadImage, POSTER, SKIRTING, type Scene } from '@/utils/poster';
 import { WALLS } from '@/utils/rooms';
 import { disposeTree } from './cloth';
-import { createDresser } from './dresser';
+import { createDresser, type Cloth } from './dresser';
+import { createFilm } from './film';
 import { poolTexture, washTexture } from './museumTextures';
 import { woodTexture } from './wardrobe';
 
@@ -18,7 +20,7 @@ const CENTER = (POSTER.height / 2 - FRAME.top - FRAME.height / 2) * UNIT;
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
 /** Um pedaço de parede do museu com a camisa em 3D, do tamanho exato da imagem. */
-export async function createScene(shirt: Shirt) {
+export async function createScene(shirt: Shirt): Promise<Scene> {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(1);
   renderer.setSize(POSTER.width, POSTER.height, false);
@@ -29,8 +31,8 @@ export async function createScene(shirt: Shirt) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04);
   scene.environment = environment.texture;
-  scene.environmentIntensity = 0.5;
-  scene.add(new THREE.HemisphereLight(0xfff4e4, 0x6b5442, 1.5));
+  const sky = new THREE.HemisphereLight(0xfff4e4, 0x6b5442);
+  scene.add(sky);
   const tall = POSTER.height * UNIT;
   const camera = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan(tall / 2 / DISTANCE)), POSTER.width / POSTER.height, 1, 40);
   camera.position.z = DISTANCE;
@@ -76,6 +78,7 @@ export async function createScene(shirt: Shirt) {
   }
 
   const dresser = createDresser(renderer);
+  const twist = { value: 0 };
   const body = new THREE.Group();
   scene.add(body);
   const dispose = () => {
@@ -88,7 +91,7 @@ export async function createScene(shirt: Shirt) {
     renderer.forceContextLoss(); // abrir e fechar várias vezes não acumula contextos
   };
   try {
-    if (!(await dresser.dress(body, shirt, { value: 0 }, true)) || !dresser.shapes.has(shirt.id)) throw new Error('3d');
+    if (!(await dresser.dress(body, shirt, twist, true)) || !dresser.shapes.has(shirt.id)) throw new Error('3d');
   } catch (error) {
     dispose();
     throw error;
@@ -102,17 +105,63 @@ export async function createScene(shirt: Shirt) {
   hook.position.set(0, body.position.y + size.max.y * scale - 0.06, 0.38);
   scene.add(hook);
 
+  let bright = 0.2;
+  function decorate(wall: Wall) {
+    const { color, dark } = WALLS[wall];
+    paint.color.set(color);
+    trim.color.set(color).multiplyScalar(0.55);
+    panel.color.set(color).lerp(new THREE.Color(dark ? 0xffffff : 0x6e675b), dark ? 0.07 : 0.12);
+    bright = dark ? 0.2 : 0.1;
+  }
+  function light(on: number) {
+    lamp.intensity = 170 * on;
+    scene.environmentIntensity = 0.5 * on;
+    sky.intensity = 1.5 * on;
+    glow.opacity = bright * on;
+  }
+  const place = ({ yaw, out }: { yaw: number; out: number }) => {
+    body.position.z = 0.62 + 1.75 * out;
+    body.rotation.y = yaw;
+  };
+  const coverOf = (side: Spot['side']) => (body.getObjectByName(side) as Cloth | undefined)?.material.userData.cover;
+
+  let film: ReturnType<typeof createFilm> | null = null;
+  let request = 0; // trocou de opção enquanto a foto carregava: vale o último pedido
+  const cut = () => {
+    film?.dispose();
+    film = null;
+    twist.value = 0;
+    return ++request;
+  };
+
   return {
-    paint(wall: Wall, side: 'front' | 'back'): CanvasImageSource {
-      const { color, dark } = WALLS[wall];
-      paint.color.set(color);
-      trim.color.set(color).multiplyScalar(0.55);
-      panel.color.set(color).lerp(new THREE.Color(dark ? 0xffffff : 0x6e675b), dark ? 0.07 : 0.12);
-      glow.opacity = dark ? 0.2 : 0.1;
-      body.rotation.y = side === 'back' ? Math.PI : 0;
+    canvas: renderer.domElement,
+    paint(wall, side) {
+      cut();
+      decorate(wall);
+      light(1);
+      place({ yaw: side === 'back' ? Math.PI : 0, out: 0 });
+      camera.clearViewOffset();
       renderer.render(scene, camera);
       return renderer.domElement;
     },
-    dispose,
+    draft(on) {
+      const ratio = on ? 0.5 : 1;
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    },
+    async film(wall, side, autograph: Autograph | null) {
+      const mine = cut();
+      const shape = dresser.shapes.get(shirt.id)!;
+      const image = autograph?.ink && autograph.spot ? await loadImage(mediaUrl(`/uploads/3d/${shirt.id}/${autograph.spot.side}.webp?v=${shape.version}`)) : null;
+      if (mine !== request) return null;
+      decorate(wall);
+      const covers = { front: coverOf('front'), back: coverOf('back') };
+      film = createFilm({ camera, body, shape, size: POSTER, place, light, twist, covers, render: () => renderer.render(scene, camera) }, side, autograph, image);
+      return film;
+    },
+    dispose() {
+      cut();
+      dispose();
+    },
   };
 }

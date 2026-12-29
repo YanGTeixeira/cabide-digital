@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import type { Person, Shirt, Wall } from '@/types';
-import { slug } from '@/utils/format';
-import { composePoster, createPhotoScene, posterFonts, type Scene } from '@/utils/poster';
+import { formatPartialDate, slug } from '@/utils/format';
+import { cardLayer, composePoster, createPhotoScene, drawShot, posterFonts, textLayer, type Film, type Scene } from '@/utils/poster';
 import { createScene } from '@/three/poster';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
@@ -50,10 +50,21 @@ const Preview = styled.div`
     margin: 0 auto;
   }
 `;
-const Options = styled.div`
+const Controls = styled.div`
   display: grid;
   gap: 18px;
+`;
+const Options = styled.fieldset`
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 
+  &:disabled {
+    opacity: 0.55;
+  }
   fieldset {
     margin: 0;
     padding: 0;
@@ -72,6 +83,19 @@ const Row = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+`;
+const Status = styled.div`
+  display: grid;
+  gap: 6px;
+
+  progress {
+    width: 100%;
+    height: 8px;
+    accent-color: var(--accent);
+  }
+  p {
+    color: var(--ink-2);
+  }
 `;
 const Visitors = styled.div`
   display: grid;
@@ -106,7 +130,7 @@ const Visitors = styled.div`
 type Side = 'front' | 'back';
 
 export default function ShirtPoster({ shirt, owner, wall: startWall = 'graphite', onClose }: { shirt: Shirt; owner: Person; wall?: Wall; onClose: () => void }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const { notify, notifyError, confirm } = useFeedback();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -117,7 +141,19 @@ export default function ShirtPoster({ shirt, owner, wall: startWall = 'graphite'
   const [failed, setFailed] = useState(false);
   const patch = usePatchShirt(shirt.id);
   const shareAll = useShareAll();
-  const canShare = useMemo(() => !!navigator.canShare?.({ files: [new File([''], 'a.jpg', { type: 'image/jpeg' })] }), []);
+  const signed = useMemo(() => shirt.autographs.filter((a) => a.ink && a.spot), [shirt.autographs]);
+  const [kind, setKind] = useState<'image' | 'video'>('image');
+  const [signer, setSigner] = useState(signed.length ? 0 : -1); // qual assinatura aparece no vídeo
+  const [film, setFilm] = useState<Film | null>(null);
+  const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [able, setAble] = useState<boolean | null>(null); // o navegador grava MP4?
+  const [progress, setProgress] = useState<number | null>(null);
+  const [clip, setClip] = useState<File | null>(null);
+  const clock = useRef(0);
+  const recording = useRef<AbortController | null>(null);
+  const video = kind === 'video';
+  const autograph = signed[signer] ?? null;
+  const canShare = useMemo(() => !!navigator.canShare?.({ files: [video ? new File([''], 'a.mp4', { type: 'video/mp4' }) : new File([''], 'a.jpg', { type: 'image/jpeg' })] }), [video]);
 
   useEffect(() => dialogRef.current?.showModal(), []);
 
@@ -153,16 +189,85 @@ export default function ShirtPoster({ shirt, owner, wall: startWall = 'graphite'
       phrase,
       museum,
     }),
-    [shirt, phrase, museum, t]
+    // campo a campo: liberar o botão pros visitantes não pode descartar um vídeo já gravado
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shirt.name, shirt.team, shirt.year, shirt.player, shirt.number, shirt.signers, phrase, museum, t]
   );
   useEffect(() => {
-    if (scene) composePoster(canvasRef.current!, scene, wall, side, text);
-  }, [scene, wall, side, text]);
+    if (scene && !video) composePoster(canvasRef.current!, scene, wall, side, text);
+  }, [scene, video, wall, side, text]);
 
-  const file = () =>
+  // ——— vídeo
+  const layers = useMemo(() => {
+    if (!scene || !video) return null;
+    const detail = autograph && [autograph.date && formatPartialDate(autograph.date, locale), autograph.place].filter(Boolean).join(', ');
+    return { text: textLayer(wall, text), card: autograph && cardLayer(t('rooms.signedBy', { names: autograph.signer }), detail || '') };
+  }, [scene, video, wall, text, autograph, locale, t]);
+  useEffect(() => setClip(null), [layers, side]); // mudou alguma coisa: o vídeo gravado não vale mais
+  useEffect(() => {
+    if (!scene?.film || !video) return;
+    let live = true;
+    scene.film(wall, side, autograph).then(
+      (made) => {
+        if (!live || !made) return;
+        clock.current = 0;
+        setFilm(made);
+      },
+      () => live && notify(t('poster.failed'))
+    );
+    return () => {
+      live = false;
+      setFilm(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, video, wall, side, autograph]);
+  useEffect(() => {
+    if (video && able === null) void import('@/utils/record').then((m) => m.canRecord()).then(setAble, () => setAble(false));
+  }, [video, able]);
+  useEffect(() => () => recording.current?.abort(), []);
+
+  const busy = progress !== null;
+  const shoot = (at: number) => drawShot(canvasRef.current!, scene!.canvas!, film!.show(at), layers!);
+  useEffect(() => {
+    if (!film || !layers || !scene || busy) return;
+    scene.draft?.(true);
+    let frame = 0;
+    let previous = 0;
+    const tick = (now: number) => {
+      if (previous && playing) clock.current += Math.min(0.1, (now - previous) / 1000);
+      previous = now;
+      if (clock.current > film.duration + 0.6) clock.current = 0;
+      shoot(clock.current);
+      if (playing) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [film, layers, playing, busy]);
+
+  async function makeClip() {
+    const control = new AbortController();
+    recording.current = control;
+    setClip(null);
+    setProgress(0);
+    try {
+      const { record } = await import('@/utils/record');
+      scene!.draft?.(false);
+      const blob = await record(canvasRef.current!, film!.duration, shoot, setProgress, control.signal);
+      setClip(new File([blob], `${slug(shirt.name) || 'camisa'}.mp4`, { type: 'video/mp4' }));
+    } catch {
+      if (!control.signal.aborted) notify(t('poster.recordFailed'));
+    }
+    clock.current = 0;
+    recording.current = null;
+    setProgress(null);
+  }
+
+  const picture = () =>
     new Promise<File>((resolve, reject) =>
       canvasRef.current!.toBlob((blob) => (blob ? resolve(new File([blob], `${slug(shirt.name) || 'camisa'}.jpg`, { type: 'image/jpeg' })) : reject(new Error('jpg'))), 'image/jpeg', 0.93)
     );
+  const file = async () => (video ? clip! : picture());
   async function download() {
     try {
       const image = await file();
@@ -197,32 +302,84 @@ export default function ShirtPoster({ shirt, owner, wall: startWall = 'graphite'
           <canvas ref={canvasRef} role="img" aria-label={t('poster.alt', { name: shirt.name })} hidden={!scene} />
           {!scene && <p role="status">{t(failed ? 'poster.failed' : 'poster.making')}</p>}
         </Preview>
-        <Options>
-          <WallPicker value={wall} onChange={setWall} />
-          {shirt.back && (
-            <fieldset>
-              <legend>{t('poster.side')}</legend>
-              <Row>
-                {(['front', 'back'] as const).map((s) => (
-                  <FilterButton key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>
-                    {t(`shirtForm.${s}`)}
-                  </FilterButton>
-                ))}
-              </Row>
-            </fieldset>
-          )}
-          <Field label={t('poster.phrase')}>
-            <Textarea value={phrase} maxLength={140} placeholder={t('poster.phrasePlaceholder')} onChange={(e) => setPhrase(e.target.value)} />
-          </Field>
-          <Row>
-            {canShare && (
-              <Button $variant="solid" disabled={!scene} onClick={share}>
-                {t('poster.share')}
-              </Button>
+        <Controls>
+          <Options disabled={busy}>
+            {scene?.film && (
+              <fieldset>
+                <legend>{t('poster.format')}</legend>
+                <Row>
+                  {(['image', 'video'] as const).map((k) => (
+                    <FilterButton key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
+                      {t(`poster.${k}`)}
+                    </FilterButton>
+                  ))}
+                </Row>
+              </fieldset>
             )}
-            <Button $variant={canShare ? undefined : 'solid'} disabled={!scene} onClick={download}>
-              {t('poster.download')}
-            </Button>
+            <WallPicker value={wall} onChange={setWall} />
+            {shirt.back && (
+              <fieldset>
+                <legend>{t('poster.side')}</legend>
+                <Row>
+                  {(['front', 'back'] as const).map((s) => (
+                    <FilterButton key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>
+                      {t(`shirtForm.${s}`)}
+                    </FilterButton>
+                  ))}
+                </Row>
+              </fieldset>
+            )}
+            {video && signed.length > 0 && (
+              <fieldset>
+                <legend>{t('poster.autograph')}</legend>
+                <Row>
+                  {[...signed.keys(), -1].map((i) => (
+                    <FilterButton key={i} type="button" aria-pressed={signer === i} onClick={() => setSigner(i)}>
+                      {signed[i]?.signer ?? t('poster.noAutograph')}
+                    </FilterButton>
+                  ))}
+                </Row>
+              </fieldset>
+            )}
+            <Field label={t('poster.phrase')}>
+              <Textarea value={phrase} maxLength={140} placeholder={t('poster.phrasePlaceholder')} onChange={(e) => setPhrase(e.target.value)} />
+            </Field>
+          </Options>
+          {busy && (
+            <Status>
+              <p>{t('poster.recording', { n: Math.round(progress * 100) })}</p>
+              <progress max={1} value={progress} aria-label={t('poster.record')} />
+              <p>{t('poster.keepOpen')}</p>
+            </Status>
+          )}
+          {video && able === false && <p role="alert">{t('poster.noRecord')}</p>}
+          <Row>
+            {busy ? (
+              <Button onClick={() => recording.current?.abort()}>{t('common.cancel')}</Button>
+            ) : (
+              <>
+                {video && !clip && able !== false && (
+                  <Button $variant="solid" disabled={!film || !able} onClick={makeClip}>
+                    {t('poster.record')}
+                  </Button>
+                )}
+                {(!video || clip) && canShare && (
+                  <Button $variant="solid" disabled={!scene} onClick={share}>
+                    {t(video ? 'poster.shareVideo' : 'poster.share')}
+                  </Button>
+                )}
+                {(!video || clip) && (
+                  <Button $variant={canShare ? undefined : 'solid'} disabled={!scene} onClick={download}>
+                    {t(video ? 'poster.downloadVideo' : 'poster.download')}
+                  </Button>
+                )}
+                {video && (
+                  <Button disabled={!film} onClick={() => setPlaying(!playing)}>
+                    {t(playing ? 'poster.pause' : 'poster.play')}
+                  </Button>
+                )}
+              </>
+            )}
             <Button $variant="quiet" onClick={() => dialogRef.current?.close()}>
               {t('common.close')}
             </Button>
@@ -245,7 +402,7 @@ export default function ShirtPoster({ shirt, owner, wall: startWall = 'graphite'
               )}
             </Visitors>
           )}
-        </Options>
+        </Controls>
       </Columns>
     </Dialog>
   );

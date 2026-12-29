@@ -45,6 +45,13 @@ export interface Cover {
 }
 export const createCover = (): Cover => ({ uClean: { value: null }, uMask: { value: null }, uCoverRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uCovering: { value: 0 } });
 
+const COVER_UNIFORMS = 'uniform sampler2D uClean;\nuniform sampler2D uMask;\nuniform vec4 uCoverRect;\nuniform float uCovering;\n';
+const COVER_UP = (color: string) => `
+         vec2 at = (vMapUv - uCoverRect.xy) / uCoverRect.zw;
+         vec3 clean = texture2D(uClean, at).rgb;
+         float hide = texture2D(uMask, at).r * uCovering * step(0.0, min(min(at.x, at.y), min(1.0 - at.x, 1.0 - at.y)));
+         ${color}.rgb = mix(${color}.rgb, clean, hide);`;
+
 export function clothMaterial(map: THREE.Texture | null, side: THREE.Side, weave: THREE.Texture, twist: Twist, cover?: Cover) {
   const material = new THREE.MeshPhysicalMaterial({ map, side, roughness: 0.86, normalMap: weave, normalScale: new THREE.Vector2(0.16, 0.16) });
   material.onBeforeCompile = (shader) => {
@@ -53,13 +60,10 @@ export function clothMaterial(map: THREE.Texture | null, side: THREE.Side, weave
     if (!cover) return;
     Object.assign(shader.uniforms, cover);
     shader.fragmentShader =
-      `uniform sampler2D uClean;\nuniform sampler2D uMask;\nuniform vec4 uCoverRect;\nuniform float uCovering;\n${shader.fragmentShader}`.replace(
+      `${COVER_UNIFORMS}${shader.fragmentShader}`.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-         vec2 at = (vMapUv - uCoverRect.xy) / uCoverRect.zw;
-         vec3 clean = texture2D(uClean, at).rgb;
-         float hide = texture2D(uMask, at).r * uCovering * step(0.0, min(min(at.x, at.y), min(1.0 - at.x, 1.0 - at.y)));
-         diffuseColor.rgb = mix(diffuseColor.rgb, clean, hide);`
+         ${COVER_UP('diffuseColor')}`
       );
   };
   material.customProgramCacheKey = () => (cover ? 'cloth-cover' : 'cloth');
@@ -71,21 +75,23 @@ export function clothMaterial(map: THREE.Texture | null, side: THREE.Side, weave
  * longe não aparece). O avesso é a própria estampa das costas,
  * mais clara e desfocada, pra não se ler nome e número ao contrário.
  */
-export function closetMaterial(map: THREE.Texture | null, lining: THREE.Texture | null, twist: Twist) {
+export function closetMaterial(map: THREE.Texture | null, lining: THREE.Texture | null, twist: Twist, cover?: Cover) {
   const material = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, shadowSide: THREE.FrontSide, roughness: 0.86 });
   const inner = { value: lining };
   const fade = { value: 0.3 };
   Object.assign(material.userData, { inner, fade });
-  material.customProgramCacheKey = () => (map ? 'closet' : 'closet-plain');
+  material.customProgramCacheKey = () => (!map ? 'closet-plain' : cover ? 'closet-cover' : 'closet');
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTwist = twist;
     shader.uniforms.uInner = inner;
     shader.uniforms.uFade = fade;
     shader.vertexShader = hang(shader.vertexShader);
+    if (map && cover) Object.assign(shader.uniforms, cover);
     if (map)
-      shader.fragmentShader = `uniform sampler2D uInner;\nuniform float uFade;\n${shader.fragmentShader}`.replace(
+      shader.fragmentShader = `${cover ? COVER_UNIFORMS : ''}uniform sampler2D uInner;\nuniform float uFade;\n${shader.fragmentShader}`.replace(
         '#include <map_fragment>',
         `vec4 sampled = gl_FrontFacing ? texture2D(map, vMapUv) : mix(texture2D(uInner, vMapUv, uFade * 16.0), vec4(1.0), uFade);
+         ${cover ? `if (gl_FrontFacing) { ${COVER_UP('sampled')} }` : ''}
          diffuseColor *= sampled;`
       );
   };
