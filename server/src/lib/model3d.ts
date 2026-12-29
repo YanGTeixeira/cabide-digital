@@ -27,7 +27,7 @@ export interface Photos {
 }
 
 export const model3dEnabled = () => process.env.MODEL3D === 'on';
-const toolsDir = () => path.resolve(process.env.MODEL3D_TOOLS || path.join('..', 'tools', '3d'));
+export const toolsDir = () => path.resolve(process.env.MODEL3D_TOOLS || path.join('..', 'tools', '3d'));
 /** Recortes e marcações de cada camisa; permite refazer só a parte que mudou. */
 const workDir = (id: string) => path.join(toolsDir(), 'trabalho', id);
 const file = (url: string) => path.join(uploadDir(), path.basename(url));

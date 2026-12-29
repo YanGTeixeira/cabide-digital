@@ -11,7 +11,9 @@
     "test": "vitest run",
     "seed": "tsx src/scripts/seed.ts",
     "migrate": "tsx src/scripts/migrate-photos.ts",
-    "3d": "tsx src/scripts/models3d.ts"
+    "3d": "tsx src/scripts/models3d.ts",
+    "backup": "tsx src/scripts/backup.ts backup",
+    "restore": "tsx src/scripts/backup.ts restore"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

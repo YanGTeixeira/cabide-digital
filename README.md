@@ -41,14 +41,27 @@ o comando não roda com `NODE_ENV=production`.
 | Onde   | Comando         | O que faz                                                         |
 |--------|-----------------|-------------------------------------------------------------------|
 | server | `npm test`      | Testes da API, com MongoDB em memória (não toca nos seus dados)   |
+| server | `npm run backup` | Guarda banco, fotos e 3D num arquivo só (veja abaixo)               |
 | ambos  | `npm run lint`  | Checagem de tipos                                                 |
 | ambos  | `npm run build` | Build de produção                                                 |
+
+## Backup
+
+```bash
+cd server
+npm run backup                       # grava em server/backups/
+npm run backup -- /caminho/da/pasta  # grava em outro lugar, como um HD externo
+npm run restore -- arquivo.tar.gz    # devolve tudo num banco e em pastas vazias
+```
+
+O arquivo tem dados pessoais: guarde em lugar privado e, de preferência, fora deste computador. O `.env`
+não entra. Quem restaura noutra máquina cria um novo.
 
 ## Como funciona
 
 - **Fotos:** ficam em `server/uploads/`, em WebP, com uma versão grande e uma miniatura. As listas só
   carregam miniaturas. Fotos enviadas e nunca usadas são apagadas depois de 24 horas. Para usar S3 ou
-  R2, basta trocar `server/src/lib/storage.ts`. **Faça backup dessa pasta junto com o banco.**
+  R2, basta trocar `server/src/lib/storage.ts`. O `npm run backup` já inclui essa pasta.
 - **Visibilidade:** cada camisa é pública, só para amigos ou privada. A regra fica em `visibleTo`
   (`server/src/models/Shirt.ts`), e toda leitura de camisa de outra pessoa deve passar por ela.
 - **Erros:** o Express 5 encaminha qualquer falha para `server/src/lib/errors.ts`. As respostas de erro
