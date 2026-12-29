@@ -94,3 +94,31 @@ it('correção troca a original, e a foto antiga vai embora', async () => {
   expect(onDisk(two.url)).toBe(true);
   expect((await chefe.get('/history/proposals')).body.waiting).toEqual([]);
 }, 20_000);
+
+it('ficha, estádio, técnico e momento seguem o mesmo caminho', async () => {
+  const [chefe, ana] = [await user('Chefe'), await user('Ana')];
+  await makeAdmin(chefe.id);
+  const about = { team: 'Galo', source: 'Livro' };
+  const add = (who: typeof chefe, body: object, status = 201) => who.post('/history').send({ ...about, ...body }).expect(status);
+  await add(ana, { kind: 'fact', name: 'Leão' }, 400);
+  await add(ana, { kind: 'fact', topic: 'founded', name: '1º de setembro' }, 400);
+  await add(ana, { kind: 'moment', name: 'Primeiro jogo' }, 400);
+  await add(chefe, { kind: 'fact', topic: 'founded', name: '1º de setembro de 1923', year: 1923 });
+  // da fundação só há uma; de apelido pode haver vários
+  await add(ana, { kind: 'fact', topic: 'founded', name: 'Outro dia', year: 1924 }, 400);
+  for (const name of ['Leão', 'Time da Raça']) await add(chefe, { kind: 'fact', topic: 'nickname', name, year: 1950, level: 'state' });
+  await add(ana, { kind: 'fact', topic: 'nickname', name: 'leao' }, 400);
+  await add(chefe, { kind: 'stadium', name: 'Ressacada', year: 1983, topic: 'city' });
+  await add(chefe, { kind: 'coach', name: 'Silas', year: 2008, until: 2016 });
+  for (const year of [2008, 2014]) await add(chefe, { kind: 'moment', name: 'Acesso', year, until: 2020 });
+  await add(ana, { kind: 'moment', name: 'Acesso', year: 2014 }, 400);
+
+  const team = (await ana.get('/teams/galo').expect(200)).body;
+  expect(team.facts).toMatchObject([{ topic: 'founded', year: 1923 }, { topic: 'nickname', name: 'Leão', year: null, level: null }, { name: 'Time da Raça' }]);
+  expect(team).toMatchObject({ stadiums: [{ name: 'Ressacada', topic: null, until: null }], coaches: [{ until: 2016 }], moments: [{ year: 2008, until: null }, { year: 2014 }], trophies: [] });
+
+  const { id } = team.facts[1];
+  const fix = (await add(ana, { kind: 'fact', topic: 'mascot', name: 'Leão', replaces: id })).body.item;
+  await chefe.put(`/history/${fix.id}/approve`).expect(200);
+  expect((await ana.get('/teams/galo')).body.facts.find((f: any) => f.id === id)).toMatchObject({ topic: 'mascot', name: 'Leão' });
+});

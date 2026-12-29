@@ -4,6 +4,8 @@ import { slug } from '@/utils/format';
 /** Taças modeladas a partir de fotos da entrega. O desenho muda a cada edição, por isso o ano faz parte da chave. */
 const REPLICAS = {
   'campeonato-brasileiro-serie-c-1998': 'serie-c-1998',
+  'campeonato-catarinense-1975': 'catarinense-1975',
+  'campeonato-catarinense-1997': 'catarinense-1997',
   'campeonato-catarinense-2012': 'catarinense-2012',
   'campeonato-catarinense-2019': 'catarinense-2019',
   'campeonato-catarinense-2021': 'catarinense-2021',

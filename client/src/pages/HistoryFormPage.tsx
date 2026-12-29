@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
-import type { History, HistoryInput, HistoryKind, Team, TrophyLevel } from '@/types';
+import type { FactTopic, History, HistoryInput, HistoryKind, Team, TrophyLevel } from '@/types';
 import { useUser } from '@/contexts/AuthContext';
 import { useErrorText, useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
@@ -11,8 +11,10 @@ import { useTitle } from '@/hooks/useTitle';
 import { Button, ErrorState, Field, FilterBar, FilterButton, Input, Loading, PageHeader, Select, Textarea } from '@/components/ui';
 import { PhotoInput } from '@/components/PhotoInput';
 import { LEVELS } from '@/components/TrophyRoom';
+import { TOPICS } from '@/components/ClubStory';
 
-const KINDS: HistoryKind[] = ['trophy', 'idol', 'crest'];
+const KINDS: HistoryKind[] = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact'];
+const STAYS: HistoryKind[] = ['idol', 'coach', 'stadium'];
 const Form = styled.form`
   display: grid;
   gap: 18px;
@@ -21,6 +23,9 @@ const Form = styled.form`
   border-radius: var(--radius-lg);
   background: var(--surface);
 
+  [role='group'] {
+    flex-wrap: wrap;
+  }
   .pair {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
@@ -51,7 +56,7 @@ const Form = styled.form`
   }
 `;
 
-function HistoryForm({ team, item, start }: { team: Team; item?: History; start: HistoryKind }) {
+function HistoryForm({ team, item, start, about }: { team: Team; item?: History; start: HistoryKind; about: FactTopic }) {
   const { t } = useT();
   const { admin } = useUser();
   const { notify } = useFeedback();
@@ -60,6 +65,7 @@ function HistoryForm({ team, item, start }: { team: Team; item?: History; start:
   const tell = useTellHistory();
   const [draft, setDraft] = useState(() => ({
     kind: item?.kind ?? start,
+    topic: item?.topic ?? about,
     name: item?.name ?? '',
     year: item?.year ? String(item.year) : '',
     until: item?.until ? String(item.until) : '',
@@ -81,7 +87,10 @@ function HistoryForm({ team, item, start }: { team: Team; item?: History; start:
     setError('');
   };
   const known = useMemo(() => new Map(team.trophies.map((h) => [h.name, h.level!])), [team]);
-  const { kind } = draft;
+  const { kind, topic } = draft;
+  const hasYear = kind !== 'fact' || topic === 'founded';
+  const nameLabel = kind === 'fact' ? t(`history.topic.${topic}`) : kind === 'crest' ? '' : t(({ trophy: 'history.competition', idol: 'history.idol', moment: 'history.happened', stadium: 'history.stadium', coach: 'history.coach' } as const)[kind]);
+  const yearLabel = t(({ trophy: 'history.year', idol: 'history.from', coach: 'history.from', crest: 'crests.year', stadium: 'history.home', moment: 'history.when', fact: 'history.when' } as const)[kind]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -89,9 +98,9 @@ function HistoryForm({ team, item, start }: { team: Team; item?: History; start:
     const wrong = (y: number | null) => y !== null && !(y >= 1860 && y <= 2100);
     if (kind === 'crest' && !draft.photo) return setError(t('crests.needPhoto'));
     if (kind !== 'crest' && !draft.name.trim()) return setError(t('history.needName'));
-    if (wrong(year) || wrong(until) || (kind !== 'idol' && !year) || (until && (!year || until < year))) return setError(t('wishes.badYear'));
+    if (wrong(year) || wrong(until) || (hasYear && !STAYS.includes(kind) && !year) || (until && (!year || until < year))) return setError(t('wishes.badYear'));
     if (draft.source.trim().length < 3) return setError(t('history.needSource'));
-    const input: HistoryInput = { ...draft, team: team.name, year, until, replaces: item?.id ?? null };
+    const input: HistoryInput = { ...draft, team: team.name, topic: kind === 'fact' ? topic : null, year: hasYear ? year : null, until: STAYS.includes(kind) ? until : null, replaces: item?.id ?? null };
     try {
       await tell.mutateAsync(input);
     } catch (err) {
@@ -114,8 +123,19 @@ function HistoryForm({ team, item, start }: { team: Team; item?: History; start:
         </FilterBar>
       )}
       {!admin && <p className="hint">{t('history.hint')}</p>}
+      {kind === 'fact' && (
+        <Field label={t('history.topic')}>
+          <Select value={topic} onChange={(e) => update({ topic: e.target.value as FactTopic })}>
+            {TOPICS.map((k) => (
+              <option key={k} value={k}>
+                {t(`history.topic.${k}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       {kind !== 'crest' && (
-        <Field label={t(kind === 'trophy' ? 'history.competition' : 'history.idol')}>
+        <Field label={nameLabel}>
           <Input value={draft.name} maxLength={80} list={kind === 'trophy' ? 'competitions' : undefined} onChange={(e) => update({ name: e.target.value, ...(kind === 'trophy' && known.has(e.target.value) && { level: known.get(e.target.value)! }) })} />
           <datalist id="competitions">
             {[...known.keys()].map((name) => (
@@ -125,9 +145,11 @@ function HistoryForm({ team, item, start }: { team: Team; item?: History; start:
         </Field>
       )}
       <div className="pair">
-        <Field label={t(kind === 'trophy' ? 'history.year' : kind === 'idol' ? 'history.from' : 'crests.year')}>
-          <Input type="number" inputMode="numeric" value={draft.year} onChange={(e) => update({ year: e.target.value })} />
-        </Field>
+        {hasYear && (
+          <Field label={yearLabel}>
+            <Input type="number" inputMode="numeric" value={draft.year} onChange={(e) => update({ year: e.target.value })} />
+          </Field>
+        )}
         {kind === 'trophy' && (
           <Field label={t('history.level')}>
             <Select value={draft.level} onChange={(e) => update({ level: e.target.value as TrophyLevel })}>
@@ -139,15 +161,15 @@ function HistoryForm({ team, item, start }: { team: Team; item?: History; start:
             </Select>
           </Field>
         )}
+        {STAYS.includes(kind) && (
+          <Field label={t('history.until')}>
+            <Input type="number" inputMode="numeric" value={draft.until} onChange={(e) => update({ until: e.target.value })} />
+          </Field>
+        )}
         {kind === 'idol' && (
-          <>
-            <Field label={t('history.until')}>
-              <Input type="number" inputMode="numeric" value={draft.until} onChange={(e) => update({ until: e.target.value })} />
-            </Field>
-            <Field label={t('history.number')}>
-              <Input value={draft.number} maxLength={4} inputMode="numeric" onChange={(e) => update({ number: e.target.value })} />
-            </Field>
-          </>
+          <Field label={t('history.number')}>
+            <Input value={draft.number} maxLength={4} inputMode="numeric" onChange={(e) => update({ number: e.target.value })} />
+          </Field>
         )}
       </div>
       {kind === 'crest' && (
@@ -162,7 +184,7 @@ function HistoryForm({ team, item, start }: { team: Team; item?: History; start:
       <Field label={t('history.source')}>
         <Input value={draft.source} maxLength={200} placeholder={t('history.sourcePlaceholder')} onChange={(e) => update({ source: e.target.value })} />
       </Field>
-      <div className="photo" data-whole={kind !== 'idol' || undefined}>
+      <div className="photo" data-whole={['trophy', 'crest', 'fact'].includes(kind) || undefined}>
         <PhotoInput
           label={t(kind === 'crest' ? 'crests.photo' : 'history.photo')}
           hint={t('shirtForm.addPhoto')}
@@ -194,13 +216,13 @@ export function HistoryFormPage() {
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
   if (!query.data) return <Loading />;
   const team = query.data;
-  const item = [...team.trophies, ...team.idols, ...team.crests].find((h) => h.id === params.get('corrigir'));
+  const item = [...team.trophies, ...team.idols, ...team.crests, ...team.moments, ...team.stadiums, ...team.coaches, ...team.facts].find((h) => h.id === params.get('corrigir'));
   return (
     <>
       <PageHeader>
         <h1>{item ? t('history.fix', { name: item.name || t('team.crestOf', { team: team.name }) }) : t('history.title', { team: team.name })}</h1>
       </PageHeader>
-      <HistoryForm key={item?.id} team={team} item={item} start={KINDS.find((k) => k === params.get('tipo')) ?? 'trophy'} />
+      <HistoryForm key={item?.id} team={team} item={item} start={KINDS.find((k) => k === params.get('tipo')) ?? 'trophy'} about={TOPICS.find((k) => k === params.get('dado')) ?? 'fullname'} />
     </>
   );
 }

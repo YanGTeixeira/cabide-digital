@@ -76,14 +76,19 @@ const Shelf = styled.ul`
 
 export function JerseyBack({ name, number, color }: { name: string; number: string; color: string }) {
   const label = name.toLocaleUpperCase('pt-BR');
+  // nome comprido vai em duas linhas, em vez de espremido
+  const cut = label.length > 9 ? label.indexOf(' ') : -1;
+  const lines = cut > 0 ? [label.slice(0, cut), label.slice(cut + 1)] : [label];
   return (
     <svg viewBox="0 0 126 156" aria-hidden>
       <path d="M44 8 14 20 2 58l22 8 3-9v93q36 7 72 0V57l3 9 22-8-12-38L82 8q-19 11-38 0z" fill={color} />
       <path d="M44 8q19 16 38 0l-4-2q-15 9-30 0z" fill="#fff" opacity=".55" />
       <path d="M27 57v93q5 1 9 1.500V40zM99 57v93q-5 1-9 1.500V40z" fill="#000" opacity=".12" />
-      <text x="63" y="52" textAnchor="middle" fill="#fff" fontSize="13" fontWeight="750" textLength={label.length > 7 ? 62 : undefined} lengthAdjust="spacingAndGlyphs">
-        {label}
-      </text>
+      {lines.map((line, i) => (
+        <text key={i} x="63" y={lines.length > 1 ? 45 + i * 13 : 52} textAnchor="middle" fill="#fff" fontSize={lines.length > 1 ? 11 : 13} fontWeight="750" textLength={line.length > (lines.length > 1 ? 8 : 7) ? 62 : undefined} lengthAdjust="spacingAndGlyphs">
+          {line}
+        </text>
+      ))}
       {number && (
         <text x="63" y="114" textAnchor="middle" fill="#fff" fontSize="58" fontWeight="800">
           {number}

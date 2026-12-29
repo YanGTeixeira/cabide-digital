@@ -8,7 +8,8 @@ import { useT } from '@/contexts/LocaleContext';
 import { useApprove, useDeleteHistory, useProposals, useRefuse } from '@/hooks/history';
 import { useTitle } from '@/hooks/useTitle';
 import { Button, EmptyState, ErrorState, Field, Input, Loading, PageHeader } from '@/components/ui';
-import { useWhen } from '@/pages/TeamPage';
+import { Source } from '@/components/ClubStory';
+import { useWhen } from '@/hooks/useWhen';
 
 const List = styled.section`
   max-width: 760px;
@@ -70,7 +71,9 @@ function Content({ item, label }: { item: History; label?: string }) {
       {item.level && <p className="quiet">{t(`history.level.${item.level}`)}</p>}
       {item.photo && <img src={api.mediaUrl(item.photo)} alt="" />}
       {item.text && <p>{item.text}</p>}
-      <p className="quiet">{t('crests.sourceValue', { source: item.source })}</p>
+      <p className="quiet">
+        <Source item={item} />
+      </p>
     </div>
   );
 }

@@ -2,11 +2,13 @@ import { Schema, model, Types } from 'mongoose';
 import { thumbUrl } from '../lib/storage.js';
 import { toPerson } from './User.js';
 
-export const HISTORY_KIND = ['trophy', 'idol', 'crest'] as const;
+export const HISTORY_KIND = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact'] as const;
+/** Os dados da ficha do clube. */
+export const FACT_TOPIC = ['fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival'] as const;
 export const TROPHY_LEVEL = ['national', 'regional', 'state', 'city', 'friendly'] as const;
 
 /**
- * Um pedaço da história de um time: taça, ídolo ou escudo. É de todos: qualquer pessoa propõe, com fonte,
+ * Um pedaço da história de um time: taça, ídolo, escudo, momento, estádio, técnico ou dado da ficha. É de todos: qualquer pessoa propõe, com fonte,
  * e só aparece depois que um administrador aprova.
  */
 export interface HistoryDoc {
@@ -14,9 +16,10 @@ export interface HistoryDoc {
   kind: (typeof HISTORY_KIND)[number];
   team: string;
   slug: string; // o time no endereço
-  name: string; // competição ou ídolo
+  topic: (typeof FACT_TOPIC)[number] | null; // ficha: qual dado; o valor vai no nome
+  name: string; // competição, ídolo, estádio, técnico, o que aconteceu
   year: number | null;
-  until: number | null; // ídolo: último ano no time
+  until: number | null; // ídolo, técnico e estádio: último ano no time
   decade: boolean; // escudo: só se sabe a década
   level: (typeof TROPHY_LEVEL)[number] | null;
   number: string;
@@ -35,6 +38,7 @@ const HistorySchema = new Schema<HistoryDoc>(
     kind: { type: String, enum: HISTORY_KIND, required: true },
     team: { type: String, required: true },
     slug: { type: String, required: true },
+    topic: { type: String, enum: [...FACT_TOPIC, null], default: null },
     name: { type: String, default: '' },
     year: { type: Number, default: null },
     until: { type: Number, default: null },
@@ -60,6 +64,7 @@ export const toHistory = (h: HistoryDoc) => ({
   kind: h.kind,
   team: h.team,
   slug: h.slug,
+  topic: h.topic ?? null,
   name: h.name,
   year: h.year,
   until: h.until,

@@ -5,6 +5,8 @@ import { CUP_MODELS, type CupModel, type Win } from '@/utils/cups';
 
 const REAL: Record<string, Win> = {
   'serie-c-1998': { name: 'Campeonato Brasileiro, Série C', level: 'national', year: 1998 },
+  'catarinense-1975': { name: 'Campeonato Catarinense', level: 'state', year: 1975 },
+  'catarinense-1997': { name: 'Campeonato Catarinense', level: 'state', year: 1997 },
   'catarinense-2012': { name: 'Campeonato Catarinense', level: 'state', year: 2012 },
   'catarinense-2019': { name: 'Campeonato Catarinense', level: 'state', year: 2019 },
   'catarinense-2021': { name: 'Campeonato Catarinense', level: 'state', year: 2021 },

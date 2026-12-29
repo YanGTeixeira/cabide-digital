@@ -11,10 +11,12 @@ import { useT } from '@/contexts/LocaleContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
 import { useDeleteHistory, useProposals, useTeam } from '@/hooks/history';
 import { useTitle } from '@/hooks/useTitle';
+import { useWhen } from '@/hooks/useWhen';
 import { Button, ButtonLink, ErrorState, IconButton, Loading, Modal } from '@/components/ui';
 import { CloseIcon, ShieldIcon } from '@/components/icons';
 import { Cup, TrophyRoom } from '@/components/TrophyRoom';
-import { IdolShelf, JerseyBack, idolYears } from '@/components/IdolShelf';
+import { IdolShelf, JerseyBack } from '@/components/IdolShelf';
+import { ClubFile, Coaches, Missing, Source, Stadiums, Timeline } from '@/components/ClubStory';
 import { ShirtRail } from '@/components/ShirtRail';
 
 const Cup3D = lazy(() => import('@/components/Cup3D'));
@@ -278,11 +280,6 @@ function spans(years: number[]) {
   return out.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ');
 }
 
-export function useWhen() {
-  const { t } = useT();
-  return (h: History) => (h.kind === 'idol' ? idolYears(h) : h.decade ? t('crests.decade', { year: Math.floor(h.year! / 10) * 10 }) : String(h.year));
-}
-
 function CupStage({ item }: { item: History }) {
   const { t } = useT();
   const [ready, setReady] = useState(false);
@@ -310,16 +307,16 @@ function Detail({ item, team, color, onClose }: { item: History; team: Team; col
   const remove = useDeleteHistory();
   useEffect(() => ref.current?.showModal(), []);
   const key = slug(item.name);
-  const shirts = item.kind === 'crest' ? [] : team.shirts.filter((s) => (item.kind === 'trophy' ? s.year === item.year : [s.player, ...s.signers].some((n) => slug(n) === key)));
+  const shirts = !['trophy', 'moment', 'idol'].includes(item.kind) ? [] : team.shirts.filter((s) => (item.kind !== 'idol' ? s.year === item.year : [s.player, ...s.signers].some((n) => slug(n) === key)));
   const title = item.kind === 'crest' ? t('team.crestOf', { team: team.name }) : item.name;
   async function handleRemove() {
-    if (!(await confirm({ message: t('team.confirmRemove', { name: `${title}, ${when(item)}` }), confirmLabel: t('common.remove') }))) return;
+    if (!(await confirm({ message: t('team.confirmRemove', { name: [title, when(item)].filter(Boolean).join(', ') }), confirmLabel: t('common.remove') }))) return;
     remove.mutate(item.id, { onSuccess: () => ref.current?.close() });
   }
   return (
     <Dialog ref={ref} aria-labelledby="history-title" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
       <header>
-        {item.photo ? <img src={api.mediaUrl(item.photo)} alt="" /> : item.kind !== 'trophy' && <JerseyBack name={item.name} number={item.number} color={color} />}
+        {item.photo ? <img src={api.mediaUrl(item.photo)} alt="" /> : item.kind === 'idol' && <JerseyBack name={item.name} number={item.number} color={color} />}
         <div>
           <h2 id="history-title">{title}</h2>
           <p className="when">{when(item)}</p>
@@ -331,7 +328,7 @@ function Detail({ item, team, color, onClose }: { item: History; team: Team; col
       {item.kind === 'trophy' && !item.photo && <CupStage item={item} />}
       {item.text && <p className="story">{item.text}</p>}
       <small>
-        {t('crests.sourceValue', { source: item.source })}
+        <Source item={item} />
         {item.author && (
           <>
             <br />
@@ -341,7 +338,7 @@ function Detail({ item, team, color, onClose }: { item: History; team: Team; col
       </small>
       {shirts.length > 0 && (
         <>
-          <h3>{t(item.kind === 'trophy' ? 'team.shirtsOfYear' : 'team.shirtsOfIdol', { year: item.year ?? '', name: item.name })}</h3>
+          <h3>{t(item.kind !== 'idol' ? 'team.shirtsOfYear' : 'team.shirtsOfIdol', { year: item.year ?? '', name: item.name })}</h3>
           <ul>
             {shirts.slice(0, 30).map((s) => (
               <li key={s.id}>
@@ -428,6 +425,7 @@ export function TeamPage() {
         </ButtonLink>
         {(waiting > 0 || !!proposals?.mine.length) && <ButtonLink to="/historia">{waiting ? t('team.waiting', { n: waiting }) : t('team.mine')}</ButtonLink>}
       </Tools>
+      <ClubFile facts={team.facts} onOpen={setOpen} />
 
       {team.trophies.length > 0 ? (
         <TrophyRoom trophies={team.trophies} onOpen={setOpen} />
@@ -438,6 +436,8 @@ export function TeamPage() {
           <ButtonLink to={tell('trophy')}>{t('team.addTrophy')}</ButtonLink>
         </Section>
       )}
+
+      <Timeline team={team} onOpen={setOpen} />
 
       <Section id="idolos">
         <h2>{t('team.idols')}</h2>
@@ -450,6 +450,9 @@ export function TeamPage() {
           </>
         )}
       </Section>
+
+      <Coaches coaches={team.coaches} onOpen={setOpen} />
+      <Stadiums stadiums={team.stadiums} onOpen={setOpen} />
 
       <Section id="escudos">
         <h2>{t('crests.title')}</h2>
@@ -488,6 +491,7 @@ export function TeamPage() {
           {!all && team.shirts.length > FEW && <Button onClick={() => setAll(true)}>{t('team.seeAll', { n: team.shirts.length })}</Button>}
         </Section>
       )}
+      <Missing team={team} />
       {open && <Detail key={open.id} item={open} team={team} color={color} onClose={() => setOpen(null)} />}
     </>
   );
