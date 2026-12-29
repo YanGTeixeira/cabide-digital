@@ -50,19 +50,19 @@ describe('ficha completa', () => {
     const [certificate, receipt] = [(await ana.image()).url, (await ana.image()).url];
     const { id } = await ana.shirt({
       autographs: [{ signer: 'Pelé', certificate }],
-      provenance: { from: 'Fulano', how: 'Compra', date: '', notes: '' }, paid: 321, worth: 654, receipts: [receipt],
+      provenance: { from: 'Fulano', how: 'Compra', date: '', notes: '' }, paid: 70321.09, worth: 80654.09, receipts: [receipt],
     });
     const seen = async (who: Person) => (await who.get(`/shirts/${id}`).expect(200)).body.shirt;
     // de fábrica, tudo é só do dono
     for (const who of [amiga, estranha]) {
       const raw = JSON.stringify(await seen(who));
-      for (const secret of ['Fulano', '321', '654', receipt, certificate]) expect(raw, secret).not.toContain(secret);
+      for (const secret of ['Fulano', '70321.09', '80654.09', receipt, certificate]) expect(raw, secret).not.toContain(secret);
       expect((await seen(who)).privacy).toBeNull();
-      expect(JSON.stringify((await who.get(`/users/${ana.id}/shirts`)).body)).not.toContain('654');
-      expect(JSON.stringify((await who.get('/feed')).body)).not.toContain('654');
+      expect(JSON.stringify((await who.get(`/users/${ana.id}/shirts`)).body)).not.toContain('80654.09');
+      expect(JSON.stringify((await who.get('/feed')).body)).not.toContain('80654.09');
     }
     await ana.put(`/shirts/${id}`).send({ privacy: { provenance: 'public', value: 'friends', certificates: 'friends' } }).expect(200);
-    expect(await seen(amiga)).toMatchObject({ paid: 321, worth: 654, receipts: [receipt], provenance: { from: 'Fulano' } });
+    expect(await seen(amiga)).toMatchObject({ paid: 70321.09, worth: 80654.09, receipts: [receipt], provenance: { from: 'Fulano' } });
     expect((await seen(amiga)).autographs[0].certificate).toBe(certificate);
     expect(await seen(estranha)).toMatchObject({ paid: null, worth: null, receipts: [], provenance: { from: 'Fulano' } });
     expect((await seen(estranha)).autographs[0].certificate).toBeNull();

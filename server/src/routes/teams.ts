@@ -2,13 +2,13 @@ import { Router, type Request } from 'express';
 import { History, toArchive, toHistory } from '../models/History.js';
 import { SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
 import { Match, playedBy, toMatch } from '../models/Match.js';
-import { requireAuth } from '../middleware/auth.js';
+import { openToRead } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 import { thumbUrl } from '../lib/storage.js';
 import { slug } from '../lib/text.js';
 
 export const teamsRouter = Router();
-teamsRouter.use(requireAuth);
+teamsRouter.use(openToRead);
 
 const MAX_SHIRTS = 300;
 const { sponsors: _hidden, ...PROJECTION } = SUMMARY_PROJECTION;

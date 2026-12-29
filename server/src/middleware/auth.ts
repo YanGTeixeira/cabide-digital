@@ -53,3 +53,6 @@ export async function allowGuest(req: Request, res: Response, next: NextFunction
   req.viewAs = null;
   next();
 }
+
+/** Ver é de todo mundo; escrever pede conta. */
+export const openToRead = (req: Request, res: Response, next: NextFunction) => (req.method === 'GET' ? allowGuest : requireAuth)(req, res, next);

@@ -6,7 +6,7 @@ import type { History, ShirtSummary, SponsorCard, Wish } from '@/types';
 import * as api from '@/utils/api';
 import { slug } from '@/utils/format';
 import { useT } from '@/contexts/LocaleContext';
-import { useUser } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
 import { useCrests } from '@/hooks/history';
 import { useSponsors } from '@/hooks/sponsors';
@@ -472,7 +472,7 @@ export function TimelinePage() {
   const sponsors = useSponsors(id).data ?? [];
   const wishes = useWishes(id);
   const crests = useCrests([...(shirts.data ?? []), ...(wishes.data?.wishes ?? [])].map((s) => slug(s.team))).data ?? [];
-  const own = useUser().id === id;
+  const own = useAuth().user?.id === id;
   const { viewAs } = useViewAs();
   useTitle(t('timeline.title'));
   if (person.isError) return <ErrorState error={person.error} onRetry={person.refetch} />;

@@ -7,12 +7,12 @@ import { User, toPerson } from '../models/User.js';
 import { propose, requireAdmin } from './history.js';
 import { SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
 import { thumbUrl } from '../lib/storage.js';
-import { requireAuth } from '../middleware/auth.js';
+import { openToRead } from '../middleware/auth.js';
 import { HttpError, notFound } from '../lib/errors.js';
 import { partialDate, slug, text } from '../lib/text.js';
 
 export const matchesRouter = Router();
-matchesRouter.use(requireAuth);
+matchesRouter.use(openToRead);
 
 const team = text(80).refine((v) => slug(v), 'Informe os dois times.');
 const score = z.number().int().min(0, 'Placar inválido.').max(99, 'Placar inválido.').nullable().default(null);

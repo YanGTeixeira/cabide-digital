@@ -6,7 +6,7 @@ import type { PublicUser, Relationship, ShirtSummary } from '@/types';
 import * as api from '@/utils/api';
 import { slug, splitList } from '@/utils/format';
 import { BADGES, computeLevel, computeXP } from '@/utils/shirtHelpers';
-import { useUser } from '@/contexts/AuthContext';
+import { useAuth, useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
 import { useRooms } from '@/hooks/rooms';
@@ -441,12 +441,12 @@ function OtherProfile({ id }: { id: string }) {
 }
 
 export function ProfilePage() {
-  const me = useUser();
+  const { user: me } = useAuth();
   const { id } = useParams();
   const { viewAs } = useViewAs();
   // na prévia, a própria pessoa se vê pelo endereço que os outros usam
-  if (viewAs) return id ? <OtherProfile key={id} id={id} /> : <Navigate to={`/pessoas/${me.id}`} replace />;
+  if (viewAs) return id ? <OtherProfile key={id} id={id} /> : <Navigate to={`/pessoas/${me?.id}`} replace />;
   if (!id) return <OwnProfile />;
-  if (id === me.id) return <Navigate to="/perfil" replace />;
+  if (id === me?.id) return <Navigate to="/perfil" replace />;
   return <OtherProfile key={id} id={id} />;
 }

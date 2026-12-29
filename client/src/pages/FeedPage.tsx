@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
 import type { FeedFilter } from '@/types';
 import * as api from '@/utils/api';
+import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
 import { useEndless } from '@/hooks/useEndless';
@@ -65,6 +66,7 @@ const FILTERS = [
 export function FeedPage() {
   const { t } = useT();
   const { viewAs } = useViewAs();
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const filter: FeedFilter = FILTERS.find(([f]) => f === params.get('filtro'))?.[0] ?? 'all';
   const query = useInfiniteQuery({
@@ -81,14 +83,15 @@ export function FeedPage() {
     <Page>
       <header>
         <h1>{t('nav.feed')}</h1>
-        {!viewAs && <Composer />}
+        {user && !viewAs && <Composer />}
+        {!user && <p>{t('guest.welcome')}</p>}
       </header>
       <aside>
         <Collectors />
       </aside>
       <Stream>
         <FilterBar>
-          {FILTERS.map(([value, key]) => (
+          {FILTERS.filter(([value]) => user || value !== 'friends').map(([value, key]) => (
             <FilterButton key={value} aria-pressed={filter === value} onClick={() => setParams(value === 'all' ? {} : { filtro: value }, { replace: true })}>
               {t(key)}
             </FilterButton>

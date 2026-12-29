@@ -8,13 +8,13 @@ import { Post } from '../models/Post.js';
 import { Room } from '../models/Room.js';
 import { User, toPerson } from '../models/User.js';
 import { Wish } from '../models/Wish.js';
-import { requireAuth } from '../middleware/auth.js';
+import { openToRead } from '../middleware/auth.js';
 import { toPosts } from '../lib/posts.js';
 import { toCards } from './rooms.js';
 import { toWish } from './wishes.js';
 
 export const feedRouter = Router();
-feedRouter.use(requireAuth);
+feedRouter.use(openToRead);
 
 const PAGE_SIZE = 20;
 const FeedQuery = z.object({

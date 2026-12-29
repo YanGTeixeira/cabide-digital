@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import styled from 'styled-components';
 import * as api from '@/utils/api';
 import { timeAgo } from '@/utils/format';
 import { useFeedback } from '@/contexts/FeedbackContext';
-import { useUser } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
-import { Avatar, Button, ErrorState, IconButton, Input } from '@/components/ui';
+import { Avatar, Button, ButtonLink, ErrorState, IconButton, Input } from '@/components/ui';
 import { ReportButton } from '@/components/ReportButton';
 import { TrashIcon } from '@/components/icons';
 
@@ -57,7 +57,8 @@ export function Comments({ on = 'shirts', id, quiet }: { on?: api.Target; id: st
   const { t, locale } = useT();
   const { confirm, notifyError } = useFeedback();
   const queryClient = useQueryClient();
-  const me = useUser().id;
+  const { user } = useAuth();
+  const { pathname, search } = useLocation();
   const [text, setText] = useState('');
   const query = useComments(on, id);
 
@@ -99,7 +100,7 @@ export function Comments({ on = 'shirts', id, quiet }: { on?: api.Target; id: st
                 <p>{c.text}</p>
               </div>
               <span className="tools">
-                {c.author.id && c.author.id !== me && <ReportButton icon kind="comment" target={c.id} />}
+                {c.author.id && c.author.id !== user?.id && <ReportButton icon kind="comment" target={c.id} />}
                 {c.canDelete && (
                   <IconButton onClick={() => handleRemove(c.id)} aria-label={t('common.delete')}>
                     <TrashIcon size={17} />
@@ -110,7 +111,12 @@ export function Comments({ on = 'shirts', id, quiet }: { on?: api.Target; id: st
           ))}
         </List>
       )}
-      <Form onSubmit={handleSubmit}>
+      {!user && quiet && (
+        <ButtonLink to="/entrar" state={{ from: pathname + search }}>
+          {t('guest.comment')}
+        </ButtonLink>
+      )}
+      {user && <Form onSubmit={handleSubmit}>
         <Input
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -119,7 +125,7 @@ export function Comments({ on = 'shirts', id, quiet }: { on?: api.Target; id: st
           aria-label={t('comments.placeholder')}
         />
         <Button disabled={!text.trim() || send.isPending}>{t('comments.send')}</Button>
-      </Form>
+      </Form>}
     </section>
   );
 }

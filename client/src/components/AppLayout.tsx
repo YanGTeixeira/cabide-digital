@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
@@ -345,7 +345,7 @@ export function AppLayout() {
   );
 }
 
-/** O que vê quem abriu uma camisa ou sala pública sem ter entrado. */
+/** O site para quem não entrou: tudo que é público, e o login à mão para quem quiser. */
 export function GuestLayout() {
   const { t } = useT();
   const { pathname, search } = useLocation();
@@ -353,17 +353,26 @@ export function GuestLayout() {
     <>
       <Bar>
         <div>
-          <Brand to="/entrar">
+          <Brand to="/comunidade">
             <HangerIcon size={26} />
             {t('app.name')}
           </Brand>
+          <Tabs>
+            <Tab to="/comunidade">
+              <LayersIcon size={21} />
+              {t('nav.feed')}
+            </Tab>
+            <Tab to="/times">
+              <ShieldIcon size={21} />
+              {t('team.all')}
+            </Tab>
+          </Tabs>
           <ButtonLink to="/entrar" state={{ from: pathname + search }}>
             {t('auth.login')}
           </ButtonLink>
         </div>
       </Bar>
-      {/* sem as abas de baixo do celular, a sala usa também esse espaço */}
-      <Main style={{ '--tabs': '0px' } as CSSProperties}>
+      <Main>
         <Suspense fallback={<Loading />}>
           <Outlet />
         </Suspense>

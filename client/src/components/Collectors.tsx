@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
 import type { Person, Relationship } from '@/types';
 import * as api from '@/utils/api';
+import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { Avatar } from '@/components/ui';
 import { FriendActions } from '@/components/FriendActions';
@@ -78,7 +79,9 @@ const Box = styled.section`
 export function Collectors() {
   const { t } = useT();
   const people = useQuery({ queryKey: ['suggestions'], queryFn: api.fetchSuggestions, select: (d) => d.people, staleTime: 5 * 60_000 }).data;
-  const friends = useQuery({ queryKey: ['friends'], queryFn: api.fetchFriends }).data;
+  const { user } = useAuth();
+  const mine = useQuery({ queryKey: ['friends'], queryFn: api.fetchFriends, enabled: !!user }).data;
+  const friends = user ? mine : { friends: [], incoming: [], outgoing: [] };
   if (!people?.length || !friends) return null;
   // quem acabou de ser adicionado continua na lista, com o pedido à vista
   const has = (list: Person[], id: string) => list.some((p) => p.id === id);

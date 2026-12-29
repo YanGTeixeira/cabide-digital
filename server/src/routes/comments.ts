@@ -7,7 +7,7 @@ import { Post } from '../models/Post.js';
 import { Shirt, visibleTo } from '../models/Shirt.js';
 import type { Viewer } from '../models/Friendship.js';
 import { toPerson } from '../models/User.js';
-import { requireAuth } from '../middleware/auth.js';
+import { openToRead } from '../middleware/auth.js';
 import { byUser, limiter } from '../lib/limits.js';
 import { notFound } from '../lib/errors.js';
 import { tellComment } from '../lib/notices.js';
@@ -22,7 +22,7 @@ function serialize(comment: any, viewerId: string, targetOwner: string) {
     id: comment._id.toString(),
     text: comment.text,
     author,
-    canDelete: author.id === viewerId || targetOwner === viewerId,
+    canDelete: !!viewerId && (author.id === viewerId || targetOwner === viewerId),
     createdAt: comment.createdAt.getTime(),
   };
 }
@@ -30,7 +30,7 @@ function serialize(comment: any, viewerId: string, targetOwner: string) {
 /** Os comentários de uma camisa ou de uma publicação, conforme de quem é o endereço. */
 export function commentsOn(kind: 'shirt' | 'post') {
   const router = Router({ mergeParams: true });
-  router.use(requireAuth);
+  router.use(openToRead);
   const target = (kind === 'shirt' ? Shirt : Post) as typeof Shirt;
 
   async function findVisible(id: string, viewer: Viewer) {

@@ -5,7 +5,7 @@ import type { History, ShirtSummary, Team, TeamMark } from '@/types';
 import * as api from '@/utils/api';
 import { replicaOf } from '@/utils/cups';
 import { slug } from '@/utils/format';
-import { useUser } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
@@ -303,7 +303,7 @@ function Detail({ item, team, color, onClose, onOpen }: { item: History; team: T
   const when = useWhen();
   const ref = useRef<HTMLDialogElement>(null);
   const { viewAs } = useViewAs();
-  const admin = useUser().admin && !viewAs;
+  const admin = !!useAuth().user?.admin && !viewAs;
   const { confirm } = useFeedback();
   const remove = useDeleteHistory();
   useEffect(() => ref.current?.showModal(), []);
@@ -369,7 +369,7 @@ function Detail({ item, team, color, onClose, onOpen }: { item: History; team: T
 function Piece({ item, team, onClose }: { item: History; team: Team; onClose: () => void }) {
   const { t } = useT();
   const { viewAs } = useViewAs();
-  const admin = useUser().admin && !viewAs;
+  const admin = !!useAuth().user?.admin && !viewAs;
   const { confirm } = useFeedback();
   const remove = useDeleteHistory();
   return (

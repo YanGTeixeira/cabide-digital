@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import styled from 'styled-components';
 import * as api from '@/utils/api';
+import { useAuth } from '@/contexts/AuthContext';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { HeartIcon } from '@/components/icons';
@@ -34,6 +36,9 @@ export function LikeButton({ on = 'shirts', item }: { on?: api.Target; item: { i
   const { t } = useT();
   const { notifyError } = useFeedback();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const [state, setState] = useState({ liked: item.likedByMe, count: item.likeCount });
   useEffect(() => setState({ liked: item.likedByMe, count: item.likeCount }), [item.likedByMe, item.likeCount]);
 
@@ -59,7 +64,7 @@ export function LikeButton({ on = 'shirts', item }: { on?: api.Target; item: { i
     <ActionButton
       aria-pressed={state.liked}
       aria-label={t('like.count', { n: state.count })}
-      onClick={() => !like.isPending && like.mutate(!state.liked)}
+      onClick={() => (user ? !like.isPending && like.mutate(!state.liked) : navigate('/entrar', { state: { from: pathname + search } }))}
     >
       <HeartIcon size={20} />
       {state.count}

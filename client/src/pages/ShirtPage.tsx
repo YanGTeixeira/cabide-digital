@@ -226,7 +226,7 @@ export function ShirtPage() {
       splitList(shirt.sponsors).map((name, i) => (
         <Fragment key={name + i}>
           {i > 0 && ', '}
-          {user && slug(name) ? <PlayerLink to={`/pessoas/${owner.id}/patrocinadores/${slug(name)}`}>{name}</PlayerLink> : name}
+          {slug(name) ? <PlayerLink to={`/pessoas/${owner.id}/patrocinadores/${slug(name)}`}>{name}</PlayerLink> : name}
         </Fragment>
       )),
     ],
@@ -246,7 +246,7 @@ export function ShirtPage() {
         <div>
           <h1>{shirt.name}</h1>
           <Lead>
-            {shirt.team && user ? (
+            {shirt.team ? (
               <Link to={`/times/${slug(shirt.team)}`}>
                 <u>{shirt.team}</u>
               </Link>
@@ -281,7 +281,7 @@ export function ShirtPage() {
             <Avatar person={owner} size={38} />
             {owner.name}
           </Owner>
-          {user && <LikeButton item={shirt} />}
+          <LikeButton item={shirt} />
         </Row>
         <Row>
           {shirt.isMine ? (
@@ -295,24 +295,19 @@ export function ShirtPage() {
             </>
           ) : (
             <>
-              {user && shirt.status !== 'colecao' && !shirt.reserved && (
+              {shirt.status !== 'colecao' && !shirt.reserved && (
                 <ButtonLink to={`/negociar/${owner.id}?camisa=${shirt.id}`} $variant="solid">
                   {t('deal.make')}
                 </ButtonLink>
               )}
-              {user && (
-                <ButtonLink to={`/mensagens/${owner.id}`}>
-                  {t('shirtDetail.contact', { name: owner.name })}
-                </ButtonLink>
-              )}
+              <ButtonLink to={`/mensagens/${owner.id}`}>{t('shirtDetail.contact', { name: owner.name })}</ButtonLink>
               {shirt.shareable && <Button onClick={() => setPoster(true)}>{t('poster.open')}</Button>}
               <ReportButton kind="shirt" target={shirt.id} />
             </>
           )}
         </Row>
-        {user ? (
-          <Comments id={shirt.id} />
-        ) : (
+        <Comments id={shirt.id} />
+        {!user && (
           <Invite>
             <p>{t('guest.invite', { name: owner.name })}</p>
             <ButtonLink to="/entrar" state={{ from: `/camisas/${shirt.id}` }} $variant="solid">

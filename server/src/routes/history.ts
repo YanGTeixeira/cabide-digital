@@ -3,13 +3,13 @@ import { z } from 'zod';
 import { FACT_TOPIC, HISTORY_KIND, History, MEDIUM, TROPHY_LEVEL, toHistory, toProposal, type HistoryDoc } from '../models/History.js';
 import { assertFreshImages, attachImages, discardImages } from '../models/Image.js';
 import { User } from '../models/User.js';
-import { requireAuth } from '../middleware/auth.js';
+import { openToRead, requireAuth } from '../middleware/auth.js';
 import { Match } from '../models/Match.js';
 import { HttpError, badRequest, notFound } from '../lib/errors.js';
 import { optionalDate, slug, text } from '../lib/text.js';
 
 export const historyRouter = Router();
-historyRouter.use(requireAuth);
+historyRouter.use(openToRead);
 
 const MAX_PENDING = 30;
 export const isAdmin = async (req: Request) => !!(await User.exists({ _id: req.userId, admin: true }));
@@ -153,7 +153,7 @@ historyRouter.get('/crests', async (req, res) => {
 });
 
 /** O que eu propus e ainda não entrou e, para quem administra, o que espera resposta. */
-historyRouter.get('/proposals', async (req, res) => {
+historyRouter.get('/proposals', requireAuth, async (req, res) => {
   const [mine, waiting] = await Promise.all([
     History.find({ author: req.userId, status: { $ne: 'approved' } }).sort({ _id: -1 }).limit(100).populate('match').lean(),
     (await isAdmin(req)) ? History.find({ status: 'pending' }).sort({ _id: 1 }).limit(100).populate('author', 'name avatar').populate('match').lean() : [],

@@ -12,21 +12,20 @@ import { roomsOf } from './rooms.js';
 import { sponsorOf, sponsorsOf } from './sponsors.js';
 import { wishesOf } from './wishes.js';
 import { reputationOf } from '../lib/deals.js';
-import { allowGuest, requireAuth } from '../middleware/auth.js';
+import { openToRead, requireAuth } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 
 export const usersRouter = Router();
-/** A lista pública abre sem login: é o link que a pessoa manda para quem pode ter a camisa. */
-usersRouter.get('/:id/wishes', allowGuest, async (req, res) => {
-  res.json(await wishesOf(String(req.params.id), req));
-});
+usersRouter.use(openToRead);
 
-usersRouter.use(requireAuth);
+usersRouter.get('/:id/wishes', async (req, res) => {
+  res.json(await wishesOf(req.params.id, req));
+});
 
 const SearchQuery = z.object({ q: z.string().trim().max(80).default('') });
 
-/** Busca por nome, pra encontrar amigos. */
-usersRouter.get('/', async (req, res) => {
+/** Busca por nome, pra encontrar amigos. Só com conta: lista de gente não fica aberta na internet. */
+usersRouter.get('/', requireAuth, async (req, res) => {
   const { q } = SearchQuery.parse(req.query);
   if (q.length < 2) {
     res.json({ users: [] });
@@ -42,12 +41,10 @@ usersRouter.get('/', async (req, res) => {
 const SUGGESTED = 6;
 /** Quem coleciona os mesmos times, contando só camisas que quem olha pode ver. Sem time em comum, as maiores coleções. */
 usersRouter.get('/suggestions', async (req, res) => {
-  const [known, mine] = await Promise.all([
-    Friendship.find({ $or: [{ requester: req.userId }, { recipient: req.userId }] }, 'requester recipient').lean(),
-    Shirt.distinct('team', { owner: req.userId }),
-  ]);
+  const me = req.userId;
+  const [known, mine] = me ? await Promise.all([Friendship.find({ $or: [{ requester: me }, { recipient: me }] }, 'requester recipient').lean(), Shirt.distinct('team', { owner: me })]) : [[], []];
   const teams = new Set((mine as string[]).map(slug).filter(Boolean));
-  const skip = [req.userId, ...known.flatMap((f) => [f.requester, f.recipient])];
+  const skip = [...(me ? [me] : []), ...known.flatMap((f) => [f.requester, f.recipient])];
   const shirts = await Shirt.find({ $and: [{ owner: { $nin: skip } }, await visibleTo(req)] }, 'owner team front').sort({ _id: -1 }).limit(3000).lean();
 
   const people = new Map<string, { total: number; shared: Map<string, number>; thumbs: string[] }>();
@@ -78,9 +75,10 @@ usersRouter.get('/suggestions', async (req, res) => {
 usersRouter.get('/:id', async (req, res) => {
   const user = await User.findById(req.params.id).lean();
   // quem foi bloqueado não encontra a pessoa; quem bloqueou ainda abre, para poder desfazer
-  if (!user || (await Block.exists({ by: user._id, who: req.userId }))) throw notFound('Usuário não encontrado.');
+  if (!user || (req.userId && (await Block.exists({ by: user._id, who: req.userId })))) throw notFound('Usuário não encontrado.');
   res.json({
-    user: toPublicUser(user),
+    // a idade é só para quem tem conta
+    user: { ...toPublicUser(user), ...(!req.userId && { age: '' }) },
     blocked: await isBlocked(req.userId, user._id.toString()),
     relationship: await relationshipFor(req, user._id.toString()),
     reputation: await reputationOf(user._id.toString()),

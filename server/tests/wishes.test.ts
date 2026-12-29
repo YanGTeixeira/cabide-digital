@@ -55,5 +55,4 @@ it('abre sem login só quando é pública', async () => {
     await ana.put('/wishes/visibility').send({ visibility }).expect(200);
     expect(JSON.stringify((await guest().expect(404)).body)).not.toContain('Ana');
   }
-  await request(ctx.app).get(`/api/users/${ana.id}`).expect(401);
 });

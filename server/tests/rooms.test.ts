@@ -143,7 +143,7 @@ describe('salas', () => {
     // a última pública volta pra primeira: a porta nunca revela uma sala reservada
     expect((await get(`/rooms/${second}`).expect(200)).body.next.id).toBe(first);
     for (const id of closed) await get(`/rooms/${id}`).expect(404);
-    await get(`/users/${ana.id}/rooms`).expect(401);
+    expect((await get(`/users/${ana.id}/rooms`).expect(200)).body.rooms.map((r: any) => r.id)).toEqual([first, second]);
     await request(ctx.app).put(`/api/rooms/${first}`).send({ name: 'x' }).expect(401);
     await request(ctx.app).delete(`/api/rooms/${first}`).expect(401);
   });

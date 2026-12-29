@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import styled from 'styled-components';
 import * as api from '@/utils/api';
 import { formatPartialDate } from '@/utils/format';
-import { useUser } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
@@ -56,7 +56,7 @@ export function MatchPage() {
   const [editing, setEditing] = useState(false);
   const [piece, setPiece] = useState<string | null>(null);
   const { viewAs } = useViewAs();
-  const admin = useUser().admin && !viewAs;
+  const admin = !!useAuth().user?.admin && !viewAs;
   const remove = useRemoveSheet();
   const query = useQuery({ queryKey: ['match', id], queryFn: () => api.fetchMatch(id!) });
   useTitle(query.data ? matchTitle(query.data.match) : t('matches.title'));

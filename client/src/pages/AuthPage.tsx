@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useErrorText } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { LOCALES } from '@/i18n/translations';
+import { Link } from 'react-router-dom';
 import { Button, Field, FilterBar, FilterButton, Input } from '@/components/ui';
 import { HangerIcon } from '@/components/icons';
 
@@ -133,6 +134,9 @@ export function AuthPage() {
             <p>{t(forgot ? 'auth.forgot' : 'auth.notice')}</p>
           )}
         </Switch>
+        <Link to="/comunidade">
+          <u>{t('guest.browse')}</u>
+        </Link>
         <FilterBar role="group" aria-label={t('nav.language')}>
           {LOCALES.map((l) => (
             <FilterButton key={l.code} aria-pressed={locale === l.code} onClick={() => setLocale(l.code)}>

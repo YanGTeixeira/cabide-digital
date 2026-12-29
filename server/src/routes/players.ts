@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
 import { History, toHistory } from '../models/History.js';
-import { requireAuth } from '../middleware/auth.js';
+import { openToRead } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 import { slug } from '../lib/text.js';
 
 export const playersRouter = Router();
-playersRouter.use(requireAuth);
+playersRouter.use(openToRead);
 
 /** Camisas de um jogador, as que ele assinou e onde ele é ídolo. O endereço é o nome sem acento. */
 playersRouter.get('/:slug', async (req, res) => {

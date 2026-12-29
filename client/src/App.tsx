@@ -52,8 +52,8 @@ const queryClient = new QueryClient({
   },
 });
 
-/** Sem login, só abrem a página de uma camisa, de uma sala e a lista de procuradas; o servidor decide se é pública. */
-const OPEN = /^\/((camisas|salas)\/(?!nova$)[^/]+|pessoas\/[^/]+\/procuradas)$/;
+/** Ver não pede conta. Só o que é da própria pessoa, ou serve para criar e conversar, passa pelo login. */
+const PERSONAL = /^\/(entrar|colecao|perfil|historia|denuncias|negociacoes|negociar|avisos|amigos|mensagens)(\/|$)|^\/(camisas|salas)\/(nova$|[^/]+\/editar$)|^\/jogos\/[^/]+\/sumula$|^\/times\/[^/]+\/contar$/;
 
 function Shell() {
   const { user } = useAuth();
@@ -64,7 +64,11 @@ function Shell() {
         <AppLayout />
       </ViewAsProvider>
     );
-  return OPEN.test(pathname) ? <GuestLayout /> : <AuthPage />;
+  return PERSONAL.test(pathname) ? <AuthPage /> : <GuestLayout />;
+}
+
+function Home() {
+  return <Navigate to={useAuth().user ? '/colecao' : '/comunidade'} replace />;
 }
 
 /** Quem entrou a partir de uma página aberta volta para onde estava indo. */
@@ -112,7 +116,7 @@ const router = createBrowserRouter([
       { path: '/pessoas/:id/patrocinadores', element: <SponsorsPage /> },
       { path: '/pessoas/:id/patrocinadores/:slug', element: <SponsorPage /> },
       { path: '/entrar', element: <AfterLogin /> },
-      { path: '*', element: <Navigate to="/colecao" replace /> },
+      { path: '*', element: <Home /> },
     ],
   },
 ]);

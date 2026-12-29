@@ -102,8 +102,10 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
   roteiro (a camisa sai da moldura, gira e, se houver assinatura traçada, o autógrafo é refeito) e
   `client/src/utils/record.ts` grava quadro a quadro em MP4 (H.264, 1080×1920, 30 qps) com WebCodecs, pelo `mediabunny`.
   Gravar e compartilhar exigem HTTPS ou `localhost`.
-- **Sem login:** só as páginas de camisas e salas públicas abrem (`allowGuest`, em `server/src/middleware/auth.ts`), porque
-  são o destino dos links e QR Codes. Comentários, perfis e comunidade pedem conta.
+- **Sem login:** dá para ver tudo que é público: comunidade, times, jornais, jogos, salas, camisas e perfis. As rotas de
+  leitura usam `openToRead` (`server/src/middleware/auth.ts`), que só pede conta para escrever; o que é de cada um
+  (coleção, mensagens, negociações, avisos) continua pedindo. No client, a lista do que pede conta é `PERSONAL`, em
+  `client/src/App.tsx`. Rota nova aberta precisa entrar em `server/tests/visitor.test.ts`, que procura vazamento.
 - **Prévia do link:** em produção, o servidor põe título, resumo e imagem na página de cada camisa e sala pública
   (`server/src/lib/preview.ts`), para o cartão do WhatsApp e afins. O endereço vem do próprio pedido, ou de
   `PUBLIC_URL`. Coisa reservada recebe a página comum.

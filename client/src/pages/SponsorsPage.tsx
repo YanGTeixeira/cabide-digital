@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
 import * as api from '@/utils/api';
 import { slug } from '@/utils/format';
-import { useUser } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
 import { useSaveSponsor, useSponsors } from '@/hooks/sponsors';
@@ -148,7 +148,7 @@ function AddSponsor({ owner, known }: { owner: string; known: string[] }) {
 
 export function SponsorsPage() {
   const id = useParams().id!;
-  const me = useUser();
+  const { user } = useAuth();
   const { viewAs } = useViewAs();
   const { t } = useT();
   const person = useQuery({ queryKey: ['user', id], queryFn: () => api.fetchUser(id) });
@@ -157,7 +157,7 @@ export function SponsorsPage() {
   if (person.isError) return <ErrorState error={person.error} onRetry={person.refetch} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
   if (!person.data || !query.data) return <Loading />;
-  const own = id === me.id && !viewAs;
+  const own = id === user?.id && !viewAs;
   const sponsors = query.data;
   const years = sponsors.flatMap((s) => s.years);
   const [first, last] = [Math.min(...years), Math.max(...years)];

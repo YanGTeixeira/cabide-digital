@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { assertFreshImages, attachImages } from '../models/Image.js';
 import { Post } from '../models/Post.js';
 import { Shirt, visibleTo } from '../models/Shirt.js';
-import { requireAuth } from '../middleware/auth.js';
+import { openToRead } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { byUser, limiter } from '../lib/limits.js';
 import { tellLike } from '../lib/notices.js';
@@ -12,7 +12,7 @@ import { UPLOAD_PREFIX } from '../lib/storage.js';
 import { text } from '../lib/text.js';
 
 export const postsRouter = Router();
-postsRouter.use(requireAuth);
+postsRouter.use(openToRead);
 
 const PostBody = z.object({
   text: text(2000).default(''),

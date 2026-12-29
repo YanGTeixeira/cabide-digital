@@ -1,12 +1,16 @@
+import { useLocation } from 'react-router-dom';
 import type { Person, Relationship } from '@/types';
+import { useAuth } from '@/contexts/AuthContext';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useSetFriend } from '@/hooks/friends';
-import { Button } from '@/components/ui';
+import { Button, ButtonLink } from '@/components/ui';
 
 export function FriendActions({ person, relationship }: { person: Pick<Person, 'id' | 'name'>; relationship: Relationship }) {
   const { t } = useT();
   const { confirm } = useFeedback();
+  const { user } = useAuth();
+  const { pathname, search } = useLocation();
   const set = useSetFriend();
   const change = (friend: boolean) => set.mutate({ id: person.id, friend });
 
@@ -15,6 +19,12 @@ export function FriendActions({ person, relationship }: { person: Pick<Person, '
   }
 
   if (relationship === 'self') return null;
+  if (!user)
+    return (
+      <ButtonLink to="/entrar" state={{ from: pathname + search }}>
+        {t('friends.add')}
+      </ButtonLink>
+    );
   if (relationship === 'friends') {
     return (
       <Button onClick={handleRemove} disabled={set.isPending}>
