@@ -4,7 +4,7 @@ import { DEAL_EVENT, type DealEvent } from './Deal.js';
 /**
  * found   alguém tem uma camisa que eu procuro
  * wanted  alguém procura uma camisa que eu tenho
- * reply   alguém comentou depois de mim na mesma camisa
+ * reply   alguém comentou depois de mim na mesma camisa ou publicação
  * friend  aceitaram o meu pedido (o pedido em si aparece em Amigos)
  * deal    uma negociação andou; `event` diz o quê
  */
@@ -17,6 +17,7 @@ export interface NoticeDoc {
   from: Types.ObjectId;
   kind: (typeof NOTICE_KIND)[number];
   shirt: Types.ObjectId | null;
+  post: Types.ObjectId | null;
   wish: Types.ObjectId | null;
   comment: Types.ObjectId | null;
   deal: Types.ObjectId | null;
@@ -32,6 +33,7 @@ const NoticeSchema = new Schema<NoticeDoc>(
     from: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     kind: { type: String, enum: NOTICE_KIND, required: true },
     shirt: { type: Schema.Types.ObjectId, ref: 'Shirt', default: null, index: true },
+    post: { type: Schema.Types.ObjectId, ref: 'Post', default: null, index: true },
     wish: { type: Schema.Types.ObjectId, ref: 'Wish', default: null },
     comment: { type: Schema.Types.ObjectId, ref: 'Comment', default: null },
     deal: { type: Schema.Types.ObjectId, ref: 'Deal', default: null },

@@ -231,6 +231,6 @@ shirtsRouter.put('/:id/like', async (req, res) => {
     { returnDocument: 'after' }
   );
   if (!shirt) throw notFound('Camisa não encontrada.');
-  if (liked) await tellLike(req.userId, shirt);
+  if (liked) await tellLike(req.userId, { shirt });
   res.json({ likeCount: shirt.likedBy.length, likedByMe: liked });
 });

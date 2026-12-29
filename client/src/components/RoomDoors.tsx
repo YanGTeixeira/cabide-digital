@@ -33,7 +33,7 @@ const Section = styled.section`
   }
 `;
 /** A sala vista da porta: parede na cor dela, as primeiras camisas e o piso. */
-const View = styled.div`
+const RoomView = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
@@ -87,6 +87,16 @@ const Caption = styled.div`
   }
 `;
 
+export const Door = ({ room }: { room: Pick<RoomCard, 'wall' | 'covers'> }) => (
+  <RoomView style={{ background: WALLS[room.wall].color }}>
+    {room.covers.map((c, k) => (
+      <span key={k} style={{ background: c.color ?? 'var(--surface-2)' }}>
+        {c.thumb && <img src={mediaUrl(c.thumb)} alt="" loading="lazy" />}
+      </span>
+    ))}
+  </RoomView>
+);
+
 /** As salas do museu de alguém. `own` libera criar e mudar a ordem. */
 export function RoomDoors({ owner, own, canCreate }: { owner: string; own: boolean; canCreate: boolean }) {
   const { t } = useT();
@@ -104,13 +114,7 @@ export function RoomDoors({ owner, own, canCreate }: { owner: string; own: boole
     return (
       <li key={room.id}>
         <Link to={`/salas/${room.id}`} aria-hidden tabIndex={-1}>
-          <View style={{ background: WALLS[room.wall].color }}>
-            {room.covers.map((c, k) => (
-              <span key={k} style={{ background: c.color ?? 'var(--surface-2)' }}>
-                {c.thumb && <img src={mediaUrl(c.thumb)} alt="" loading="lazy" />}
-              </span>
-            ))}
-          </View>
+          <Door room={room} />
         </Link>
         <Caption>
           <div>

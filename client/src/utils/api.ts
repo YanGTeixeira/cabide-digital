@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, History, HistoryInput, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, Proposal, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, Team, TeamCard, UploadedImage, User, Visibility, Wish, WishInput, WishMatch, Notice, Deal, DealCard, OfferInput, Reputation,
+  ChatMessage, Comment, Conversation, FeedFilter, FeedItem, History, HistoryInput, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, Proposal, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, Team, TeamCard, UploadedImage, User, Visibility, Wish, WishInput, WishMatch, Notice, Post, PostInput, Suggestion, Deal, DealCard, OfferInput, Reputation,
 } from '@/types';
 
 import { shrink } from '@/utils/shrink';
@@ -92,7 +92,9 @@ export const rebuildModel3d = (id: string) => post<{ shirt: Shirt }>(`/shirts/${
 export const fetchNeck = (id: string) => get<{ sides: NeckSides }>(`/shirts/${id}/model3d/neck`);
 export const saveNeck = (id: string, necks: Partial<Record<'f' | 'b', NeckPoint[]>>) => put<{ shirt: Shirt }>(`/shirts/${id}/model3d/neck`, necks);
 export const setFavorite = (id: string, favorite: boolean) => put<{ favorite: boolean }>(`/shirts/${id}/favorite`, { favorite });
-export const setLike = (id: string, liked: boolean) => put<{ likeCount: number; likedByMe: boolean }>(`/shirts/${id}/like`, { liked });
+/** Curtir e comentar funcionam igual nas camisas e nas publicações. */
+export type Target = 'shirts' | 'posts';
+export const setLike = (on: Target, id: string, liked: boolean) => put<{ likeCount: number; likedByMe: boolean }>(`/${on}/${id}/like`, { liked });
 
 export const searchMatches = (q: string) => get<{ matches: Match[] }>(`/matches?q=${encodeURIComponent(q)}`);
 export const fetchMatch = (id: string) => get<{ match: Match; shirts: ShirtSummary[] }>(`/matches/${id}`);
@@ -103,15 +105,22 @@ export const fetchPlayer = (slug: string) => get<{ name: string; worn: ShirtSumm
 
 export function fetchFeed(filter: FeedFilter, cursor: string | null) {
   const query = new URLSearchParams({ filter, ...(cursor && { cursor }) });
-  return get<{ posts: FeedPost[]; nextCursor: string | null }>(`/feed?${query}`);
+  return get<{ posts: FeedItem[]; nextCursor: string | null }>(`/feed?${query}`);
 }
 
-export const fetchComments = (shirtId: string) => get<{ comments: Comment[] }>(`/shirts/${shirtId}/comments`);
-export const postComment = (shirtId: string, text: string) => post<{ comment: Comment }>(`/shirts/${shirtId}/comments`, { text });
-export const deleteComment = (shirtId: string, id: string) => del(`/shirts/${shirtId}/comments/${id}`);
+export const fetchPost = (id: string) => get<{ post: Post }>(`/posts/${id}`);
+export const createPost = (input: PostInput) => post<{ post: Post }>('/posts', input);
+export const deletePost = (id: string) => del(`/posts/${id}`);
+export const fetchUserPosts = (userId: string, cursor: string | null) =>
+  get<{ posts: Post[]; nextCursor: string | null }>(`/users/${userId}/posts${cursor ? `?cursor=${cursor}` : ''}`);
+export const fetchSuggestions = () => get<{ people: Suggestion[] }>('/users/suggestions');
+
+export const fetchComments = (on: Target, id: string) => get<{ comments: Comment[] }>(`/${on}/${id}/comments`);
+export const postComment = (on: Target, id: string, text: string) => post<{ comment: Comment }>(`/${on}/${id}/comments`, { text });
+export const deleteComment = (on: Target, id: string, comment: string) => del(`/${on}/${id}/comments/${comment}`);
 
 export const searchUsers = (q: string) => get<{ users: Person[] }>(`/users?q=${encodeURIComponent(q)}`);
-export const fetchUser = (id: string) => get<{ user: PublicUser; relationship: Relationship; reputation: Reputation }>(`/users/${id}`);
+export const fetchUser = (id: string) => get<{ user: PublicUser; relationship: Relationship; reputation: Reputation; counts: { posts: number; friends: number } }>(`/users/${id}`);
 export const fetchUserShirts = (id: string) => get<{ shirts: ShirtSummary[] }>(`/users/${id}/shirts`);
 
 export const fetchRooms = (userId: string) => get<{ rooms: RoomCard[] }>(`/users/${userId}/rooms`);
@@ -160,4 +169,4 @@ export const fetchUnreadCount = () => get<{ count: number }>('/messages/unread-c
 export const fetchConversations = () => get<{ conversations: Conversation[] }>('/messages/conversations');
 export const fetchThread = (userId: string, before: string | null) =>
   get<{ messages: ChatMessage[]; hasMore: boolean }>(`/messages/${userId}${before ? `?before=${before}` : ''}`);
-export const sendMessage = (userId: string, text: string) => post<{ message: ChatMessage }>(`/messages/${userId}`, { text });
+export const sendMessage = (userId: string, message: { text: string; photo: string | null }) => post<{ message: ChatMessage }>(`/messages/${userId}`, message);

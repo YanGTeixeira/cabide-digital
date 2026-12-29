@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import styled from 'styled-components';
-import type { ShirtSummary } from '@/types';
 import * as api from '@/utils/api';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
@@ -31,15 +30,15 @@ export const ActionButton = styled.button`
   }
 `;
 
-export function LikeButton({ shirt }: { shirt: Pick<ShirtSummary, 'id' | 'likedByMe' | 'likeCount'> }) {
+export function LikeButton({ on = 'shirts', item }: { on?: api.Target; item: { id: string; likedByMe: boolean; likeCount: number } }) {
   const { t } = useT();
   const { notifyError } = useFeedback();
   const queryClient = useQueryClient();
-  const [state, setState] = useState({ liked: shirt.likedByMe, count: shirt.likeCount });
-  useEffect(() => setState({ liked: shirt.likedByMe, count: shirt.likeCount }), [shirt.likedByMe, shirt.likeCount]);
+  const [state, setState] = useState({ liked: item.likedByMe, count: item.likeCount });
+  useEffect(() => setState({ liked: item.likedByMe, count: item.likeCount }), [item.likedByMe, item.likeCount]);
 
   const like = useMutation({
-    mutationFn: (liked: boolean) => api.setLike(shirt.id, liked),
+    mutationFn: (liked: boolean) => api.setLike(on, item.id, liked),
     onMutate: (liked) => {
       const previous = state;
       setState({ liked, count: state.count + (liked ? 1 : -1) });
@@ -48,7 +47,7 @@ export function LikeButton({ shirt }: { shirt: Pick<ShirtSummary, 'id' | 'likedB
     onSuccess: (res) => {
       setState({ liked: res.likedByMe, count: res.likeCount });
       // marca como desatualizado sem recarregar o feed inteiro a cada curtida
-      for (const queryKey of [['feed'], ['shirt', shirt.id]]) queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
+      for (const queryKey of [['feed'], ['posts'], [on === 'shirts' ? 'shirt' : 'post', item.id]]) queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
     },
     onError: (error, _, previous) => {
       if (previous) setState(previous);

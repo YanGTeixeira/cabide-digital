@@ -3,6 +3,7 @@ import { Comment } from '../models/Comment.js';
 import { Deal, other, type DealDoc, type DealEvent, type Seat } from '../models/Deal.js';
 import { friendIdsOf } from '../models/Friendship.js';
 import { Notice, type NoticeDoc } from '../models/Notice.js';
+import { Post } from '../models/Post.js';
 import { Shirt, visibleTo, type ShirtDoc } from '../models/Shirt.js';
 import { User, toPerson } from '../models/User.js';
 import { Wish, type WishDoc } from '../models/Wish.js';
@@ -34,13 +35,13 @@ const quietly =
   (...args: A) =>
     work(...args).catch((err) => console.error('[avisos]', err instanceof Error ? err.message : err));
 
-type News = { to: Id; from: Id; kind: NoticeDoc['kind']; shirt?: Id; wish?: Id; comment?: Id; deal?: Id; event?: DealEvent; step?: string };
+type News = { to: Id; from: Id; kind: NoticeDoc['kind']; shirt?: Id; post?: Id; wish?: Id; comment?: Id; deal?: Id; event?: DealEvent; step?: string };
 async function send(news: News[]) {
   const others = news.filter((n) => String(n.to) !== String(n.from));
   if (!others.length) return;
   await Notice.bulkWrite(
     others.map(({ step, ...n }) => {
-      const key = [n.kind, n.to, n.from, n.shirt, n.wish, n.comment, ...(n.deal ? [n.deal, n.event, step] : [])].map((v) => (v ? String(v) : '')).join(':');
+      const key = [n.kind, n.to, n.from, n.shirt, n.wish, n.comment, ...(n.post ? ['post', n.post] : []), ...(n.deal ? [n.deal, n.event, step] : [])].map((v) => (v ? String(v) : '')).join(':');
       return { updateOne: { filter: { key }, update: { $setOnInsert: { ...n, key, read: false } }, upsert: true } };
     }) as Parameters<typeof Notice.bulkWrite>[0],
     { ordered: false }
@@ -78,12 +79,15 @@ export const tellWishSaved = quietly(async (wish: Wanted) => {
   await send([...one.values()].flatMap((s) => sidesOf(wish, s, owner?.wishVisibility, friendly.has(String(s.owner)))));
 });
 
-export const tellLike = quietly((from: string, shirt: Had) => send([{ to: shirt.owner, from, kind: 'like', shirt: shirt._id }]));
+type Target = { _id: Id; owner: Id };
+export const tellLike = quietly((from: string, { shirt, post }: { shirt?: Target; post?: Target }) =>
+  send([{ to: (shirt ?? post)!.owner, from, kind: 'like', ...(shirt ? { shirt: shirt._id } : { post: post!._id }) }])
+);
 
-export const tellComment = quietly(async (from: string, shirt: { _id: Id; owner: Id }, comment: Id) => {
-  const before = await Comment.distinct('author', { shirt: shirt._id });
-  const about = { from, shirt: shirt._id, comment };
-  await send([{ to: shirt.owner, kind: 'comment', ...about }, ...before.filter((id) => String(id) !== String(shirt.owner)).map((to) => ({ to, kind: 'reply' as const, ...about }))]);
+export const tellComment = quietly(async (from: string, on: 'shirt' | 'post', target: Target, comment: Id) => {
+  const before = await Comment.distinct('author', { [on]: target._id });
+  const about = { from, [on]: target._id, comment };
+  await send([{ to: target.owner, kind: 'comment', ...about }, ...before.filter((id) => String(id) !== String(target.owner)).map((to) => ({ to, kind: 'reply' as const, ...about }))]);
 });
 
 export const tellFriend = quietly((from: string, to: string) => send([{ to, from, kind: 'friend' }]));
@@ -99,20 +103,22 @@ const LIMIT = 100;
 export async function noticesOf(userId: string, unreadOnly = false) {
   const rows = await Notice.find({ to: userId, ...(unreadOnly && { read: false }) }).sort({ _id: -1 }).limit(LIMIT).lean();
   if (!rows.length) return [];
-  const ids = (field: 'from' | 'shirt' | 'wish' | 'comment' | 'deal') => rows.map((r) => r[field]).filter((id) => id);
+  const ids = (field: 'from' | 'shirt' | 'post' | 'wish' | 'comment' | 'deal') => rows.map((r) => r[field]).filter((id) => id);
   const viewer = { userId, viewAs: null };
-  const [people, shirts, wishes, comments, friends, deals] = await Promise.all([
+  const [people, shirts, wishes, comments, friends, deals, posts] = await Promise.all([
     User.find({ _id: { $in: ids('from') } }, 'name avatar wishVisibility').lean(),
     Shirt.find({ $and: [{ _id: { $in: ids('shirt') } }, await visibleTo(viewer)] }, `${MATCH_FIELDS} name front status price likedBy`).lean(),
     Wish.find({ _id: { $in: ids('wish') } }).lean(),
     Comment.find({ _id: { $in: ids('comment') } }, 'text').lean(),
     friendIdsOf(userId),
     Deal.find({ _id: { $in: ids('deal') } }, '_id').lean(),
+    Post.find({ $and: [{ _id: { $in: ids('post') } }, await visibleTo(viewer)] }, 'text photos likedBy').lean(),
   ]);
   const by = <T extends { _id: Types.ObjectId }>(list: T[]) => new Map(list.map((d) => [String(d._id), d]));
   const [person, shirt, wish, comment] = [by(people), by(shirts), by(wishes), by(comments)];
   const friendly = new Set(friends.map(String));
   const deal = by(deals);
+  const post = by(posts);
 
   const seen = new Set<string>(); // a mesma camisa pode servir a dois pedidos
   return rows.flatMap((r) => {
@@ -120,12 +126,13 @@ export async function noticesOf(userId: string, unreadOnly = false) {
     const s = shirt.get(String(r.shirt));
     const w = wish.get(String(r.wish));
     const c = comment.get(String(r.comment));
+    const p = post.get(String(r.post));
     const holds = {
       found: () => s && w && satisfies(s, w),
       wanted: () => s && w && satisfies(s, w) && openTo(from?.wishVisibility, friendly.has(String(r.from))),
-      like: () => s?.likedBy?.some((id) => String(id) === String(r.from)),
-      comment: () => s && c,
-      reply: () => s && c,
+      like: () => (s ?? p)?.likedBy?.some((id) => String(id) === String(r.from)),
+      comment: () => (s || p) && c,
+      reply: () => (s || p) && c,
       friend: () => friendly.has(String(r.from)),
       deal: () => deal.has(String(r.deal)),
     }[r.kind]();
@@ -140,6 +147,7 @@ export async function noticesOf(userId: string, unreadOnly = false) {
       kind: r.kind,
       from: toPerson(from),
       shirt: s ? { id: String(s._id), name: s.name, year: s.year ?? null, team: s.team, thumb: thumbUrl(s.front), status: s.status, price: s.price ?? null } : null,
+      post: p ? { id: String(p._id), text: p.text.slice(0, 90), thumb: thumbUrl(p.photos[0] ?? null) } : null,
       text: c?.text ?? '',
       deal: r.deal ? String(r.deal) : null,
       event: r.event ?? null,

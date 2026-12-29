@@ -1,21 +1,25 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
+import { assertFreshImages, attachImages } from '../models/Image.js';
 import { Message, type MessageDoc } from '../models/Message.js';
 import { User, toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { byUser, limiter } from '../lib/limits.js';
 import { badRequest, notFound } from '../lib/errors.js';
+import { UPLOAD_PREFIX, thumbUrl } from '../lib/storage.js';
 
 export const messagesRouter = Router();
 messagesRouter.use(requireAuth);
 
 const PAGE_SIZE = 50;
 
-const serialize = (m: Pick<MessageDoc, '_id' | 'text' | 'from' | 'createdAt'>, viewerId: string) => ({
+const serialize = (m: Pick<MessageDoc, '_id' | 'text' | 'photo' | 'from' | 'read' | 'createdAt'>, viewerId: string) => ({
   id: m._id.toString(),
   text: m.text,
+  photo: m.photo ? { url: m.photo, thumb: thumbUrl(m.photo) } : null,
   fromMe: m.from.toString() === viewerId,
+  read: m.read,
   createdAt: m.createdAt.getTime(),
 });
 
@@ -33,6 +37,7 @@ messagesRouter.get('/conversations', async (req, res) => {
       $group: {
         _id: { $cond: [{ $eq: ['$from', me] }, '$to', '$from'] },
         lastText: { $first: '$text' },
+        lastPhoto: { $first: '$photo' },
         lastAt: { $first: '$createdAt' },
         lastFromMe: { $first: { $eq: ['$from', me] } },
         unreadCount: { $sum: { $cond: [{ $and: [{ $eq: ['$to', me] }, { $eq: ['$read', false] }] }, 1, 0] } },
@@ -48,6 +53,7 @@ messagesRouter.get('/conversations', async (req, res) => {
       .map((g) => ({
         user: toPerson(byId.get(g._id.toString())),
         lastMessageText: g.lastText,
+        lastMessageIsPhoto: !!g.lastPhoto,
         lastMessageAt: new Date(g.lastAt).getTime(),
         lastMessageFromMe: g.lastFromMe,
         unreadCount: g.unreadCount,
@@ -83,15 +89,20 @@ messagesRouter.get('/:userId', async (req, res) => {
 });
 
 const MessageBody = z.object({
-  text: z.string('Escreva uma mensagem.').trim().min(1, 'Escreva uma mensagem.').max(2000, 'Use no máximo 2000 caracteres.'),
+  text: z.string('Escreva uma mensagem.').trim().max(2000, 'Use no máximo 2000 caracteres.').default(''),
+  photo: z.string().startsWith(UPLOAD_PREFIX, 'Foto inválida.').nullable().default(null),
 });
 
 messagesRouter.post('/:userId', limiter({ minutes: 10, limit: 120, by: byUser }), async (req, res) => {
   const me = req.userId;
   const other = req.params.userId as string;
-  const { text } = MessageBody.parse(req.body);
+  const { text, photo } = MessageBody.parse(req.body);
+  if (!text && !photo) throw badRequest('Escreva uma mensagem.');
   if (other === me) throw badRequest('Não dá pra mandar mensagem pra você mesmo.');
   if (!(await User.exists({ _id: other }))) throw notFound('Usuário não encontrado.');
-  const message = await Message.create({ from: me, to: other, text });
+  const photos = photo ? [photo] : [];
+  await assertFreshImages(me, photos);
+  const message = await Message.create({ from: me, to: other, text, photo });
+  await attachImages(photos);
   res.status(201).json({ message: serialize(message, me) });
 });

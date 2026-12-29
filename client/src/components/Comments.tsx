@@ -43,40 +43,44 @@ const Empty = styled.p`
   color: var(--ink-2);
 `;
 
-export function Comments({ shirtId }: { shirtId: string }) {
+export const useComments = (on: api.Target, id: string, enabled = true) =>
+  useQuery({ queryKey: ['comments', id], queryFn: () => api.fetchComments(on, id), select: (d) => d.comments, enabled });
+
+/** `quiet`: dentro de um cartão do feed, sem título nem o convite para comentar. */
+export function Comments({ on = 'shirts', id, quiet }: { on?: api.Target; id: string; quiet?: boolean }) {
   const { t, locale } = useT();
   const { confirm, notifyError } = useFeedback();
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
-  const query = useQuery({ queryKey: ['comments', shirtId], queryFn: () => api.fetchComments(shirtId), select: (d) => d.comments });
+  const query = useComments(on, id);
 
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ['feed'], refetchType: 'none' });
-    return queryClient.invalidateQueries({ queryKey: ['comments', shirtId] });
+    for (const key of ['feed', 'posts']) queryClient.invalidateQueries({ queryKey: [key], refetchType: 'none' });
+    return queryClient.invalidateQueries({ queryKey: ['comments', id] });
   };
   const send = useMutation({
-    mutationFn: (value: string) => api.postComment(shirtId, value),
+    mutationFn: (value: string) => api.postComment(on, id, value),
     onSuccess: () => {
       setText('');
       return refresh();
     },
     onError: notifyError,
   });
-  const remove = useMutation({ mutationFn: (id: string) => api.deleteComment(shirtId, id), onSuccess: refresh, onError: notifyError });
+  const remove = useMutation({ mutationFn: (comment: string) => api.deleteComment(on, id, comment), onSuccess: refresh, onError: notifyError });
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (text.trim() && !send.isPending) send.mutate(text.trim());
   }
-  async function handleRemove(id: string) {
-    if (await confirm({ message: t('comments.confirmDelete'), confirmLabel: t('common.delete') })) remove.mutate(id);
+  async function handleRemove(comment: string) {
+    if (await confirm({ message: t('comments.confirmDelete'), confirmLabel: t('common.delete') })) remove.mutate(comment);
   }
 
   return (
     <section>
-      <h2>{t('comments.title')}</h2>
+      <h2 className={quiet ? 'sr-only' : undefined}>{t('comments.title')}</h2>
       {query.isError && <ErrorState error={query.error} onRetry={query.refetch} />}
-      {query.data?.length === 0 && <Empty>{t('comments.empty')}</Empty>}
+      {!quiet && query.data?.length === 0 && <Empty>{t('comments.empty')}</Empty>}
       {!!query.data?.length && (
         <List>
           {query.data.map((c) => (

@@ -178,6 +178,7 @@ export interface Notice {
   event: 'offer' | 'counter' | 'accepted' | 'refused' | 'cancelled' | 'proof' | 'proofOk' | 'proofRetry' | 'paid' | 'paidOk' | 'sent' | 'done' | 'problem' | 'solved' | null;
   from: Person;
   shirt: { id: string; name: string; year: number | null; team: string; thumb: string | null; status: ShirtSummary['status']; price: number | null } | null;
+  post: { id: string; text: string; thumb: string | null } | null;
   /** O comentário. */
   text: string;
   read: boolean;
@@ -352,9 +353,41 @@ export type ShirtInput = Pick<
   | 'autographs' | 'matches' | 'provenance' | 'paid' | 'worth' | 'receipts'
 > & { privacy: Privacy };
 
-export interface FeedPost extends ShirtSummary {
-  image: string | null;
+export interface Post {
+  id: string;
   owner: Person;
+  isMine: boolean;
+  visibility: 'public' | 'friends';
+  text: string;
+  photos: { url: string; thumb: string | null }[];
+  /** Só vem se quem olha pode ver a camisa. */
+  shirt: ShirtSummary | null;
+  likeCount: number;
+  likedByMe: boolean;
+  commentCount: number;
+  createdAt: number;
+}
+export interface PostInput {
+  text: string;
+  photos: string[];
+  shirt: string | null;
+  visibility: Post['visibility'];
+}
+interface FeedCommon {
+  owner: Person;
+  isMine: boolean;
+  createdAt: number;
+}
+export type FeedShirt = { kind: 'shirt'; image: string | null; owner: Person } & ShirtSummary;
+export type FeedRoom = { kind: 'room' } & RoomCard & FeedCommon;
+export type FeedWish = { kind: 'wish' } & Wish & FeedCommon;
+export type FeedItem = FeedShirt | FeedRoom | FeedWish | ({ kind: 'post' } & Post);
+
+/** Alguém que coleciona os mesmos times. */
+export interface Suggestion extends Person {
+  count: number;
+  team: string | null;
+  thumbs: string[];
 }
 
 export interface PublicUser extends Person {
@@ -381,6 +414,7 @@ export interface Comment {
 export interface Conversation {
   user: Person;
   lastMessageText: string;
+  lastMessageIsPhoto: boolean;
   lastMessageAt: number;
   lastMessageFromMe: boolean;
   unreadCount: number;
@@ -389,7 +423,9 @@ export interface Conversation {
 export interface ChatMessage {
   id: string;
   text: string;
+  photo: { url: string; thumb: string | null } | null;
   fromMe: boolean;
+  read: boolean;
   createdAt: number;
 }
 
@@ -399,4 +435,4 @@ export interface UploadedImage {
   color: string;
 }
 
-export type FeedFilter = 'all' | 'friends' | 'venda' | 'troca';
+export type FeedFilter = 'all' | 'friends' | 'venda' | 'troca' | 'wishes';

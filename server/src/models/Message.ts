@@ -4,7 +4,8 @@ export interface MessageDoc extends Document {
   _id: Types.ObjectId;
   from: Types.ObjectId;
   to: Types.ObjectId;
-  text: string;
+  text: string; // vazio quando é só uma foto
+  photo: string | null;
   read: boolean;
   createdAt: Date;
 }
@@ -13,7 +14,8 @@ const MessageSchema = new Schema<MessageDoc>(
   {
     from: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     to: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    text: { type: String, required: true, maxlength: 2000 },
+    text: { type: String, default: '', maxlength: 2000 },
+    photo: { type: String, default: null },
     read: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: true, updatedAt: false } }

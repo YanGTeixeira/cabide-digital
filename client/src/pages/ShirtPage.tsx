@@ -280,7 +280,7 @@ export function ShirtPage() {
             <Avatar person={owner} size={38} />
             {owner.name}
           </Owner>
-          {user && <LikeButton shirt={shirt} />}
+          {user && <LikeButton item={shirt} />}
         </Row>
         <Row>
           {shirt.isMine ? (
@@ -309,7 +309,7 @@ export function ShirtPage() {
           )}
         </Row>
         {user ? (
-          <Comments shirtId={shirt.id} />
+          <Comments id={shirt.id} />
         ) : (
           <Invite>
             <p>{t('guest.invite', { name: owner.name })}</p>

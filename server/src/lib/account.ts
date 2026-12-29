@@ -6,6 +6,7 @@ import { History } from '../models/History.js';
 import { Image, discardImages } from '../models/Image.js';
 import { Message } from '../models/Message.js';
 import { Notice } from '../models/Notice.js';
+import { Post } from '../models/Post.js';
 import { Room } from '../models/Room.js';
 import { Shirt } from '../models/Shirt.js';
 import { Sponsor } from '../models/Sponsor.js';
@@ -13,6 +14,7 @@ import { User } from '../models/User.js';
 import { Wish } from '../models/Wish.js';
 import { forgetPrivate, release } from './deals.js';
 import { removeModel3d } from './model3d.js';
+import { removePosts } from './posts.js';
 
 /** Apaga a conta e tudo que é dela. Os jogos ficam: são de todos e não dizem quem cadastrou. */
 export async function deleteAccount(userId: string) {
@@ -27,10 +29,15 @@ export async function deleteAccount(userId: string) {
   await History.updateMany({ author: userId }, { author: null });
   const shared = await History.distinct('photo', { photo: { $ne: null } });
   await Shirt.deleteMany({ owner: userId });
+  await removePosts({ owner: userId });
   await Comment.deleteMany({ shirt: { $in: shirts } });
-  const left = await Comment.aggregate<{ _id: Types.ObjectId; n: number }>([{ $match: { author: new Types.ObjectId(userId) } }, { $group: { _id: '$shirt', n: { $sum: 1 } } }]);
+  const countBy = (field: 'shirt' | 'post') =>
+    Comment.aggregate<{ _id: Types.ObjectId; n: number }>([{ $match: { author: new Types.ObjectId(userId), [field]: { $ne: null } } }, { $group: { _id: `$${field}`, n: { $sum: 1 } } }]);
+  const [onShirts, onPosts] = [await countBy('shirt'), await countBy('post')];
   await Comment.deleteMany({ author: userId });
-  for (const { _id, n } of left) await Shirt.updateOne({ _id }, { $inc: { commentCount: -n } });
+  for (const { _id, n } of onShirts) await Shirt.updateOne({ _id }, { $inc: { commentCount: -n } });
+  for (const { _id, n } of onPosts) await Post.updateOne({ _id }, { $inc: { commentCount: -n } });
+  await Post.updateMany({ likedBy: userId }, { $pull: { likedBy: userId } });
   await Shirt.updateMany({ likedBy: userId }, { $pull: { likedBy: userId } });
   await Friendship.deleteMany({ $or: [{ requester: userId }, { recipient: userId }] });
   // a outra pessoa continua com o histórico; o que estava em andamento acaba e solta as camisas dela
@@ -42,6 +49,8 @@ export async function deleteAccount(userId: string) {
     await release(deal);
   }
   await Notice.deleteMany({ $or: [{ from: userId }, { to: userId }, { shirt: { $in: shirts } }] });
+  // as conversas somem inteiras, com as fotos que a outra pessoa mandou nelas
+  await discardImages((await Message.find({ to: userId, photo: { $ne: null } }, 'photo').lean()).map((m) => m.photo!));
   await Message.deleteMany({ $or: [{ from: userId }, { to: userId }] });
   await discardImages((await Image.find({ owner: userId, url: { $nin: shared } }, 'url').lean()).map((i) => i.url));
   for (const id of shirts) await removeModel3d(id.toString());

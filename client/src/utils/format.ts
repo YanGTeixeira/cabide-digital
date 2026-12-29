@@ -28,6 +28,17 @@ export function timeAgo(ts: number, locale: string) {
 export const formatDateTime = (ts: number, locale: string) =>
   new Date(ts).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
+/** "hoje", "ontem" ou a data: separa os dias de uma conversa. */
+export function dayLabel(ts: number, locale: string) {
+  const date = new Date(ts);
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((midnight(new Date()) - midnight(date)) / 86_400_000);
+  if (days <= 1) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-days, 'day');
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString(locale, { day: 'numeric', month: 'long', ...(!sameYear && { year: 'numeric' }) });
+}
+export const formatTime = (ts: number, locale: string) => new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+
 export const splitList = (text: string) => text.split(',').map((v) => v.trim()).filter(Boolean);
 
 /** Pra busca: ignora maiúsculas e acentos ("gremio" encontra "Grêmio"). */

@@ -77,5 +77,10 @@ export function WishTile({ wish, children }: { wish: Wish; children?: ReactNode 
 export function useWishName() {
   const { t, locale } = useT();
   const wishName = ({ type, year }: Pick<Wish, 'type' | 'year'>) => [type === 'Outros' ? t('wishes.anyType') : t(`type.${type}` as 'type.Outros'), year].filter(Boolean).join(' ');
-  return { t, locale, wishName };
+  /** A conversa com quem procura, com a mensagem já escrita. */
+  const reply = (owner: string, w: Pick<Wish, 'team' | 'type' | 'year'>) => {
+    const name = [w.team, w.type !== 'Outros' && t(`type.${w.type}` as 'type.Outros').toLocaleLowerCase(), w.year].filter(Boolean).join(' ');
+    return `/mensagens/${owner}?texto=${encodeURIComponent(t('wishes.haveText', { name }))}`;
+  };
+  return { t, locale, wishName, reply };
 }

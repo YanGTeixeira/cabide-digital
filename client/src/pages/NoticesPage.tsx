@@ -68,6 +68,7 @@ function useDestination() {
     if (n.kind === 'friend') return { to: `/pessoas/${n.from.id}` };
     if (n.kind === 'found') return { to: `/camisas/${n.shirt!.id}`, talk: talk('notices.askText') };
     if (n.kind === 'wanted') return { to: `/pessoas/${n.from.id}/procuradas`, talk: talk('wishes.haveText') };
+    if (n.post) return { to: `/publicacoes/${n.post.id}` };
     return { to: `/camisas/${n.shirt!.id}` };
   };
 }
@@ -103,7 +104,7 @@ export function NoticesPage() {
               <div>
                 <p>
                   <Link className="what" to={to}>
-                    {t(n.kind === 'deal' ? `deal.event.${n.event!}` : `notices.${n.kind}`, { name: n.from.name, shirt: n.shirt?.name ?? '' })}
+                    {t(n.kind === 'deal' ? `deal.event.${n.event!}` : `notices.${n.kind}`, { name: n.from.name, shirt: n.shirt?.name ?? (n.post?.text ? t('notices.postNamed', { text: n.post.text }) : t('notices.post')) })}
                   </Link>
                 </p>
                 {n.text && <p className="more">{n.text}</p>}
@@ -117,6 +118,11 @@ export function NoticesPage() {
                   </ButtonLink>
                 )}
               </div>
+              {n.post?.thumb && (
+                <Link to={to} tabIndex={-1} aria-hidden>
+                  <img className="photo" src={api.mediaUrl(n.post.thumb)} alt="" loading="lazy" />
+                </Link>
+              )}
               {n.shirt?.thumb && (
                 <Link to={`/camisas/${n.shirt.id}`} tabIndex={-1} aria-hidden>
                   <img className="photo" src={api.mediaUrl(n.shirt.thumb)} alt="" loading="lazy" />

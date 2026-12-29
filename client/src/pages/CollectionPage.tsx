@@ -153,7 +153,7 @@ export function CollectionPage() {
               <ButtonLink to="/camisas/nova" $variant="solid">
                 {t('nav.addShirt')}
               </ButtonLink>
-              <ButtonLink to="/feed">{t('collection.seeOthers')}</ButtonLink>
+              <ButtonLink to="/comunidade">{t('collection.seeOthers')}</ButtonLink>
             </>
           }
         >

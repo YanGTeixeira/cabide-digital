@@ -58,20 +58,23 @@ export async function roomsOf(owner: string, req: Request) {
   const rooms = await Room.find({ $and: [{ owner }, await visibleTo(req)] })
     .sort({ position: 1, _id: 1 })
     .lean();
-  const shirts = await shirtsOf(rooms, req);
-  return rooms
-    .map((r) => {
-      const hung = seen(r, shirts);
-      return {
-        id: r._id.toString(),
-        name: r.name,
-        wall: r.wall,
-        visibility: r.visibility,
-        count: hung.length,
-        covers: hung.slice(0, 4).map((s) => ({ thumb: s.thumb, color: s.color })),
-      };
-    })
-    .filter((r) => r.count || owner === req.viewerId);
+  return (await toCards(rooms, req)).filter((r) => r.count || owner === req.viewerId);
+}
+
+/** As salas vistas da porta, na ordem recebida. */
+export async function toCards(rooms: Pick<RoomDoc, '_id' | 'name' | 'wall' | 'visibility' | 'items'>[], req: Request) {
+  const shirts = rooms.length ? await shirtsOf(rooms, req) : new Map();
+  return rooms.map((r) => {
+    const hung = seen(r, shirts);
+    return {
+      id: r._id.toString(),
+      name: r.name,
+      wall: r.wall,
+      visibility: r.visibility,
+      count: hung.length,
+      covers: hung.slice(0, 4).map((s) => ({ thumb: s.thumb, color: s.color })),
+    };
+  });
 }
 
 /** As taças que o time de cada camisa ganhou no ano dela, da mais importante pra menos. */

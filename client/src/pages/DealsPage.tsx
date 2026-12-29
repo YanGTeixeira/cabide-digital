@@ -33,7 +33,7 @@ export function DealsPage() {
       <TalkTabs />
       {query.isPending && <Loading />}
       {query.isError && !query.data && <ErrorState error={query.error} onRetry={query.refetch} />}
-      {query.data?.length === 0 && <EmptyState action={<ButtonLink to="/feed?filtro=troca">{t('deal.browse')}</ButtonLink>}>{t('deal.empty')}</EmptyState>}
+      {query.data?.length === 0 && <EmptyState action={<ButtonLink to="/comunidade?filtro=troca">{t('deal.browse')}</ButtonLink>}>{t('deal.empty')}</EmptyState>}
       <Column>
         {groups.map(
           ({ title, list }) =>

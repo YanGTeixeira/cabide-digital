@@ -2,17 +2,19 @@ import { lazy, Suspense, useMemo } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
-import type { PublicUser, Reputation, Relationship, ShirtSummary } from '@/types';
+import type { PublicUser, Relationship, ShirtSummary } from '@/types';
 import * as api from '@/utils/api';
 import { slug, splitList } from '@/utils/format';
 import { BADGES, computeLevel, computeXP } from '@/utils/shirtHelpers';
 import { useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
+import { useRooms } from '@/hooks/rooms';
 import { useMyShirts } from '@/hooks/shirts';
 import { Avatar, Button, ButtonLink, EmptyState, ErrorState, FilterButton, Loading, Panel } from '@/components/ui';
 import { BADGE_ICONS, LockIcon } from '@/components/icons';
 import { FriendActions } from '@/components/FriendActions';
+import { ProfilePosts } from '@/components/ProfilePosts';
 import { RoomDoors } from '@/components/RoomDoors';
 import { ShirtRail } from '@/components/ShirtRail';
 
@@ -20,14 +22,26 @@ const Wardrobe = lazy(() => import('@/components/Wardrobe'));
 
 const Header = styled.header`
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px 24px;
-  margin-bottom: 40px;
+  grid-template: 'photo name actions' auto 'photo about about' 1fr / auto minmax(0, 1fr) auto;
+  gap: 10px 28px;
+  margin-bottom: 28px;
 
-  > div {
+  .photo {
+    grid-area: photo;
+  }
+  .name {
+    grid-area: name;
+    align-self: center;
+  }
+  h1 {
+    overflow-wrap: anywhere;
+    line-height: 1.1;
+  }
+  .about {
     display: grid;
-    gap: 8px;
-    align-content: center;
+    grid-area: about;
+    gap: 10px;
+    align-content: start;
   }
   p {
     max-width: 65ch;
@@ -37,21 +51,67 @@ const Header = styled.header`
   .quiet {
     color: var(--ink-2);
   }
-  @media (max-width: 560px) {
-    grid-template-columns: 1fr;
+  .name .quiet {
+    margin-top: 6px;
+  }
+  @media (max-width: 720px) {
+    grid-template: 'photo name' auto 'about about' auto 'actions actions' auto / auto minmax(0, 1fr);
+    gap: 14px 16px;
+
+    .photo > span {
+      width: 84px;
+      height: 84px;
+    }
+  }
+`;
+const Counts = styled.ul`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+
+  b {
+    color: var(--ink);
+    font-size: var(--text-lg);
+    font-variant-numeric: tabular-nums;
   }
 `;
 const Actions = styled.div`
   display: flex;
+  grid-area: actions;
   flex-wrap: wrap;
+  align-self: center;
   gap: 10px;
-  margin-top: 8px;
 `;
+/** Tudo que o perfil tem, numa fila só; no telefone ela corre para o lado. */
 const Paths = styled.nav`
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  gap: 26px;
   margin-bottom: 32px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+
+  a {
+    flex-shrink: 0;
+    padding: 11px 0;
+    border-bottom: 3px solid transparent;
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  a:hover {
+    color: var(--ink);
+  }
+  a:focus-visible {
+    outline-offset: -2px;
+  }
+  a[aria-current] {
+    border-color: var(--accent-text);
+    color: var(--ink);
+  }
 `;
 const Layout = styled.div`
   display: grid;
@@ -235,7 +295,7 @@ function Stats({ shirts }: { shirts: ShirtSummary[] }) {
   );
 }
 
-function Profile({ user, relationship, shirts, reputation }: { user: PublicUser; relationship: Relationship; shirts: ShirtSummary[]; reputation?: Reputation }) {
+function Profile({ user, relationship, shirts }: { user: PublicUser; relationship: Relationship; shirts: ShirtSummary[] }) {
   const { t } = useT();
   const { see } = useViewAs();
   const navigate = useNavigate();
@@ -243,48 +303,22 @@ function Profile({ user, relationship, shirts, reputation }: { user: PublicUser;
   const [params, setParams] = useSearchParams();
   const wardrobe = params.get('modo') === 'guarda-roupa' && shirts.length > 0;
   const isSelf = relationship === 'self';
-  const facts = [user.age && t('profile.metaAge', { age: user.age }), user.location].filter(Boolean).join(', ');
+  const showPosts = params.get('ver') === 'publicacoes';
+  const rooms = useRooms(user.id).data?.length ?? 0;
+  const extra = useQuery({ queryKey: ['user', user.id], queryFn: () => api.fetchUser(user.id) }).data;
+  const reputation = extra?.reputation;
+  const counts = [
+    [shirts.length, 'shirts'],
+    [rooms, 'rooms'],
+    [extra?.counts.friends ?? 0, 'friends'],
+    [reputation?.deals ?? 0, 'deals'],
+  ] as const;
   const teams = splitList(user.teams).join(', ');
+  const facts = [user.age && t('profile.metaAge', { age: user.age }), user.location, teams].filter(Boolean).join(', ');
   const bio = user.bio || (isSelf ? t('profile.bioPlaceholder') : '');
-  return (
+  const posts = extra?.counts.posts ?? 0;
+  const museum = (
     <>
-      <Header>
-        <Avatar person={user} size={112} />
-        <div>
-          <h1>{user.name}</h1>
-          {facts && <p className="quiet">{facts}</p>}
-          {bio && <p>{bio}</p>}
-          {teams && <p className="quiet">{teams}</p>}
-          {!!reputation?.deals && <p>{[t('deal.reputation', { count: reputation.deals }), reputation.ratings > 0 && t('deal.ratings', { good: reputation.good, total: reputation.ratings })].filter(Boolean).join(' ')}</p>}
-          <Actions>
-            {isSelf ? (
-              <>
-                <ButtonLink to="/perfil/editar">{t('profile.editProfile')}</ButtonLink>
-                <Button
-                  onClick={() => {
-                    see('public');
-                    navigate(`/pessoas/${user.id}`);
-                  }}
-                >
-                  {t('viewAs.start')}
-                </Button>
-              </>
-            ) : (
-              <>
-                <FriendActions person={user} relationship={relationship} />
-                <ButtonLink to={`/mensagens/${user.id}`}>{t('messages.sendMessage')}</ButtonLink>
-              </>
-            )}
-          </Actions>
-        </div>
-      </Header>
-      {(shirts.length > 0 || isSelf) && (
-        <Paths aria-label={t('rooms.museumOf', { name: user.name })}>
-          {shirts.length > 0 && <ButtonLink to={`/pessoas/${user.id}/linha-do-tempo`}>{t('timeline.title')}</ButtonLink>}
-          <ButtonLink to={`/pessoas/${user.id}/patrocinadores`}>{t('record.sponsors')}</ButtonLink>
-          <ButtonLink to={`/pessoas/${user.id}/procuradas`}>{t('wishes.title')}</ButtonLink>
-        </Paths>
-      )}
       <RoomDoors owner={user.id} own={isSelf} canCreate={shirts.length > 0} />
       <Layout data-wide={wardrobe || undefined}>
         <section>
@@ -317,6 +351,69 @@ function Profile({ user, relationship, shirts, reputation }: { user: PublicUser;
       </Layout>
     </>
   );
+  return (
+    <>
+      <Header>
+        <div className="photo">
+          <Avatar person={user} size={128} />
+        </div>
+        <div className="name">
+          <h1>{user.name}</h1>
+          {facts && <p className="quiet">{facts}</p>}
+        </div>
+        <Actions>
+          {isSelf ? (
+            <>
+              <ButtonLink to="/perfil/editar">{t('profile.editProfile')}</ButtonLink>
+              <Button
+                onClick={() => {
+                  see('public');
+                  navigate(`/pessoas/${user.id}`);
+                }}
+              >
+                {t('viewAs.start')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <FriendActions person={user} relationship={relationship} />
+              <ButtonLink to={`/mensagens/${user.id}`}>{t('messages.sendMessage')}</ButtonLink>
+            </>
+          )}
+        </Actions>
+        <div className="about">
+          <Counts>
+            {counts.map(
+              ([n, key]) =>
+                n > 0 && (
+                  <li key={key}>
+                    <b>{n}</b> {t(n === 1 ? `profile.countOne.${key}` : `profile.count.${key}`)}
+                  </li>
+                )
+            )}
+          </Counts>
+          {bio && <p>{bio}</p>}
+          {!!reputation?.ratings && <p className="quiet">{t('deal.ratings', { good: reputation.good, total: reputation.ratings })}</p>}
+        </div>
+      </Header>
+      {(shirts.length > 0 || posts > 0 || isSelf) && (
+        <Paths aria-label={t('rooms.museumOf', { name: user.name })}>
+          <Link to="?" replace aria-current={showPosts ? undefined : 'page'}>
+            {t('nav.museum')}
+          </Link>
+          {(posts > 0 || isSelf || showPosts) && (
+            <Link to="?ver=publicacoes" replace aria-current={showPosts ? 'page' : undefined}>
+              {t('post.many')}
+            </Link>
+          )}
+          {shirts.length > 0 && <Link to={`/pessoas/${user.id}/linha-do-tempo`}>{t('timeline.title')}</Link>}
+          <Link to={`/pessoas/${user.id}/patrocinadores`}>{t('record.sponsors')}</Link>
+          <Link to={`/pessoas/${user.id}/procuradas`}>{t('wishes.title')}</Link>
+        </Paths>
+      )}
+      {showPosts ? <ProfilePosts owner={user.id} own={isSelf} /> : museum}
+    </>
+  );
 }
 
 function OwnProfile() {
@@ -333,7 +430,7 @@ function OtherProfile({ id }: { id: string }) {
   if (user.isError) return <ErrorState error={user.error} onRetry={user.refetch} />;
   if (shirts.isError) return <ErrorState error={shirts.error} onRetry={shirts.refetch} />;
   if (!user.data || !shirts.data) return <Loading />;
-  return <Profile user={user.data.user} relationship={user.data.relationship} reputation={user.data.reputation} shirts={shirts.data} />;
+  return <Profile user={user.data.user} relationship={user.data.relationship} shirts={shirts.data} />;
 }
 
 export function ProfilePage() {

@@ -183,7 +183,7 @@ function Video({ item }: { item: RoomMedia }) {
   );
 }
 
-function Lightbox({ photos, start, onClose }: { photos: RoomMedia[]; start: number; onClose: () => void }) {
+export function Lightbox({ photos, start, onClose }: { photos: RoomMedia[]; start: number; onClose: () => void }) {
   const { t } = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [at, setAt] = useState(start);

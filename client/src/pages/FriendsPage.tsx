@@ -6,6 +6,7 @@ import type { Person, Relationship } from '@/types';
 import * as api from '@/utils/api';
 import { useT } from '@/contexts/LocaleContext';
 import { Avatar, EmptyState, ErrorState, Input, Loading } from '@/components/ui';
+import { Collectors } from '@/components/Collectors';
 import { FriendActions } from '@/components/FriendActions';
 
 const Column = styled.div`
@@ -97,6 +98,7 @@ export function FriendsPage() {
       <People title={t('nav.friends')} people={accepted} relationship={relationship} />
       <People title={t('friends.outgoing')} people={outgoing} relationship={relationship} />
       {isEmpty && term.length < 2 && <EmptyState>{t('friends.empty')}</EmptyState>}
+      <Collectors />
     </Column>
   );
 }

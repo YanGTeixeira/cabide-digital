@@ -15,6 +15,7 @@ import { CollectionPage } from '@/pages/CollectionPage';
 // cada tela só é baixada quando alguém entra nela; a coleção é a primeira e vem junto
 const MatchPage = lazy(() => import('@/pages/MatchPage').then((m) => ({ default: m.MatchPage })));
 const FeedPage = lazy(() => import('@/pages/FeedPage').then((m) => ({ default: m.FeedPage })));
+const PostPage = lazy(() => import('@/pages/PostPage').then((m) => ({ default: m.PostPage })));
 const FriendsPage = lazy(() => import('@/pages/FriendsPage').then((m) => ({ default: m.FriendsPage })));
 const MessagesPage = lazy(() => import('@/pages/MessagesPage').then((m) => ({ default: m.MessagesPage })));
 const PlayerPage = lazy(() => import('@/pages/PlayerPage').then((m) => ({ default: m.PlayerPage })));
@@ -87,7 +88,9 @@ const router = createBrowserRouter([
       { path: '/times/:slug', element: <TeamPage /> },
       { path: '/times/:slug/contar', element: <HistoryFormPage /> },
       { path: '/historia', element: <ProposalsPage /> },
-      { path: '/feed', element: <FeedPage /> },
+      { path: '/comunidade', element: <FeedPage /> },
+      { path: '/feed', element: <Navigate to="/comunidade" replace /> },
+      { path: '/publicacoes/:id', element: <PostPage /> },
       { path: '/negociacoes', element: <DealsPage /> },
       { path: '/negociacoes/:id', element: <DealPage /> },
       { path: '/negociacoes/:id/contraproposta', element: <DealFormPage key="counter" /> },

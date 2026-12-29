@@ -1,5 +1,5 @@
 /**
- * Leva UMA conta deste computador para o banco que vai ao ar, com camisas, salas, fotos e 3D.
+ * Leva UMA conta deste computador para o banco que vai ao ar, com camisas, salas, publicações, fotos e 3D.
  * Uso: DESTINO_URI=... [DESTINO_PASTA=...] npm run publish-data -- email@da.conta
  *
  * Com DESTINO_PASTA, as fotos vão para essa pasta; sem, vão para dentro do banco (STORAGE=mongo).
@@ -31,10 +31,11 @@ async function run() {
     const owned = { owner: user._id };
     const shirts = await from.collection('shirts').find(owned).toArray();
     const ids = shirts.map((s) => s._id);
-    const comments = await from.collection('comments').find({ author: user._id, shirt: { $in: ids } }).toArray();
-    for (const s of shirts) {
-      s.likedBy = (s.likedBy ?? []).filter((id: unknown) => String(id) === String(user._id));
-      s.commentCount = comments.filter((c) => String(c.shirt) === String(s._id)).length;
+    const posts = await from.collection('posts').find(owned).toArray();
+    const comments = await from.collection('comments').find({ author: user._id, $or: [{ shirt: { $in: ids } }, { post: { $in: posts.map((p) => p._id) } }] }).toArray();
+    for (const d of [...shirts, ...posts]) {
+      d.likedBy = (d.likedBy ?? []).filter((id: unknown) => String(id) === String(user._id));
+      d.commentCount = comments.filter((c) => String(c.shirt ?? c.post) === String(d._id)).length;
     }
     const matches = await from.collection('matches').find({ _id: { $in: shirts.flatMap((s) => (s.matches ?? []).map((m: any) => m.match)) } }).toArray();
     const sponsors = await from.collection('sponsors').find(owned).toArray();
@@ -67,7 +68,7 @@ async function run() {
       if (folder) await cp(modelDir(id), path.join(folder, '3d', id), { recursive: true });
       else await publishModel(id, modelDir(id), to);
     }
-    for (const [name, docs] of Object.entries({ matches, images, rooms, sponsors, wishes, histories, comments, shirts, users: [user] }))
+    for (const [name, docs] of Object.entries({ matches, images, rooms, sponsors, wishes, histories, posts, comments, shirts, users: [user] }))
       if (docs.length) await to.collection(name).bulkWrite(docs.map((d) => ({ replaceOne: { filter: { _id: d._id }, replacement: d, upsert: true } })));
     console.log(`[dados] Pronto: ${shirts.length} camisas, ${rooms.length} salas, ${names.length} arquivos de foto e ${models.length} modelos 3D.`);
   } finally {

@@ -13,7 +13,7 @@ import { thumbUrl } from '../lib/storage.js';
 import { text } from '../lib/text.js';
 
 const MAX = 200;
-const toWish = (w: WishDoc, isMine: boolean) => ({
+export const toWish = (w: WishDoc, isMine: boolean) => ({
   id: w._id.toString(),
   team: w.team,
   year: w.year,

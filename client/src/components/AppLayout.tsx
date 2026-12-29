@@ -95,6 +95,10 @@ const Tab = styled(NavLink)`
       display: block;
     }
   }
+  /* seis nomes lado a lado num telefone estreito */
+  @media (max-width: 400px) {
+    font-size: 0.625rem;
+  }
 `;
 const Badge = styled.span`
   min-width: 19px;
@@ -279,7 +283,7 @@ export function AppLayout() {
     { to: '/colecao', label: t('nav.collection'), Icon: ShirtIcon },
     { to: '/perfil', label: t('nav.museum'), Icon: BuildingIcon },
     { to: '/times', label: t('team.all'), Icon: ShieldIcon, count: proposals.data?.waiting.length },
-    { to: '/feed', label: t('nav.feed'), Icon: LayersIcon },
+    { to: '/comunidade', label: t('nav.feed'), Icon: LayersIcon },
     { to: '/mensagens', label: t('nav.messages'), Icon: ChatIcon, count: (unread.data?.count ?? 0) + (deals.data?.count ?? 0) },
     { to: '/amigos', label: t('nav.friends'), Icon: UsersIcon, count: friends.data?.incoming.length },
   ];

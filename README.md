@@ -1,6 +1,6 @@
 # Cabide Digital
 
-Catálogo de coleção de camisas de futebol, com feed, amigos, mensagens e camisas à venda ou para troca.
+Catálogo de coleção de camisas de futebol, com comunidade, amigos, mensagens e camisas à venda ou para troca.
 
 ```
 server/   API em Express + MongoDB (Mongoose), login por JWT
@@ -87,6 +87,7 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
   um time por vez.
 - **Página do time** (`/times/avai`): sala de troféus, ídolos, escudos, fabricantes, patrocinadores e as camisas de todos os colecionadores. Taças, ídolos e escudos são `History`: qualquer pessoa propõe, com fonte, e quem administra aprova (`npm run admin -- email@da.conta`). O escudo da época aparece em cada ano da linha do tempo.
 - **Camisas procuradas:** cada pessoa tem uma lista (`Wish`), fora de `shirts` para não entrar em contagem, 3D nem salas. Quando a lista é pública, `/pessoas/:id/procuradas` abre sem login e tem cartão próprio no WhatsApp; "Eu tenho esta" abre a conversa com a mensagem escrita.
+- **Comunidade:** `server/src/routes/feed.ts` junta camisas, salas, procuradas e publicações (`Post`: texto, até 4 fotos e uma camisa) pelo `_id`, que também é o cursor. Cada coisa segue a visibilidade de quem a criou. O agrupamento de várias camisas seguidas num cartão só é feito na tela (`groupFeed`). Curtidas e comentários valem para camisas e publicações.
 - **Avisos:** `server/src/lib/notices.ts` cria e confere os avisos (`Notice`): curtida, comentário, amizade aceita e os dois lados de uma camisa procurada. Quem pode ver é decidido de novo a cada leitura, então o que ficou privado ou foi desfeito some sozinho. Somem do banco depois de 180 dias.
 - **Negociações:** troca, compra ou troca com volta em dinheiro (`Deal`). Cada contraproposta é uma rodada nova, e o aceite reserva as camisas (`Shirt.deal`). A ordem das etapas (conferência por foto com código, pagamento, envio, recebimento) está só em `stepsOf`, em `server/src/lib/deals.ts`: a rota confere e a tela mostra. No fim, `settle` passa as camisas para a outra coleção com ficha, fotos e 3D, sem o que era particular do antigo dono. O pagamento ainda é combinado por fora: cada lado só marca que pagou ou recebeu.
   A privacidade é da lista inteira (`wishVisibility`, em `User`), e o valor máximo só o dono recebe. "Consegui!" abre o
@@ -98,7 +99,7 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
   `client/src/utils/record.ts` grava quadro a quadro em MP4 (H.264, 1080×1920, 30 qps) com WebCodecs, pelo `mediabunny`.
   Gravar e compartilhar exigem HTTPS ou `localhost`.
 - **Sem login:** só as páginas de camisas e salas públicas abrem (`allowGuest`, em `server/src/middleware/auth.ts`), porque
-  são o destino dos links e QR Codes. Comentários, perfis e feed pedem conta.
+  são o destino dos links e QR Codes. Comentários, perfis e comunidade pedem conta.
 - **Prévia do link:** em produção, o servidor põe título, resumo e imagem na página de cada camisa e sala pública
   (`server/src/lib/preview.ts`), para o cartão do WhatsApp e afins. O endereço vem do próprio pedido, ou de
   `PUBLIC_URL`. Coisa reservada recebe a página comum.

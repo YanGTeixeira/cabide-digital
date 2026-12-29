@@ -66,7 +66,7 @@ export function WishesPage() {
   const { user: me } = useAuth();
   const { viewAs } = useViewAs();
   const { t } = useT();
-  const { wishName } = useWishName();
+  const { wishName, reply } = useWishName();
   const { confirm, notify } = useFeedback();
   const own = id === me?.id && !viewAs;
   const query = useWishes(id);
@@ -88,7 +88,6 @@ export function WishesPage() {
     setOpen(what);
     window.scrollTo({ top: 0 });
   };
-  const reply = (w: Wish) => `/mensagens/${id}?texto=${encodeURIComponent(t('wishes.haveText', { name: [w.team, w.type !== 'Outros' && t(`type.${w.type}` as 'type.Outros').toLocaleLowerCase(), w.year].filter(Boolean).join(' ') }))}`;
   async function handleShare() {
     const url = `${window.location.origin}/pessoas/${id}/procuradas`;
     try {
@@ -165,9 +164,9 @@ export function WishesPage() {
                   !viewAs && (
                     <div className="actions">
                       {me ? (
-                        <ButtonLink to={reply(w)}>{t('wishes.have')}</ButtonLink>
+                        <ButtonLink to={reply(id, w)}>{t('wishes.have')}</ButtonLink>
                       ) : (
-                        <ButtonLink to="/entrar" state={{ from: reply(w) }}>
+                        <ButtonLink to="/entrar" state={{ from: reply(id, w) }}>
                           {t('wishes.have')}
                         </ButtonLink>
                       )}

@@ -2,7 +2,9 @@ import { Schema, model, Document, Types } from 'mongoose';
 
 export interface CommentDoc extends Document {
   _id: Types.ObjectId;
-  shirt: Types.ObjectId;
+  /** O que foi comentado: uma camisa ou uma publicação. */
+  shirt: Types.ObjectId | null;
+  post: Types.ObjectId | null;
   author: Types.ObjectId;
   text: string;
   createdAt: Date;
@@ -10,7 +12,8 @@ export interface CommentDoc extends Document {
 
 const CommentSchema = new Schema<CommentDoc>(
   {
-    shirt: { type: Schema.Types.ObjectId, ref: 'Shirt', required: true, index: true },
+    shirt: { type: Schema.Types.ObjectId, ref: 'Shirt', default: null, index: true },
+    post: { type: Schema.Types.ObjectId, ref: 'Post', default: null, index: true },
     author: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     text: { type: String, required: true, maxlength: 500 },
   },
