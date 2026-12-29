@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
 import type { Visibility, Wish } from '@/types';
-import * as api from '@/utils/api';
 import { useFeedback } from '@/contexts/FeedbackContext';
-import { useUser } from '@/contexts/AuthContext';
+import * as api from '@/utils/api';
+import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
 import { useMyShirts } from '@/hooks/shirts';
@@ -13,6 +12,7 @@ import { useTitle } from '@/hooks/useTitle';
 import { useDeleteWish, useWishes, useWishVisibility } from '@/hooks/wishes';
 import { Button, ButtonLink, EmptyState, ErrorState, IconButton, Loading, PageHeader, Select } from '@/components/ui';
 import { EditIcon, TrashIcon } from '@/components/icons';
+import { Closed } from '@/components/Closed';
 import { WishForm } from '@/components/WishForm';
 import { useWishName, WishTile } from '@/components/WishTile';
 
@@ -29,6 +29,11 @@ const Bar = styled.div`
     align-items: center;
     gap: 10px;
     font-weight: 600;
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   select {
     width: auto;
@@ -57,15 +62,14 @@ const Rail = styled.ul`
 
 export function WishesPage() {
   const id = useParams().id!;
-  const me = useUser();
+  const { user: me } = useAuth();
   const { viewAs } = useViewAs();
   const { t } = useT();
   const { wishName } = useWishName();
   const { confirm, notify } = useFeedback();
-  const own = id === me.id && !viewAs;
-  const person = useQuery({ queryKey: ['user', id], queryFn: () => api.fetchUser(id) });
+  const own = id === me?.id && !viewAs;
   const query = useWishes(id);
-  const shirts = useMyShirts(); // o formulário já abre com o time de sempre
+  const shirts = useMyShirts(own); // o formulário já abre com o time de sempre
   const remove = useDeleteWish();
   const visibility = useWishVisibility();
   // a linha do tempo manda pra cá com o time e o ano escolhidos
@@ -73,15 +77,28 @@ export function WishesPage() {
   const start = params.has('ano') ? { year: Number(params.get('ano')) || null, ...(params.get('time') && { team: params.get('time')! }) } : undefined;
   const [open, setOpen] = useState<Wish | 'new' | null>(start ? 'new' : null);
   useTitle(t('wishes.title'));
-  if (person.isError) return <ErrorState error={person.error} onRetry={person.refetch} />;
+  if (!me && query.error instanceof api.ApiError && query.error.status === 404) return <Closed />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
-  if (!person.data || !query.data || (own && shirts.isPending)) return <Loading />;
-  const { wishes } = query.data;
+  if (!query.data || (own && shirts.isPending)) return <Loading />;
+  const { wishes, owner } = query.data;
 
   const show = (what: Wish | 'new') => {
     setOpen(what);
     window.scrollTo({ top: 0 });
   };
+  const reply = (w: Wish) => `/mensagens/${id}?texto=${encodeURIComponent(t('wishes.haveText', { name: [w.team, w.type !== 'Outros' && t(`type.${w.type}` as 'type.Outros').toLocaleLowerCase(), w.year].filter(Boolean).join(' ') }))}`;
+  async function handleShare() {
+    const url = `${window.location.origin}/pessoas/${id}/procuradas`;
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: t('wishes.title'), url });
+      else {
+        await navigator.clipboard.writeText(url);
+        notify(t('qr.linkCopied'));
+      }
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) notify(url); // sem permissão para copiar: mostra o endereço
+    }
+  }
   const close = () => {
     setOpen(null);
     if (params.size) setParams({}, { replace: true });
@@ -96,16 +113,23 @@ export function WishesPage() {
       <PageHeader>
         <h1>{t('wishes.title')}</h1>
         <p>
-          <Link to={`/pessoas/${id}`}>
-            <u>{t('sponsors.of', { name: person.data.user.name })}</u>
-          </Link>
+          {me ? (
+            <Link to={`/pessoas/${id}`}>
+              <u>{t('sponsors.of', { name: owner.name })}</u>
+            </Link>
+          ) : (
+            t('wishes.guestIntro', { name: owner.name })
+          )}
         </p>
       </PageHeader>
       {own && !open && (
         <Bar>
-          <Button $variant="solid" onClick={() => show('new')}>
-            {t('wishes.add')}
-          </Button>
+          <div className="tools">
+            <Button $variant="solid" onClick={() => show('new')}>
+              {t('wishes.add')}
+            </Button>
+            {wishes.length > 0 && query.data.visibility === 'public' && <Button onClick={handleShare}>{t('wishes.share')}</Button>}
+          </div>
           <label>
             {t('visibility.label')}
             <Select value={query.data.visibility ?? 'public'} disabled={visibility.isPending} onChange={(e) => visibility.mutate(e.target.value as Visibility)}>
@@ -137,7 +161,13 @@ export function WishesPage() {
                 ) : (
                   !viewAs && (
                     <div className="actions">
-                      <ButtonLink to={`/mensagens/${id}`}>{t('wishes.have')}</ButtonLink>
+                      {me ? (
+                        <ButtonLink to={reply(w)}>{t('wishes.have')}</ButtonLink>
+                      ) : (
+                        <ButtonLink to="/entrar" state={{ from: reply(w) }}>
+                          {t('wishes.have')}
+                        </ButtonLink>
+                      )}
                     </div>
                   )
                 )}

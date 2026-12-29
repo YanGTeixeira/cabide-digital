@@ -6,10 +6,15 @@ import { relationshipFor } from '../models/Friendship.js';
 import { roomsOf } from './rooms.js';
 import { sponsorOf, sponsorsOf } from './sponsors.js';
 import { wishesOf } from './wishes.js';
-import { requireAuth } from '../middleware/auth.js';
+import { allowGuest, requireAuth } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 
 export const usersRouter = Router();
+/** A lista pública abre sem login: é o link que a pessoa manda para quem pode ter a camisa. */
+usersRouter.get('/:id/wishes', allowGuest, async (req, res) => {
+  res.json(await wishesOf(String(req.params.id), req));
+});
+
 usersRouter.use(requireAuth);
 
 const SearchQuery = z.object({ q: z.string().trim().max(80).default('') });
@@ -51,8 +56,4 @@ usersRouter.get('/:id/sponsors', async (req, res) => {
 
 usersRouter.get('/:id/sponsors/:slug', async (req, res) => {
   res.json(await sponsorOf(req.params.id, req.params.slug, req));
-});
-
-usersRouter.get('/:id/wishes', async (req, res) => {
-  res.json(await wishesOf(req.params.id, req));
 });

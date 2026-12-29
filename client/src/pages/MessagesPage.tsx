@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, NavLink, useParams } from 'react-router-dom';
+import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import styled from 'styled-components';
 import * as api from '@/utils/api';
@@ -128,7 +128,9 @@ function Chat({ userId }: { userId: string }) {
   const { t, locale } = useT();
   const { notifyError } = useFeedback();
   const queryClient = useQueryClient();
-  const [text, setText] = useState('');
+  // "Eu tenho esta" já traz a mensagem escrita; quem manda é a pessoa
+  const [params, setParams] = useSearchParams();
+  const [text, setText] = useState(() => (params.get('texto') ?? '').slice(0, 2000));
   const person = useQuery({ queryKey: ['user', userId], queryFn: () => api.fetchUser(userId), select: (d) => d.user });
   const thread = useInfiniteQuery({
     queryKey: ['thread', userId],
@@ -152,6 +154,7 @@ function Chat({ userId }: { userId: string }) {
     mutationFn: (value: string) => api.sendMessage(userId, value),
     onSuccess: () => {
       setText('');
+      if (params.size) setParams({}, { replace: true });
       return queryClient.invalidateQueries({ queryKey: ['thread', userId] });
     },
     onError: notifyError,

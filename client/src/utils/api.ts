@@ -121,7 +121,7 @@ export const updateRoom = (id: string, input: RoomInput) => put<{ id: string }>(
 export const saveStory = (room: string, shirt: string, { text, story, media }: StoryInput) =>
   put<{ id: string }>(`/rooms/${room}/items/${shirt}`, { text, story, media: media.map(({ kind, url, caption }) => ({ kind, url, caption })) });
 /** `visibility` só vem para o dono. */
-export const fetchWishes = (userId: string) => get<{ wishes: Wish[]; visibility: Visibility | null }>(`/users/${userId}/wishes`);
+export const fetchWishes = (userId: string) => get<{ owner: Person; wishes: Wish[]; visibility: Visibility | null }>(`/users/${userId}/wishes`);
 export const createWish = (input: WishInput) => post<{ wish: Wish }>('/wishes', input);
 export const updateWish = (id: string, input: WishInput) => put<{ wish: Wish }>(`/wishes/${id}`, input);
 export const setWishVisibility = (visibility: Visibility) => put<{ visibility: Visibility }>('/wishes/visibility', { visibility });

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { relationshipFor } from '../models/Friendship.js';
 import { assertFreshImages, attachImages, discardImages } from '../models/Image.js';
 import { SHIRT_VISIBILITY } from '../models/Shirt.js';
-import { User } from '../models/User.js';
+import { User, toPerson } from '../models/User.js';
 import { Wish, type WishDoc } from '../models/Wish.js';
 import { requireAuth } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
@@ -25,15 +25,16 @@ const toWish = (w: WishDoc, isMine: boolean) => ({
   maxPrice: isMine ? w.maxPrice : null,
 });
 
-/** A lista de alguém. Fechada para quem olha, vem vazia: nem conta que existe. */
+/** A lista de alguém. Fechada para quem olha, vem vazia: nem conta que existe. Sem login, nem o nome da pessoa. */
 export async function wishesOf(owner: string, req: Request) {
-  const user = await User.findById(owner, 'wishVisibility').lean();
+  const user = await User.findById(owner, 'name avatar wishVisibility').lean();
   if (!user) throw notFound('Usuário não encontrado.');
   const isMine = !!req.viewerId && req.viewerId === owner;
   const visibility = user.wishVisibility ?? 'public';
-  const open = isMine || visibility === 'public' || (visibility === 'friends' && (await relationshipFor(req, owner)) === 'friends');
+  const open = isMine || visibility === 'public' || (visibility === 'friends' && !!req.userId && (await relationshipFor(req, owner)) === 'friends');
+  if (!open && !req.userId) throw notFound('Lista não encontrada.');
   const wishes = open ? await Wish.find({ owner }).sort({ priority: -1, year: 1, _id: 1 }).lean() : [];
-  return { wishes: wishes.map((w) => toWish(w, isMine)), visibility: isMine ? visibility : null };
+  return { owner: toPerson(user), wishes: wishes.map((w) => toWish(w, isMine)), visibility: isMine ? visibility : null };
 }
 
 export const wishesRouter = Router();

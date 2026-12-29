@@ -47,3 +47,20 @@ it('não conta nada do que é reservado', async () => {
   await request(site).get(`/previa/salas/${hidden}.jpg`).expect(404);
   expect(await page('/colecao')).toContain('<title>Cabide Digital</title>');
 });
+
+it('mostra a lista de procuradas só enquanto ela é pública', async () => {
+  const ana = await user('Ana');
+  const url = `/pessoas/${ana.id}/procuradas`;
+  expect(await page(url)).toContain('<title>Cabide Digital</title>');
+  await ana.post('/wishes').send({ team: 'Avaí', type: 'Primeira camisa', year: 1992, photo: (await ana.image()).url }).expect(201);
+  await ana.post('/wishes').send({ team: 'Avaí', type: 'Outros' }).expect(201);
+  const html = await page(url);
+  expect(html).toContain('Camisas que Ana procura');
+  expect(html).toContain('Avaí primeira camisa 1992');
+  expect(await page(`/pessoas/${ana.id}`)).toContain('<title>Cabide Digital</title>');
+  const res = await request(site).get(`/previa/pessoas/${ana.id}.jpg`).expect(200);
+  expect(await sharp(res.body).metadata()).toMatchObject({ width: 1200, height: 630 });
+  await ana.put('/wishes/visibility').send({ visibility: 'friends' }).expect(200);
+  expect(await page(url)).not.toContain('Ana');
+  await request(site).get(`/previa/pessoas/${ana.id}.jpg`).expect(404);
+});

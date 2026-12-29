@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import request from 'supertest';
 import { expect, it } from 'vitest';
 import { setup } from './helpers.js';
 
@@ -42,4 +43,17 @@ it('só o dono mexe, e a foto vai embora junto', async () => {
   expect(onDisk(one.url)).toBe(false);
   await ana.del(`/wishes/${id}`).expect(204);
   expect(onDisk(two.url)).toBe(false);
+});
+
+it('abre sem login só quando é pública', async () => {
+  const ana = await user('Ana');
+  await ana.post('/wishes').send({ team: 'Avaí', type: 'Primeira camisa', year: 1992, maxPrice: 400 }).expect(201);
+  const guest = () => request(ctx.app).get(`/api/users/${ana.id}/wishes`);
+  const { body } = await guest().expect(200);
+  expect(body).toMatchObject({ owner: { name: 'Ana' }, visibility: null, wishes: [{ year: 1992, maxPrice: null }] });
+  for (const visibility of ['friends', 'private']) {
+    await ana.put('/wishes/visibility').send({ visibility }).expect(200);
+    expect(JSON.stringify((await guest().expect(404)).body)).not.toContain('Ana');
+  }
+  await request(ctx.app).get(`/api/users/${ana.id}`).expect(401);
 });

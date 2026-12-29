@@ -3,7 +3,7 @@ import type { Shirt, ShirtInput, ShirtSummary } from '@/types';
 import * as api from '@/utils/api';
 import { useFeedback } from '@/contexts/FeedbackContext';
 
-export const useMyShirts = () => useQuery({ queryKey: ['shirts'], queryFn: api.fetchShirts, select: (d) => d.shirts });
+export const useMyShirts = (enabled = true) => useQuery({ queryKey: ['shirts'], queryFn: api.fetchShirts, select: (d) => d.shirts, enabled });
 export const useShirt = (id: string | undefined) =>
   useQuery({
     queryKey: ['shirt', id],

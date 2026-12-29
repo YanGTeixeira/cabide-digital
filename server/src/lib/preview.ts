@@ -3,12 +3,14 @@ import { Router, type Request } from 'express';
 import sharp, { type OverlayOptions } from 'sharp';
 import { Room, type RoomDoc } from '../models/Room.js';
 import { Shirt, visibleTo } from '../models/Shirt.js';
+import { User } from '../models/User.js';
+import { Wish } from '../models/Wish.js';
 import { notFound } from './errors.js';
 import { limiter } from './limits.js';
 import { UPLOAD_PREFIX, fetchFile, thumbUrl, uploadDir } from './storage.js';
 
 /**
- * O cartão que aparece quando alguém cola o link de uma camisa ou sala no WhatsApp e afins.
+ * O cartão que aparece quando alguém cola o link de uma camisa, sala ou lista de procuradas no WhatsApp e afins.
  * Quem busca é um robô sem login: só o que é público ganha cartão próprio.
  */
 interface Card {
@@ -31,15 +33,29 @@ async function roomOf(id: string) {
   return { ...room, count: shirts.length, fronts: room.items.flatMap((i) => fronts.get(i.shirt.toString()) ?? []) };
 }
 
+async function wantedOf(id: string) {
+  const owner = await User.findById(id, 'name wishVisibility').lean();
+  if (!owner || (owner.wishVisibility ?? 'public') !== 'public') return null;
+  const wishes = await Wish.find({ owner: id }, 'team type year photo').sort({ priority: -1, year: 1, _id: 1 }).lean();
+  return wishes.length ? { name: owner.name, wishes, photos: wishes.map((w) => w.photo) } : null;
+}
+
 const short = (text: string, max = 180) => {
   const line = text.replace(/\s+/g, ' ').trim();
   return line.length > max ? `${line.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : line;
 };
-const PAGE = /^\/(camisas|salas)\/([0-9a-f]{24})\/?$/i;
+const PAGE = /^\/(camisas|salas|pessoas)\/([0-9a-f]{24})(\/procuradas)?\/?$/i;
 
 async function cardOf(pathname: string): Promise<Card | null> {
-  const [, kind, id] = PAGE.exec(pathname) ?? [];
-  if (kind === 'camisas') {
+  const [, kind, id, wanted] = PAGE.exec(pathname) ?? [];
+  if (kind === 'pessoas' && wanted) {
+    const list = await wantedOf(id);
+    if (!list) return null;
+    const names = list.wishes.map((w) => [w.team, w.type === 'Outros' ? '' : w.type.toLowerCase(), w.year].filter(Boolean).join(' '));
+    const version = list.photos.slice(0, 4).map((p) => (p ? path.basename(p).slice(0, 4) : '-')).join('');
+    return { title: `Camisas que ${list.name} procura`, description: short(`Você tem alguma destas? ${names.join(', ')}.`), image: `/previa/pessoas/${id}.jpg?v=${list.wishes.length}${version}` };
+  }
+  if (kind === 'camisas' && !wanted) {
     const shirt = await shirtOf(id);
     if (!shirt) return null;
     const facts = [shirt.team, shirt.year].filter(Boolean).join(', ');
@@ -47,7 +63,7 @@ async function cardOf(pathname: string): Promise<Card | null> {
     const version = path.basename(shirt.front ?? '', '.webp').slice(0, 8);
     return { title: shirt.name, description: short([facts, shirt.details || (shirt.owner ? `Da coleção de ${shirt.owner.name}` : '')].filter(Boolean).join('. ')), image: `/previa/camisas/${id}.jpg?v=${version}` };
   }
-  if (kind === 'salas') {
+  if (kind === 'salas' && !wanted) {
     const room = await roomOf(id);
     if (!room) return null;
     const count = room.count === 1 ? '1 camisa' : `${room.count} camisas`;
@@ -115,14 +131,36 @@ async function roomImage(wall: RoomDoc['wall'], fronts: string[]) {
   return canvas(WALLS[wall]).composite([floor, ...photos.map((p, i) => ({ input: p.input, left: left + i * (w + gap), top: 100 }))]).jpeg({ quality: 82 }).toBuffer();
 }
 
+/** Os lugares guardados no cabide: trilho, moldura tracejada e a foto de referência de quem tem. */
+async function wantedImage(photos: (string | null)[]) {
+  const [w, h, gap] = [252, 340, 32];
+  const shown = photos.slice(0, 4);
+  const start = Math.round((WIDTH - shown.length * w - (shown.length - 1) * gap) / 2);
+  const at = (i: number) => start + i * (w + gap);
+  const images = await Promise.all(shown.map((p) => (p ? photo(thumbUrl(p)!, w, h, 'cover') : null)));
+  const places = shown.map((_, i) => {
+    const x = at(i), middle = x + w / 2;
+    const shirt = images[i] ? '' : `<path transform="translate(${middle - 78} 222) scale(6.5)" d="M8 3 2 6l2 5 3-1v11h10V10l3 1 2-5-6-3a4 4 0 0 1-8 0z" fill="none" stroke="#8a9ba8" stroke-width=".5" stroke-linejoin="round"/>`;
+    return `<path d="M${middle - 36} 130 ${middle} 98 ${middle + 36} 130M${middle} 98V84a11 11 0 1 1 11-11" fill="none" stroke="#43535f" stroke-width="5" stroke-linecap="round"/>${shirt}<rect x="${x}" y="130" width="${w}" height="${h}" rx="6" fill="none" stroke="#66798a" stroke-width="5" stroke-dasharray="16 11"/>`;
+  });
+  const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}"><rect y="54" width="${WIDTH}" height="8" fill="#8a9ba8"/>${places.join('')}</svg>`;
+  return canvas('#edf1f4')
+    .composite([...images.flatMap((p, i) => (p ? [{ input: p.input, left: at(i), top: 130 }] : [])), { input: Buffer.from(drawing), left: 0, top: 0 }])
+    .jpeg({ quality: 82 })
+    .toBuffer();
+}
+
 export const previewRouter = Router();
 previewRouter.use(limiter({ minutes: 1, limit: 60 }));
-previewRouter.get(/^\/(camisas|salas)\/([0-9a-f]{24})\.jpg$/i, async (req, res) => {
+previewRouter.get(/^\/(camisas|salas|pessoas)\/([0-9a-f]{24})\.jpg$/i, async (req, res) => {
   const [kind, id] = [req.params[0], req.params[1]];
   let image: Buffer | null = null;
   if (kind === 'camisas') {
     const shirt = await shirtOf(id);
     if (shirt?.front) image = await shirtImage(shirt.front, shirt.color);
+  } else if (kind === 'pessoas') {
+    const list = await wantedOf(id);
+    if (list) image = await wantedImage(list.photos);
   } else {
     const room = await roomOf(id);
     if (room) image = await roomImage(room.wall, room.fronts);
