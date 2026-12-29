@@ -43,6 +43,8 @@ it('um pedido aberto avisa uma vez por pessoa', async () => {
   expect(await kinds(ana)).toEqual(['found Bia']);
   expect(await kinds(bia)).toEqual(['wanted Ana']);
   expect((await ana.get('/wishes/matches')).body.matches[w.id].total).toBe(3);
+  await wish(ana, { year: 1992 });
+  expect(await kinds(ana)).toEqual(['found Bia']);
 });
 
 it('não conta o que está fechado', async () => {

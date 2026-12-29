@@ -108,6 +108,7 @@ export async function noticesOf(userId: string, unreadOnly = false) {
   const [person, shirt, wish, comment] = [by(people), by(shirts), by(wishes), by(comments)];
   const friendly = new Set(friends.map(String));
 
+  const seen = new Set<string>(); // a mesma camisa pode servir a dois pedidos
   return rows.flatMap((r) => {
     const from = person.get(String(r.from));
     const s = shirt.get(String(r.shirt));
@@ -122,6 +123,11 @@ export async function noticesOf(userId: string, unreadOnly = false) {
       friend: () => friendly.has(String(r.from)),
     }[r.kind]();
     if (!from || !holds) return [];
+    if (r.wish) {
+      const same = `${r.kind}${r.from}${r.shirt}`;
+      if (seen.has(same)) return [];
+      seen.add(same);
+    }
     return [{
       id: String(r._id),
       kind: r.kind,

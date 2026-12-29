@@ -41,6 +41,7 @@ const Box = styled.div`
     font-weight: 650;
   }
   small {
+    display: block;
     color: var(--ink-2);
     font-size: inherit;
   }
@@ -58,6 +59,7 @@ export function WishOwners({ match }: { match?: WishMatch }) {
           {s.thumb ? <img src={api.mediaUrl(s.thumb)} alt="" loading="lazy" /> : <ShirtIcon size={24} />}
           <span>
             {s.owner.name}
+            <small>{s.name}</small>
             {s.status !== 'colecao' && <em>{t(`status.${s.status}`)}</em>}
           </span>
         </Link>

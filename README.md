@@ -87,6 +87,7 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
   um time por vez.
 - **Página do time** (`/times/avai`): sala de troféus, ídolos, escudos, fabricantes, patrocinadores e as camisas de todos os colecionadores. Taças, ídolos e escudos são `History`: qualquer pessoa propõe, com fonte, e quem administra aprova (`npm run admin -- email@da.conta`). O escudo da época aparece em cada ano da linha do tempo.
 - **Camisas procuradas:** cada pessoa tem uma lista (`Wish`), fora de `shirts` para não entrar em contagem, 3D nem salas. Quando a lista é pública, `/pessoas/:id/procuradas` abre sem login e tem cartão próprio no WhatsApp; "Eu tenho esta" abre a conversa com a mensagem escrita.
+- **Avisos:** `server/src/lib/notices.ts` cria e confere os avisos (`Notice`): curtida, comentário, amizade aceita e os dois lados de uma camisa procurada. Quem pode ver é decidido de novo a cada leitura, então o que ficou privado ou foi desfeito some sozinho. Somem do banco depois de 180 dias.
   A privacidade é da lista inteira (`wishVisibility`, em `User`), e o valor máximo só o dono recebe. "Consegui!" abre o
   cadastro preenchido e tira a camisa da lista depois de salvar.
 - **Imagem para stories:** feita no navegador (`client/src/three/poster.ts` e `client/src/utils/poster.ts`), sem
