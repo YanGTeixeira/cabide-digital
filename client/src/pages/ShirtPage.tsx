@@ -244,7 +244,17 @@ export function ShirtPage() {
       <Info>
         <div>
           <h1>{shirt.name}</h1>
-          <Lead>{[shirt.team, shirt.year].filter(Boolean).join(', ')}</Lead>
+          <Lead>
+            {shirt.team && user ? (
+              <Link to={`/times/${slug(shirt.team)}`}>
+                <u>{shirt.team}</u>
+              </Link>
+            ) : (
+              shirt.team
+            )}
+            {shirt.team && shirt.year ? ', ' : ''}
+            {shirt.year}
+          </Lead>
         </div>
         {shirt.status !== 'colecao' && (
           <Offer $status={shirt.status}>

@@ -39,7 +39,7 @@ async function run() {
     const images = await from.collection('images').find({ ...owned, attached: true }).toArray();
     const sponsors = await from.collection('sponsors').find(owned).toArray();
     const wishes = await from.collection('wishes').find(owned).toArray();
-    const crests = await from.collection('crests').find(owned).toArray();
+    const histories = await from.collection('histories').find({ author: user._id }).toArray();
     const rooms = await from.collection('rooms').find(owned).toArray();
 
     // arquivos primeiro e a conta por último: se cair no meio, basta rodar de novo
@@ -62,7 +62,7 @@ async function run() {
       if (folder) await cp(modelDir(id), path.join(folder, '3d', id), { recursive: true });
       else await publishModel(id, modelDir(id), to);
     }
-    for (const [name, docs] of Object.entries({ matches, images, rooms, sponsors, wishes, crests, comments, shirts, users: [user] }))
+    for (const [name, docs] of Object.entries({ matches, images, rooms, sponsors, wishes, histories, comments, shirts, users: [user] }))
       if (docs.length) await to.collection(name).bulkWrite(docs.map((d) => ({ replaceOne: { filter: { _id: d._id }, replacement: d, upsert: true } })));
     console.log(`[dados] Pronto: ${shirts.length} camisas, ${rooms.length} salas, ${names.length} arquivos de foto e ${models.length} modelos 3D.`);
   } finally {

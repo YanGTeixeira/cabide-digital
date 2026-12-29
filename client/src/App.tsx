@@ -28,7 +28,10 @@ const ShirtPage = lazy(() => import('@/pages/ShirtPage').then((m) => ({ default:
 const SponsorPage = lazy(() => import('@/pages/SponsorPage').then((m) => ({ default: m.SponsorPage })));
 const SponsorsPage = lazy(() => import('@/pages/SponsorsPage').then((m) => ({ default: m.SponsorsPage })));
 const TimelinePage = lazy(() => import('@/pages/TimelinePage').then((m) => ({ default: m.TimelinePage })));
-const CrestsPage = lazy(() => import('@/pages/CrestsPage').then((m) => ({ default: m.CrestsPage })));
+const TeamsPage = lazy(() => import('@/pages/TeamsPage').then((m) => ({ default: m.TeamsPage })));
+const TeamPage = lazy(() => import('@/pages/TeamPage').then((m) => ({ default: m.TeamPage })));
+const HistoryFormPage = lazy(() => import('@/pages/HistoryFormPage').then((m) => ({ default: m.HistoryFormPage })));
+const ProposalsPage = lazy(() => import('@/pages/ProposalsPage').then((m) => ({ default: m.ProposalsPage })));
 const WishesPage = lazy(() => import('@/pages/WishesPage').then((m) => ({ default: m.WishesPage })));
 
 const queryClient = new QueryClient({
@@ -76,6 +79,10 @@ const router = createBrowserRouter([
       { path: '/salas/:id/editar', element: <RoomFormPage key="edit" /> },
       { path: '/jogos/:id', element: <MatchPage /> },
       { path: '/jogadores/:slug', element: <PlayerPage /> },
+      { path: '/times', element: <TeamsPage /> },
+      { path: '/times/:slug', element: <TeamPage /> },
+      { path: '/times/:slug/contar', element: <HistoryFormPage /> },
+      { path: '/historia', element: <ProposalsPage /> },
       { path: '/feed', element: <FeedPage /> },
       { path: '/amigos', element: <FriendsPage /> },
       { path: '/mensagens', element: <MessagesPage /> },
@@ -84,7 +91,6 @@ const router = createBrowserRouter([
       { path: '/perfil/editar', element: <ProfileEditPage /> },
       { path: '/pessoas/:id', element: <ProfilePage /> },
       { path: '/pessoas/:id/linha-do-tempo', element: <TimelinePage /> },
-      { path: '/pessoas/:id/escudos', element: <CrestsPage /> },
       { path: '/pessoas/:id/procuradas', element: <WishesPage /> },
       { path: '/pessoas/:id/patrocinadores', element: <SponsorsPage /> },
       { path: '/pessoas/:id/patrocinadores/:slug', element: <SponsorPage /> },

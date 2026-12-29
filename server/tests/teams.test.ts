@@ -1,0 +1,96 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import mongoose from 'mongoose';
+import { expect, it } from 'vitest';
+import { setup } from './helpers.js';
+
+const { ctx, user } = setup();
+const onDisk = (url: string) => existsSync(path.join(ctx.uploads, path.basename(url)));
+const makeAdmin = (id: string) => mongoose.connection.db!.collection('users').updateOne({ _id: new mongoose.Types.ObjectId(id) }, { $set: { admin: true } });
+const cup = { kind: 'trophy', team: 'Avaí', name: 'Série C', year: 1998, level: 'national', source: 'Livro do clube' };
+
+it('junta as camisas de todos que quem olha pode ver', async () => {
+  const [ana, bia] = [await user('Ana'), await user('Bia')];
+  await ana.shirt({ team: 'Avaí', year: 2009, maker: 'Fanatic', sponsors: 'Pauta, Intelbras' });
+  await ana.shirt({ team: 'Avaí', year: 2010, visibility: 'private', maker: 'Segredo' });
+  await bia.shirt({ team: 'avai', year: 1999, maker: 'fanatic' });
+  const team = (await bia.get('/teams/avai').expect(200)).body;
+  expect(team).toMatchObject({ name: 'Avaí', collectors: 2, shirtCount: 2, makers: [{ slug: 'fanatic', years: [1999, 2009] }] });
+  expect(team.sponsors.map((s: any) => s.name)).toEqual(['Pauta', 'Intelbras']);
+  expect((await ana.get('/teams/avai')).body.shirtCount).toBe(3);
+  expect((await bia.get('/teams')).body.teams).toMatchObject([{ slug: 'avai', shirts: 2, collectors: 2 }]);
+  await bia.get('/teams/inexistente').expect(404);
+});
+
+it('proposta só aparece depois de aprovada, e só quem administra aprova', async () => {
+  const [chefe, ana, bia] = [await user('Chefe'), await user('Ana'), await user('Bia')];
+  await makeAdmin(chefe.id);
+  expect((await chefe.get('/auth/me')).body.user.admin).toBe(true);
+  expect((await ana.get('/auth/me')).body.user.admin).toBe(false);
+  await ana.put('/profile').send({ name: 'Ana', admin: true });
+  expect((await ana.get('/auth/me')).body.user.admin).toBe(false);
+
+  await ana.post('/history').send({ ...cup, source: '' }).expect(400);
+  await ana.post('/history').send({ ...cup, year: null }).expect(400);
+  await ana.post('/history').send({ kind: 'crest', team: 'Avaí', year: 1923, source: 'Livro' }).expect(400);
+  await ana.post('/history').send({ kind: 'idol', team: 'Avaí', name: 'Zenon', year: 1975, until: 1973, source: 'Livro' }).expect(400);
+  const { id } = (await ana.post('/history').send({ ...cup, team: 'Leão' }).expect(201)).body.item;
+  await bia.get('/teams/leao').expect(404);
+  expect((await ana.get('/history/proposals')).body).toMatchObject({ mine: [{ id, status: 'pending' }], waiting: [] });
+  expect((await chefe.get('/history/proposals')).body.waiting).toMatchObject([{ id, author: { name: 'Ana' }, before: null }]);
+  await ana.put(`/history/${id}/approve`).expect(403);
+  await bia.put(`/history/${id}/refuse`).send({}).expect(403);
+  await bia.del(`/history/${id}`).expect(404);
+  await chefe.put(`/history/${id}/approve`).expect(200);
+  await chefe.put(`/history/${id}/approve`).expect(404);
+  expect((await bia.get('/teams/leao').expect(200)).body.trophies).toMatchObject([{ id, name: 'Série C' }]);
+  await ana.del(`/history/${id}`).expect(404);
+  await bia.post('/history').send({ ...cup, team: 'Leão', name: 'serie c' }).expect(400);
+
+  const no = (await ana.post('/history').send({ ...cup, team: 'Leão', year: 1999, photo: (await ana.image()).url }).expect(201)).body.item;
+  await chefe.put(`/history/${no.id}/refuse`).send({ reason: 'O título é de 1998.' }).expect(204);
+  expect(onDisk(no.photo)).toBe(false);
+  expect((await ana.get('/history/proposals')).body.mine).toMatchObject([{ status: 'refused', reason: 'O título é de 1998.' }]);
+  await ana.del(`/history/${no.id}`).expect(204);
+});
+
+it('na sala, a camisa vem com as taças do ano dela, e o dono pode tirar', async () => {
+  const [chefe, bia] = [await user('Chefe'), await user('Bia')];
+  await makeAdmin(chefe.id);
+  for (const [name, level] of [['Citadino', 'city'], ['Série C', 'national']]) await chefe.post('/history').send({ ...cup, team: 'Raposa', name, level }).expect(201);
+  const [won, other] = [await chefe.shirt({ team: 'raposa', year: 1998 }), await chefe.shirt({ team: 'Raposa', year: 1999 })];
+  const items = [{ shirt: won.id }, { shirt: other.id }];
+  const { id } = (await chefe.post('/rooms').send({ name: 'Taças', visibility: 'public', items }).expect(201)).body;
+  const hung = async (who: typeof chefe) => (await who.get(`/rooms/${id}`).expect(200)).body.room.items;
+  expect(await hung(bia)).toMatchObject([{ cup: true, cups: [{ name: 'Série C' }, { name: 'Citadino' }] }, { cups: [] }]);
+  await chefe.put(`/rooms/${id}`).send({ items: [{ shirt: won.id, cup: false }] }).expect(200);
+  // salvar sem falar da taça não a traz de volta
+  await chefe.put(`/rooms/${id}`).send({ items: [{ shirt: won.id, text: 'Campeã' }] }).expect(200);
+  expect(await hung(bia)).toMatchObject([{ cup: false, cups: [] }]);
+  expect((await hung(chefe))[0]).toMatchObject({ cup: false, cups: [{ name: 'Série C' }, {}] });
+});
+
+it('correção troca a original, e a foto antiga vai embora', async () => {
+  const [chefe, ana] = [await user('Chefe'), await user('Ana')];
+  await makeAdmin(chefe.id);
+  const [one, two] = [await chefe.image(), await ana.image()];
+  const crest = { kind: 'crest', team: 'Tigre', year: 1975, source: 'Jornal' };
+  const { id } = (await chefe.post('/history').send({ ...crest, photo: one.url }).expect(201)).body.item;
+  const keep = (await ana.post('/history').send({ ...crest, text: 'Bordado', photo: one.url, replaces: id }).expect(201)).body.item;
+  const swap = (await ana.post('/history').send({ ...crest, year: 1976, photo: two.url, replaces: id }).expect(201)).body.item;
+  expect((await chefe.get('/history/proposals')).body.waiting).toMatchObject([{ before: { id, year: 1975 } }, {}]);
+  const crests = async () => (await ana.get('/history/crests?times=tigre,outro')).body.crests;
+  await chefe.put(`/history/${swap.id}/approve`).expect(200);
+  expect(await crests()).toMatchObject([{ id, year: 1976, photo: two.url }]);
+  expect([onDisk(one.url), onDisk(two.url)]).toEqual([false, true]);
+  // a outra correção não ficou apontando para a foto apagada; recusar não leva a foto que está na página
+  await chefe.put(`/history/${keep.id}/refuse`).send({}).expect(204);
+  expect(onDisk(two.url)).toBe(true);
+
+  // quem contou vai embora, a história fica
+  await ana.post('/history').send({ ...cup, team: 'Tigre' }).expect(201);
+  await ana.post('/auth/delete-account').send({ current: 'segredo-1' }).expect(204);
+  expect((await chefe.get('/teams/tigre').expect(200)).body).toMatchObject({ crests: [{ photo: two.url }], trophies: [] });
+  expect(onDisk(two.url)).toBe(true);
+  expect((await chefe.get('/history/proposals')).body.waiting).toEqual([]);
+}, 20_000);

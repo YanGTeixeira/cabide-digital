@@ -8,7 +8,7 @@ import { useAuth, useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { Avatar, ButtonLink, Loading } from '@/components/ui';
 import { ViewAsBar } from '@/components/ViewAsBar';
-import { BuildingIcon, ChatIcon, HangerIcon, LayersIcon, LogOutIcon, PlusIcon, ShirtIcon, UserIcon, UsersIcon } from '@/components/icons';
+import { BuildingIcon, ChatIcon, HangerIcon, LayersIcon, LogOutIcon, PlusIcon, ShirtIcon, UserIcon, UsersIcon, ShieldIcon } from '@/components/icons';
 
 const Bar = styled.header`
   position: sticky;
@@ -248,9 +248,11 @@ export function AppLayout() {
   const { t } = useT();
   const unread = useQuery({ queryKey: ['unread'], queryFn: api.fetchUnreadCount, refetchInterval: 15_000 });
   const friends = useQuery({ queryKey: ['friends'], queryFn: api.fetchFriends, refetchInterval: 60_000 });
+  const proposals = useQuery({ queryKey: ['proposals'], queryFn: api.fetchProposals, enabled: useUser().admin, refetchInterval: 60_000 });
   const tabs = [
     { to: '/colecao', label: t('nav.collection'), Icon: ShirtIcon },
     { to: '/perfil', label: t('nav.museum'), Icon: BuildingIcon },
+    { to: '/times', label: t('team.all'), Icon: ShieldIcon, count: proposals.data?.waiting.length },
     { to: '/feed', label: t('nav.feed'), Icon: LayersIcon },
     { to: '/mensagens', label: t('nav.messages'), Icon: ChatIcon, count: unread.data?.count },
     { to: '/amigos', label: t('nav.friends'), Icon: UsersIcon, count: friends.data?.incoming.length },

@@ -85,7 +85,7 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
   veem um patrocinador apenas se puderem ver alguma camisa dele.
 - **Linha do tempo:** `client/src/pages/TimelinePage.tsx`, montada no navegador com as camisas que quem olha pode ver,
   um time por vez.
-- **Escudos:** a história do escudo de cada time (`Crest`), com imagem, ano ou década e fonte. O da época aparece em cada ano da linha do tempo.
+- **Página do time** (`/times/avai`): sala de troféus, ídolos, escudos, fabricantes, patrocinadores e as camisas de todos os colecionadores. Taças, ídolos e escudos são `History`: qualquer pessoa propõe, com fonte, e quem administra aprova (`npm run admin -- email@da.conta`). O escudo da época aparece em cada ano da linha do tempo.
 - **Camisas procuradas:** cada pessoa tem uma lista (`Wish`), fora de `shirts` para não entrar em contagem, 3D nem salas.
   A privacidade é da lista inteira (`wishVisibility`, em `User`), e o valor máximo só o dono recebe. "Consegui!" abre o
   cadastro preenchido e tira a camisa da lista depois de salvar.
@@ -122,3 +122,7 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
 - O token de login fica no `localStorage`.
 - As mensagens chegam por consulta periódica, não em tempo real.
 - A raridade é estimada só pelo ano.
+
+### Taças em 3D
+
+As taças ficam em `client/src/three/cup.ts`. As que têm foto conhecida são réplicas, ligadas à competição e ao ano em `client/src/utils/cups.ts`; as outras usam uma taça ilustrativa. Depois de mudar um modelo, abra `/tools/tacas.html` no servidor de desenvolvimento e baixe de novo as fotos para `client/public/tacas`.

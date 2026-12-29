@@ -1,10 +1,10 @@
 import { lazy, Suspense, useMemo } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
 import type { PublicUser, Relationship, ShirtSummary } from '@/types';
 import * as api from '@/utils/api';
-import { splitList } from '@/utils/format';
+import { slug, splitList } from '@/utils/format';
 import { BADGES, computeLevel, computeXP } from '@/utils/shirtHelpers';
 import { useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
@@ -202,7 +202,9 @@ function Stats({ shirts }: { shirts: ShirtSummary[] }) {
           <h2>{t('profile.widget.topTeams')}</h2>
           {stats.topTeams.map(([team, count]) => (
             <Line key={team}>
-              {team}
+              <Link to={`/times/${slug(team)}`}>
+                <u>{team}</u>
+              </Link>
               <b>{count}</b>
             </Line>
           ))}
@@ -279,7 +281,6 @@ function Profile({ user, relationship, shirts }: { user: PublicUser; relationshi
         <Paths aria-label={t('rooms.museumOf', { name: user.name })}>
           {shirts.length > 0 && <ButtonLink to={`/pessoas/${user.id}/linha-do-tempo`}>{t('timeline.title')}</ButtonLink>}
           <ButtonLink to={`/pessoas/${user.id}/patrocinadores`}>{t('record.sponsors')}</ButtonLink>
-          <ButtonLink to={`/pessoas/${user.id}/escudos`}>{t('crests.title')}</ButtonLink>
           <ButtonLink to={`/pessoas/${user.id}/procuradas`}>{t('wishes.title')}</ButtonLink>
         </Paths>
       )}

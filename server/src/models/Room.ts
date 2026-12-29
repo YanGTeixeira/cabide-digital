@@ -15,6 +15,7 @@ export interface RoomItem {
   text: string;
   story: string;
   media: RoomMedia[];
+  cup: boolean; // mostra ao lado a taça que o time ganhou naquele ano
 }
 /** Sala do museu de alguém: camisas escolhidas, na ordem da visita. */
 export interface RoomDoc {
@@ -39,6 +40,7 @@ const ItemSchema = new Schema<RoomItem>(
     text: { type: String, default: '' },
     story: { type: String, default: '' },
     media: { type: [MediaSchema], default: [] },
+    cup: { type: Boolean, default: true },
   },
   { _id: false }
 );

@@ -141,7 +141,7 @@ function RoomForm({ room, shirts }: { room?: Room; shirts: ShirtSummary[] }) {
   const save = useSaveRoom(room?.id);
   const remove = useDeleteRoom();
   const [draft, setDraft] = useState<RoomInput>(
-    room ? { name: room.name, text: room.text, wall: room.wall, visibility: room.visibility, items: room.items.map((i) => ({ shirt: i.shirt.id, text: i.text })) } : EMPTY
+    room ? { name: room.name, text: room.text, wall: room.wall, visibility: room.visibility, items: room.items.map((i) => ({ shirt: i.shirt.id, text: i.text, cup: i.cup })) } : EMPTY
   );
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
@@ -157,6 +157,7 @@ function RoomForm({ room, shirts }: { room?: Room; shirts: ShirtSummary[] }) {
     return words.every((w) => text.includes(w));
   });
   const { items } = draft;
+  const cupOf = new Map(room?.items.flatMap((i) => (i.cups[0] ? [[i.shirt.id, i.cups[0].name] as const] : [])));
   const chosen = new Set(items.map((i) => i.shirt));
   const reserved = items.filter((i) => {
     const s = byId.get(i.shirt);
@@ -262,6 +263,12 @@ function RoomForm({ room, shirts }: { room?: Room; shirts: ShirtSummary[] }) {
                       placeholder={t('rooms.plaque')}
                       onChange={(e) => update({ items: items.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })}
                     />
+                    {cupOf.has(s.id) && (
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40 }}>
+                        <input type="checkbox" checked={item.cup !== false} onChange={(e) => update({ items: items.map((x, j) => (j === i ? { ...x, cup: e.target.checked } : x)) })} />
+                        {t('rooms.showCup', { name: cupOf.get(s.id)! })}
+                      </label>
+                    )}
                   </div>
                   <div>
                     <IconButton type="button" disabled={!i} aria-label={t('rooms.before', { name: s.name })} onClick={() => move(i, -1)} style={{ transform: 'rotate(90deg)' }}>

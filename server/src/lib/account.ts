@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { Comment } from '../models/Comment.js';
-import { Crest } from '../models/Crest.js';
 import { Friendship } from '../models/Friendship.js';
+import { History } from '../models/History.js';
 import { Image, discardImages } from '../models/Image.js';
 import { Message } from '../models/Message.js';
 import { Room } from '../models/Room.js';
@@ -19,7 +19,10 @@ export async function deleteAccount(userId: string) {
   await Room.deleteMany({ owner: userId });
   await Sponsor.deleteMany({ owner: userId });
   await Wish.deleteMany({ owner: userId });
-  await Crest.deleteMany({ owner: userId });
+  // o que ela contou dos times e foi aprovado é de todos: fica, sem o nome e com a foto
+  await History.deleteMany({ author: userId, status: { $ne: 'approved' } });
+  await History.updateMany({ author: userId }, { author: null });
+  const shared = await History.distinct('photo', { photo: { $ne: null } });
   await Shirt.deleteMany({ owner: userId });
   await Comment.deleteMany({ shirt: { $in: shirts } });
   const left = await Comment.aggregate<{ _id: Types.ObjectId; n: number }>([{ $match: { author: new Types.ObjectId(userId) } }, { $group: { _id: '$shirt', n: { $sum: 1 } } }]);
@@ -28,6 +31,6 @@ export async function deleteAccount(userId: string) {
   await Shirt.updateMany({ likedBy: userId }, { $pull: { likedBy: userId } });
   await Friendship.deleteMany({ $or: [{ requester: userId }, { recipient: userId }] });
   await Message.deleteMany({ $or: [{ from: userId }, { to: userId }] });
-  await discardImages((await Image.find({ owner: userId }, 'url').lean()).map((i) => i.url));
+  await discardImages((await Image.find({ owner: userId, url: { $nin: shared } }, 'url').lean()).map((i) => i.url));
   for (const id of shirts) await removeModel3d(id.toString());
 }

@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled, { keyframes } from 'styled-components';
-import type { Crest, ShirtSummary, SponsorCard, Wish } from '@/types';
+import type { History, ShirtSummary, SponsorCard, Wish } from '@/types';
 import * as api from '@/utils/api';
 import { slug } from '@/utils/format';
 import { useT } from '@/contexts/LocaleContext';
 import { useUser } from '@/contexts/AuthContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
-import { useCrests } from '@/hooks/crests';
+import { useCrests } from '@/hooks/history';
 import { useSponsors } from '@/hooks/sponsors';
 import { useWishes } from '@/hooks/wishes';
 import { useTitle } from '@/hooks/useTitle';
@@ -283,7 +283,7 @@ const Shirts = styled.ul`
   }
 `;
 
-function Line({ shirts, wishes, crests, sponsors, owner, own }: { shirts: ShirtSummary[]; wishes: Wish[]; crests: Crest[]; sponsors: SponsorCard[]; owner: string; own: boolean }) {
+function Line({ shirts, wishes, crests, sponsors, owner, own }: { shirts: ShirtSummary[]; wishes: Wish[]; crests: History[]; sponsors: SponsorCard[]; owner: string; own: boolean }) {
   const { t } = useT();
   // na URL: quem abre uma camisa e volta cai no mesmo time e ano
   const [params, setParams] = useSearchParams();
@@ -316,7 +316,7 @@ function Line({ shirts, wishes, crests, sponsors, owner, own }: { shirts: ShirtS
   const at = Math.max(0, stops.findIndex((s) => params.has('ano') && s.year === Number(params.get('ano'))));
   const { year, shirts: current, wishes: wanted } = stops[at];
   const missing = own && team.key ? stops.flatMap((s, i) => (i && s.year && s.year - stops[i - 1].year <= LONG_GAP ? Array.from({ length: s.year - stops[i - 1].year - 1 }, (_, k) => stops[i - 1].year + k + 1) : [])) : [];
-  const ofTeam = crests.filter((c) => slug(c.team) === team.key && c.year <= year);
+  const ofTeam = crests.filter((c) => slug(c.team) === team.key && c.year! <= year);
   const worn = ofTeam.filter((c, i) => i === ofTeam.length - 1 || ofTeam[i + 1].year === year);
   const label = (y: number) => (y ? String(y) : t('timeline.noYear'));
 
@@ -404,9 +404,9 @@ function Line({ shirts, wishes, crests, sponsors, owner, own }: { shirts: ShirtS
         </Year>
         {worn.length > 0 && (
           <Crests>
-            <Link to={`/pessoas/${owner}/escudos`} aria-label={t('crests.ofYear', { year })}>
+            <Link to={`/times/${team.key}#escudos`} aria-label={t('crests.ofYear', { year })}>
               {worn.map((c) => (
-                <img key={c.id} src={api.mediaUrl(c.thumb)} alt="" />
+                <img key={c.id} src={api.mediaUrl(c.thumb!)} alt="" />
               ))}
             </Link>
           </Crests>
@@ -470,8 +470,8 @@ export function TimelinePage() {
   const person = useQuery({ queryKey: ['user', id], queryFn: () => api.fetchUser(id) });
   const shirts = useQuery({ queryKey: ['userShirts', id], queryFn: () => api.fetchUserShirts(id), select: (d) => d.shirts });
   const sponsors = useSponsors(id).data ?? [];
-  const crests = useCrests(id).data ?? [];
   const wishes = useWishes(id);
+  const crests = useCrests([...(shirts.data ?? []), ...(wishes.data?.wishes ?? [])].map((s) => slug(s.team))).data ?? [];
   const own = useUser().id === id;
   const { viewAs } = useViewAs();
   useTitle(t('timeline.title'));

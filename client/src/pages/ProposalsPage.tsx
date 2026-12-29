@@ -1,0 +1,183 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import styled from 'styled-components';
+import type { History, Proposal } from '@/types';
+import * as api from '@/utils/api';
+import { useFeedback } from '@/contexts/FeedbackContext';
+import { useT } from '@/contexts/LocaleContext';
+import { useApprove, useDeleteHistory, useProposals, useRefuse } from '@/hooks/history';
+import { useTitle } from '@/hooks/useTitle';
+import { Button, EmptyState, ErrorState, Field, Input, Loading, PageHeader } from '@/components/ui';
+import { useWhen } from '@/pages/TeamPage';
+
+const List = styled.section`
+  max-width: 760px;
+  margin-bottom: 48px;
+
+  article {
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+  }
+  h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--text-lg);
+    font-weight: 700;
+  }
+  p {
+    margin: 6px 0 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+  .quiet {
+    color: var(--ink-2);
+  }
+  img {
+    display: block;
+    height: 130px;
+    max-width: 100%;
+    margin-top: 12px;
+    object-fit: contain;
+  }
+  .compare {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 20px;
+    margin-top: 12px;
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  form {
+    flex: 1 1 100%;
+    display: grid;
+    gap: 10px;
+  }
+`;
+
+function Content({ item, label }: { item: History; label?: string }) {
+  const { t } = useT();
+  const when = useWhen();
+  return (
+    <div>
+      {label && <p className="quiet">{label}</p>}
+      <h3>{[item.kind === 'crest' ? t('team.crestOf', { team: item.team }) : item.name, item.number, when(item)].filter(Boolean).join(', ')}</h3>
+      {item.level && <p className="quiet">{t(`history.level.${item.level}`)}</p>}
+      {item.photo && <img src={api.mediaUrl(item.photo)} alt="" />}
+      {item.text && <p>{item.text}</p>}
+      <p className="quiet">{t('crests.sourceValue', { source: item.source })}</p>
+    </div>
+  );
+}
+
+function Waiting({ item }: { item: Proposal }) {
+  const { t } = useT();
+  const { notify } = useFeedback();
+  const approve = useApprove();
+  const refuse = useRefuse();
+  const [saying, setSaying] = useState(false);
+  const [reason, setReason] = useState('');
+  const busy = approve.isPending || refuse.isPending;
+  return (
+    <article>
+      <p className="quiet" style={{ marginTop: 0 }}>
+        <Link to={`/times/${item.slug}`}>
+          <u>{item.team}</u>
+        </Link>
+        {', '}
+        {t(`history.kind.${item.kind}`).toLowerCase()}
+        {item.author && `, ${t('history.by', { name: item.author.name })}`}
+      </p>
+      {item.before ? (
+        <div className="compare">
+          <Content item={item.before} label={t('history.now')} />
+          <Content item={item} label={t('history.after')} />
+        </div>
+      ) : (
+        <Content item={item} />
+      )}
+      <div className="tools">
+        {saying ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              refuse.mutate({ id: item.id, reason }, { onSuccess: () => notify(t('history.refused')) });
+            }}
+          >
+            <Field label={t('history.reason')}>
+              <Input value={reason} maxLength={300} autoFocus onChange={(e) => setReason(e.target.value)} />
+            </Field>
+            <div className="tools" style={{ marginTop: 0 }}>
+              <Button $variant="danger" disabled={busy}>
+                {t('history.refuse')}
+              </Button>
+              <Button type="button" $variant="quiet" onClick={() => setSaying(false)}>
+                {t('common.cancel')}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <Button $variant="solid" disabled={busy} onClick={() => approve.mutate(item.id, { onSuccess: () => notify(t('history.approved')) })}>
+              {t('history.approve')}
+            </Button>
+            <Button disabled={busy} onClick={() => setSaying(true)}>
+              {t('history.refuse')}
+            </Button>
+          </>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** O que eu propus e, para quem administra, o que espera resposta. */
+export function ProposalsPage() {
+  const { t } = useT();
+  const query = useProposals();
+  const remove = useDeleteHistory();
+  useTitle(t('history.proposals'));
+  if (query.isPending) return <Loading />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
+  const { mine, waiting } = query.data;
+  return (
+    <>
+      <PageHeader>
+        <h1>{t('history.proposals')}</h1>
+      </PageHeader>
+      {waiting.length > 0 && (
+        <List>
+          <h2>{t('history.waiting')}</h2>
+          {waiting.map((h) => (
+            <Waiting key={h.id} item={h} />
+          ))}
+        </List>
+      )}
+      {mine.length > 0 && (
+        <List>
+          <h2>{t('team.mine')}</h2>
+          {mine.map((h) => (
+            <article key={h.id}>
+              <p className="quiet" style={{ marginTop: 0 }}>
+                {t(h.status === 'refused' ? 'history.wasRefused' : 'history.isWaiting')}
+              </p>
+              {h.reason && <p>{h.reason}</p>}
+              <Content item={h} />
+              <div className="tools">
+                <Button disabled={remove.isPending} onClick={() => remove.mutate(h.id)}>
+                  {t(h.status === 'refused' ? 'common.remove' : 'history.giveUp')}
+                </Button>
+              </div>
+            </article>
+          ))}
+        </List>
+      )}
+      {!mine.length && !waiting.length && <EmptyState>{t('history.nothing')}</EmptyState>}
+    </>
+  );
+}

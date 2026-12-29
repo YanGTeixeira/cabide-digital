@@ -7,7 +7,8 @@ import { toPerson } from '../models/User.js';
 import { allowGuest, requireAuth } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { UPLOAD_PREFIX, thumbUrl } from '../lib/storage.js';
-import { text } from '../lib/text.js';
+import { slug, text } from '../lib/text.js';
+import { History, TROPHY_LEVEL } from '../models/History.js';
 
 export const roomsRouter = Router();
 
@@ -18,7 +19,7 @@ const RoomFields = z.object({
   wall: z.enum(ROOM_WALL),
   visibility: z.enum(SHIRT_VISIBILITY),
   items: z
-    .array(z.object({ shirt: id, text: text(600).default('') }))
+    .array(z.object({ shirt: id, text: text(600).default(''), cup: z.boolean().optional() }))
     .max(60, 'São no máximo 60 camisas por sala.')
     .refine((list) => new Set(list.map((i) => i.shirt)).size === list.length, 'A mesma camisa aparece duas vezes.'),
 });
@@ -73,6 +74,14 @@ export async function roomsOf(owner: string, req: Request) {
     .filter((r) => r.count || owner === req.viewerId);
 }
 
+/** As taças que o time de cada camisa ganhou no ano dela, da mais importante pra menos. */
+async function cupsFor(shirts: Shirts) {
+  const all = [...shirts.values()].filter((s) => s.team && s.year);
+  const won = await History.find({ kind: 'trophy', status: 'approved', slug: { $in: [...new Set(all.map((s) => slug(s.team)))] }, year: { $in: all.map((s) => s.year) } }, 'name level slug year').lean();
+  won.sort((a, b) => TROPHY_LEVEL.indexOf(a.level!) - TROPHY_LEVEL.indexOf(b.level!) || a.name.localeCompare(b.name, 'pt-BR'));
+  return (shirt: { team: string; year: number | null }) => won.filter((h) => h.year === shirt.year && h.slug === slug(shirt.team)).map((h) => ({ name: h.name, level: h.level }));
+}
+
 /** As salas públicas abrem sem login, só com as camisas que também são públicas. */
 roomsRouter.get('/:id', allowGuest, async (req, res) => {
   const room = await Room.findOne({ $and: [{ _id: req.params.id }, await visibleTo(req)] })
@@ -82,6 +91,8 @@ roomsRouter.get('/:id', allowGuest, async (req, res) => {
   const owner = toPerson(room.owner);
   const [shirts, rooms] = [await shirtsOf([room], req), await roomsOf(owner.id, req)];
   const next = rooms[(rooms.findIndex((r) => r.id === room._id.toString()) + 1) % (rooms.length || 1)];
+  const cupsOf = await cupsFor(shirts);
+  const isMine = !!req.viewerId && owner.id === req.viewerId;
   res.json({
     room: {
       id: room._id.toString(),
@@ -89,10 +100,12 @@ roomsRouter.get('/:id', allowGuest, async (req, res) => {
       text: room.text,
       wall: room.wall,
       visibility: room.visibility,
-      isMine: !!req.viewerId && owner.id === req.viewerId,
+      isMine,
       items: room.items.flatMap((i) => {
         const shirt = shirts.get(i.shirt.toString());
-        return shirt ? [{ shirt, text: i.text, story: i.story ?? '', media: (i.media ?? []).map(toMedia) }] : [];
+        if (!shirt) return [];
+        const cup = i.cup !== false;
+        return [{ shirt, text: i.text, story: i.story ?? '', media: (i.media ?? []).map(toMedia), cup, cups: cup || isMine ? cupsOf(shirt) : [] }];
       }),
     },
     owner,

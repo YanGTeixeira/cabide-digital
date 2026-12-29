@@ -13,6 +13,7 @@ export interface UserDoc {
   teams: string;
   avatar: string | null;
   wishVisibility: 'public' | 'friends' | 'private'; // quem vê a lista de camisas procuradas
+  admin: boolean; // aprova a história dos times; só se liga pelo script
   createdAt: Date;
 }
 
@@ -28,6 +29,7 @@ const UserSchema = new Schema<UserDoc>(
     teams: { type: String, default: '' },
     avatar: { type: String, default: null },
     wishVisibility: { type: String, enum: ['public', 'friends', 'private'], default: 'public' },
+    admin: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
@@ -49,7 +51,7 @@ export function toPublicUser(u: UserDoc) {
 }
 
 /** Perfil da própria conta: inclui o e-mail. */
-export const toOwnUser = (u: UserDoc) => ({ ...toPublicUser(u), email: u.email });
+export const toOwnUser = (u: UserDoc) => ({ ...toPublicUser(u), email: u.email, admin: !!u.admin });
 
 /** Cartão mínimo de pessoa, usado em feed, comentários, amigos e conversas. */
 export function toPerson(u: any) {

@@ -222,9 +222,16 @@ const Flat = styled.div`
 // de volta da camisa, a pessoa continua de onde estava na sala
 const leftAt = new Map<string, Stop>();
 
+/** "Taças de 1998: Série C, Citadino" */
+function useCupLine() {
+  const { t } = useT();
+  return ({ cup, cups, shirt }: RoomItem) => cup && cups.length > 0 && t('rooms.cups', { year: shirt.year ?? '', names: cups.map((c) => c.name).join(', ') });
+}
+
 function Caption({ item, onOpen }: { item: RoomItem; onOpen: () => void }) {
   const { t } = useT();
   const { shirt, text, story, media } = item;
+  const cupLine = useCupLine();
   const photos = media.filter((m) => m.kind === 'photo').length;
   const videos = media.filter((m) => m.kind === 'link' && playerOf(m.url)).length;
   const links = media.length - photos - videos;
@@ -237,6 +244,7 @@ function Caption({ item, onOpen }: { item: RoomItem; onOpen: () => void }) {
     [shirt.team, shirt.year].filter(Boolean).join(', '),
     shirt.player && t('rooms.player', { name: [shirt.player, shirt.number].filter(Boolean).join(', ') }),
     shirt.signers.length > 0 && t('rooms.signedBy', { names: shirt.signers.join(', ') }),
+    cupLine(item),
   ].filter(Boolean);
   return (
     <>
@@ -298,7 +306,7 @@ export default function Gallery({ room, next, children }: { room: Room; next: Ne
   actions.current = latest;
 
   // só remonta o salão se as camisas ou o prédio mudarem de verdade
-  const key = [room.id, room.wall, room.name, next?.id, next?.name, next?.wall, ...items.map((i) => `${i.shirt.id}${i.shirt.model3d}${i.shirt.name}`)].join('|');
+  const key = [room.id, room.wall, room.name, next?.id, next?.name, next?.wall, ...items.map((i) => `${i.shirt.id}${i.shirt.model3d}${i.shirt.name}${i.cup && i.cups[0]?.name}`)].join('|');
   const place = useRef(stop);
   useEffect(() => {
     if (flat) return;
@@ -313,6 +321,7 @@ export default function Gallery({ room, next, children }: { room: Room; next: Ne
           paneRef.current!,
           {
             shirts: items.map((i) => i.shirt),
+            cups: items.map((i) => (i.cup && i.cups[0] ? { ...i.cups[0], year: i.shirt.year } : null)),
             title: room.name,
             wall: wall.color,
             dark: wall.dark,

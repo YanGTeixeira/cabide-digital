@@ -142,6 +142,10 @@ export interface RoomItem {
   /** O que se abre ao chegar perto. */
   story: string;
   media: RoomMedia[];
+  /** Mostra a taça ao lado. */
+  cup: boolean;
+  /** O que o time ganhou no ano da camisa, da mais importante pra menos. */
+  cups: { name: string; level: TrophyLevel }[];
 }
 export type StoryInput = Pick<RoomItem, 'text' | 'story' | 'media'>;
 /** Camisa que a pessoa procura. */
@@ -161,19 +165,59 @@ export interface Wish {
 }
 export type WishInput = Omit<Wish, 'id' | 'thumb'>;
 
-/** Um escudo que o time já usou. */
-export interface Crest {
+export type HistoryKind = 'trophy' | 'idol' | 'crest';
+export type TrophyLevel = 'national' | 'regional' | 'state' | 'city' | 'friendly';
+/** Um pedaço da história de um time: taça, ídolo ou escudo. */
+export interface History {
   id: string;
+  kind: HistoryKind;
   team: string;
-  year: number;
+  slug: string;
+  /** Competição ou ídolo; vazio no escudo. */
+  name: string;
+  year: number | null;
+  until: number | null;
   /** Só se sabe a década. */
   decade: boolean;
+  level: TrophyLevel | null;
+  number: string;
   text: string;
   source: string;
-  photo: string;
-  thumb: string;
+  photo: string | null;
+  thumb: string | null;
+  status: 'pending' | 'approved' | 'refused';
+  replaces: string | null;
+  reason: string;
+  author: Person | null;
 }
-export type CrestInput = Omit<Crest, 'id' | 'thumb'>;
+export type HistoryInput = Omit<History, 'id' | 'slug' | 'thumb' | 'status' | 'reason' | 'author'>;
+/** `before` é o que está na página, quando a proposta é uma correção. */
+export type Proposal = History & { before: History | null };
+export interface TeamCard {
+  slug: string;
+  name: string;
+  shirts: number;
+  collectors: number;
+  trophies: number;
+  crest: string | null;
+}
+export interface TeamMark {
+  slug: string;
+  name: string;
+  years: number[];
+}
+export interface Team {
+  slug: string;
+  name: string;
+  trophies: History[];
+  idols: History[];
+  crests: History[];
+  makers: TeamMark[];
+  sponsors: TeamMark[];
+  collectors: number;
+  shirtCount: number;
+  shirts: ShirtSummary[];
+}
 
 /** Um patrocinador no museu de alguém; `years` e `shirts` vêm das camisas que quem olha pode ver. */
 export interface SponsorCard {
@@ -206,7 +250,7 @@ export interface RoomCard extends Pick<Room, 'id' | 'name' | 'wall' | 'visibilit
   count: number;
   covers: Pick<ShirtSummary, 'thumb' | 'color'>[];
 }
-export type RoomInput = Pick<Room, 'name' | 'text' | 'wall' | 'visibility'> & { items: { shirt: string; text: string }[] };
+export type RoomInput = Pick<Room, 'name' | 'text' | 'wall' | 'visibility'> & { items: { shirt: string; text: string; cup?: boolean }[] };
 
 export type NeckPoint = [number, number];
 /** Foto recortada e os pontos da borda da gola, em pixels dessa foto. */
@@ -240,6 +284,8 @@ export interface PublicUser extends Person {
 }
 export interface User extends PublicUser {
   email: string;
+  /** Aprova a história dos times. */
+  admin: boolean;
 }
 
 export interface Comment {

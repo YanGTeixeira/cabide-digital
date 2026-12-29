@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ShirtSummary } from '@/types';
+import type { Win } from '@/utils/cups';
 import { mediaUrl } from '@/utils/api';
 import { disposeTree, type Twist } from './cloth';
+import { createCup, createCupKit, cupStudio, dimCups } from './cup';
 import { adaptiveResolution, createDresser, spring, step, type Spring } from './dresser';
 import { ceilingTexture, plaqueTexture, poolTexture, signTexture, washTexture } from './museumTextures';
 import { woodTexture } from './wardrobe';
@@ -19,6 +21,8 @@ import { woodTexture } from './wardrobe';
 export type Stop = number | 'entrance' | null;
 interface Options {
   shirts: ShirtSummary[];
+  /** A taça ao lado de cada camisa, se houver. */
+  cups: (Win | null)[];
   title: string;
   wall: string;
   dark: boolean;
@@ -45,6 +49,7 @@ export interface Museum {
 }
 interface Item {
   shirt: ShirtSummary;
+  cup: boolean;
   spot: THREE.Group; // na parede, olhando pra dentro da sala
   body: THREE.Group;
   side: 1 | -1;
@@ -70,6 +75,7 @@ const GAP = 5.6; // de uma camisa à outra
 const PORCH = 7; // da entrada à primeira
 const BACK = 5; // da última ao fundo
 const DOOR = { width: 4.4, height: 7 };
+const CUP_ASIDE = 0.72; // da moldura ao meio da taça
 const FOV = 50;
 
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -77,7 +83,7 @@ const clamp = THREE.MathUtils.clamp;
 /** O mesmo ângulo, pelo lado mais curto a partir de `from`. */
 const nearest = (angle: number, from: number) => from + THREE.MathUtils.euclideanModulo(angle - from + Math.PI, Math.PI * 2) - Math.PI;
 
-export function createMuseum(pane: HTMLElement, { shirts, title, wall, dark, door, start, still }: Options, events: Events): Museum {
+export function createMuseum(pane: HTMLElement, { shirts, cups, title, wall, dark, door, start, still }: Options, events: Events): Museum {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.toneMapping = THREE.NeutralToneMapping; // clareia sem mudar a cor das camisas
   renderer.shadowMap.enabled = true;
@@ -222,7 +228,7 @@ export function createMuseum(pane: HTMLElement, { shirts, title, wall, dark, doo
     spot.add(body);
     scene.add(spot);
     spot.updateMatrixWorld();
-    return { shirt, spot, body, side, z, out: spring(0), turn: spring(0), twist: { value: 0 }, twistSpeed: 0, asked: false };
+    return { shirt, cup: !!cups[i], spot, body, side, z, out: spring(0), turn: spring(0), twist: { value: 0 }, twistSpeed: 0, asked: false };
   });
   /** A mesma peça repetida em todas as camisas, num desenho só. */
   const everywhere = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
@@ -257,6 +263,27 @@ export function createMuseum(pane: HTMLElement, { shirts, title, wall, dark, doo
     item.spot.add(plaque);
   }
 
+  // a taça fica numa prateleira de vidro à direita da moldura, em cima da plaquinha
+  let cupMetals: ReturnType<typeof createCupKit> | null = null;
+  let studio: THREE.WebGLRenderTarget | null = null;
+  if (cups.some(Boolean)) {
+    studio = cupStudio(renderer);
+    const kit = (cupMetals = createCupKit(studio.texture));
+    const glass = new THREE.MeshStandardMaterial({ color: 0xcfe6e8, roughness: 0.1, transparent: true, opacity: 0.55 });
+    const shelf = box(1.16, 0.07, 0.8, 0, -0.035, 0.42);
+    const brackets = mergeGeometries([-0.42, 0.42].map((x) => box(0.05, 0.07, 0.7, x, -0.1, 0.36)));
+    items.forEach((item, i) => {
+      const win = cups[i];
+      if (!win) return;
+      const stand = new THREE.Group();
+      stand.position.set(fw / 2 + CUP_ASIDE, CENTER - 0.75, 0);
+      const cup = createCup(win, kit);
+      cup.position.z = 0.46;
+      stand.add(new THREE.Mesh(shelf, glass), new THREE.Mesh(brackets, brass), cup);
+      item.spot.add(stand);
+    });
+  }
+
   const lamps = Array.from({ length: Math.min(items.length, matchMedia('(pointer: coarse)').matches ? 3 : 5) }, (): Lamp => {
     const light = new THREE.SpotLight(0xfff1de, 0, 0, 0.5, 0.85, 2);
     light.castShadow = true;
@@ -287,7 +314,7 @@ export function createMuseum(pane: HTMLElement, { shirts, title, wall, dark, doo
   function reach() {
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * 2;
     const free = (total: number, covered: number) => total / Math.max(total * 0.3, total - covered);
-    const [tall, wide] = opened ? [4.3, 3.7] : [5.9, 4.9];
+    const [tall, wide] = opened ? [4.3, 3.7] : [5.9, typeof at === 'number' && items[at].cup ? 6.1 : 4.9];
     return clamp(Math.max((tall * free(size.h, view.bottom.goal)) / half, (wide * free(size.w, view.right.goal)) / (half * camera.aspect)), 5, WIDTH - 1.6);
   }
   function stand() {
@@ -295,7 +322,7 @@ export function createMuseum(pane: HTMLElement, { shirts, title, wall, dark, doo
     if (typeof at === 'number') {
       const item = items[at];
       view.x.goal = item.side * (WIDTH / 2 - reach() - (item === opened ? 1.7 : 0.4));
-      view.z.goal = item.z;
+      view.z.goal = item.z + (item.cup && item !== opened ? item.side * 0.55 : 0); // com taça, o meio é entre as duas
       view.yaw.goal = nearest((-item.side * Math.PI) / 2, view.yaw.goal);
       view.pitch.goal = Math.atan2(CENTER - EYE, 7);
     } else if (at === 'entrance') {
@@ -430,6 +457,7 @@ export function createMuseum(pane: HTMLElement, { shirts, title, wall, dark, doo
     camera.setViewOffset(size.w, size.h, view.right.value / 2, view.bottom.value / 2, size.w, size.h);
     const on = lights.value;
     scene.environmentIntensity = 0.08 + 0.42 * on;
+    if (cupMetals) dimCups(cupMetals, 0.15 + 0.75 * on);
     sun.intensity = 0.2 + 1.35 * on;
     glow.opacity = (dark ? 0.2 : 0.1) * on;
     shine.opacity = 0.13 * on;
@@ -648,6 +676,7 @@ export function createMuseum(pane: HTMLElement, { shirts, title, wall, dark, doo
       for (const lamp of lamps) lamp.light.dispose();
       for (const map of signs) map.dispose();
       environment.dispose();
+      studio?.dispose();
       pmrem.dispose();
       renderer.dispose();
       canvas.remove();
