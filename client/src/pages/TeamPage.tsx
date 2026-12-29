@@ -16,7 +16,7 @@ import { Button, ButtonLink, ErrorState, IconButton, Loading, Modal } from '@/co
 import { CloseIcon, ShieldIcon } from '@/components/icons';
 import { Cup, TrophyRoom } from '@/components/TrophyRoom';
 import { IdolShelf, JerseyBack } from '@/components/IdolShelf';
-import { ClubFile, Coaches, Missing, Source, Stadiums, Timeline } from '@/components/ClubStory';
+import { ClubFile, Coaches, GameOf, HistoricMatches, Missing, Source, Stadiums, Timeline } from '@/components/ClubStory';
 import { ShirtRail } from '@/components/ShirtRail';
 
 const Cup3D = lazy(() => import('@/components/Cup3D'));
@@ -327,6 +327,7 @@ function Detail({ item, team, color, onClose }: { item: History; team: Team; col
       </header>
       {item.kind === 'trophy' && !item.photo && <CupStage item={item} />}
       {item.text && <p className="story">{item.text}</p>}
+      <GameOf item={item} team={team} />
       <small>
         <Source item={item} />
         {item.author && (
@@ -438,6 +439,7 @@ export function TeamPage() {
       )}
 
       <Timeline team={team} onOpen={setOpen} />
+      <HistoricMatches matches={team.matches} />
 
       <Section id="idolos">
         <h2>{t('team.idols')}</h2>

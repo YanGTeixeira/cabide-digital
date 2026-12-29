@@ -4,6 +4,7 @@ import { Deal } from '../models/Deal.js';
 import { Friendship } from '../models/Friendship.js';
 import { History } from '../models/History.js';
 import { Image, discardImages } from '../models/Image.js';
+import { Match } from '../models/Match.js';
 import { Message } from '../models/Message.js';
 import { Notice } from '../models/Notice.js';
 import { Post } from '../models/Post.js';
@@ -27,7 +28,8 @@ export async function deleteAccount(userId: string) {
   // o que ela contou dos times e foi aprovado é de todos: fica, sem o nome e com a foto
   await History.deleteMany({ author: userId, status: { $ne: 'approved' } });
   await History.updateMany({ author: userId }, { author: null });
-  const shared = await History.distinct('photo', { photo: { $ne: null } });
+  await Match.updateMany({ 'sheet.author': new Types.ObjectId(userId) }, { 'sheet.author': null });
+  const shared = [...(await History.distinct('photo', { photo: { $ne: null } })), ...(await Match.distinct('sheet.photo', { 'sheet.photo': { $ne: null } }))];
   await Shirt.deleteMany({ owner: userId });
   await removePosts({ owner: userId });
   await Comment.deleteMany({ shirt: { $in: shirts } });

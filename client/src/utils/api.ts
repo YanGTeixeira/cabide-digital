@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedItem, History, HistoryInput, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, Proposal, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, Team, TeamCard, UploadedImage, User, Visibility, Wish, WishInput, WishMatch, Notice, Post, PostInput, Suggestion, Deal, DealCard, OfferInput, Reputation,
+  ChatMessage, Comment, Conversation, FeedFilter, FeedItem, History, HistoryInput, Match, MatchDetail, MatchInput, MyProposal, SheetInput, NeckPoint, NeckSides, NextRoom, Person, Proposal, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, Team, TeamCard, UploadedImage, User, Visibility, Wish, WishInput, WishMatch, Notice, Post, PostInput, Suggestion, Deal, DealCard, OfferInput, Reputation,
 } from '@/types';
 
 import { shrink } from '@/utils/shrink';
@@ -97,11 +97,13 @@ export type Target = 'shirts' | 'posts';
 export const setLike = (on: Target, id: string, liked: boolean) => put<{ likeCount: number; likedByMe: boolean }>(`/${on}/${id}/like`, { liked });
 
 export const searchMatches = (q: string) => get<{ matches: Match[] }>(`/matches?q=${encodeURIComponent(q)}`);
-export const fetchMatch = (id: string) => get<{ match: Match; shirts: ShirtSummary[] }>(`/matches/${id}`);
+export const fetchMatch = (id: string) => get<MatchDetail>(`/matches/${id}`);
+export const proposeSheet = (id: string, input: SheetInput) => post<void>(`/matches/${id}/sheet`, input);
+export const removeSheet = (id: string) => del(`/matches/${id}/sheet`);
 /** Se o jogo já existe, devolve o que está cadastrado. */
 export const createMatch = (input: MatchInput) => post<{ match: Match }>('/matches', input);
 export const updateMatch = (id: string, input: MatchInput) => put<{ match: Match }>(`/matches/${id}`, input);
-export const fetchPlayer = (slug: string) => get<{ name: string; worn: ShirtSummary[]; signed: ShirtSummary[] }>(`/players/${encodeURIComponent(slug)}`);
+export const fetchPlayer = (slug: string) => get<{ name: string; idols: History[]; worn: ShirtSummary[]; signed: ShirtSummary[] }>(`/players/${encodeURIComponent(slug)}`);
 
 export function fetchFeed(filter: FeedFilter, cursor: string | null) {
   const query = new URLSearchParams({ filter, ...(cursor && { cursor }) });
@@ -139,7 +141,7 @@ export const deleteWish = (id: string) => del(`/wishes/${id}`);
 export const fetchTeams = () => get<{ teams: TeamCard[] }>('/teams');
 export const fetchTeam = (slug: string) => get<Team>(`/teams/${encodeURIComponent(slug)}`);
 export const fetchCrests = (teams: string) => get<{ crests: History[] }>(`/history/crests?times=${encodeURIComponent(teams)}`);
-export const fetchProposals = () => get<{ mine: History[]; waiting: Proposal[] }>('/history/proposals');
+export const fetchProposals = () => get<{ mine: MyProposal[]; waiting: Proposal[] }>('/history/proposals');
 /** Quem administra publica na hora; dos outros, vira proposta. */
 export const tellHistory = (input: HistoryInput) => post<{ item: History }>('/history', input);
 export const approveHistory = (id: string) => put<{ item: History }>(`/history/${id}/approve`, {});

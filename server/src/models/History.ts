@@ -1,8 +1,9 @@
 import { Schema, model, Types } from 'mongoose';
 import { thumbUrl } from '../lib/storage.js';
 import { toPerson } from './User.js';
+import { toMatch, toSheet, type MatchDoc, type Sheet } from './Match.js';
 
-export const HISTORY_KIND = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact'] as const;
+export const HISTORY_KIND = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact', 'match'] as const;
 /** Os dados da ficha do clube. */
 export const FACT_TOPIC = ['fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival'] as const;
 export const TROPHY_LEVEL = ['national', 'regional', 'state', 'city', 'friendly'] as const;
@@ -26,6 +27,8 @@ export interface HistoryDoc {
   text: string;
   source: string;
   photo: string | null;
+  match: Types.ObjectId | null; // taça e momento: o jogo que decidiu; súmula: o jogo dela
+  sheet: Sheet | null; // só na proposta de súmula; aprovada, ela passa para o jogo
   status: 'pending' | 'approved' | 'refused';
   replaces: Types.ObjectId | null; // correção de um que já está na página
   reason: string; // por que não entrou
@@ -48,6 +51,8 @@ const HistorySchema = new Schema<HistoryDoc>(
     text: { type: String, default: '' },
     source: { type: String, required: true },
     photo: { type: String, default: null },
+    match: { type: Schema.Types.ObjectId, ref: 'Match', default: null },
+    sheet: { type: Schema.Types.Mixed, default: null },
     status: { type: String, enum: ['pending', 'approved', 'refused'], default: 'pending' },
     replaces: { type: Schema.Types.ObjectId, ref: 'History', default: null },
     reason: { type: String, default: '' },
@@ -75,8 +80,16 @@ export const toHistory = (h: HistoryDoc) => ({
   source: h.source,
   photo: h.photo,
   thumb: thumbUrl(h.photo),
+  match: h.match ? String((h.match as any)._id ?? h.match) : null,
   status: h.status,
   replaces: h.replaces?.toString() ?? null,
   reason: h.reason,
   author: (h.author as any)?.name ? toPerson(h.author) : null,
 });
+
+/** Uma proposta com o jogo dela, quando é súmula. `match` precisa vir populado. */
+export const toProposal = (h: HistoryDoc) => {
+  const match = h.match as unknown as MatchDoc | null;
+  const played = h.kind === 'match' && match?.home ? toMatch(match, '') : null;
+  return { ...toHistory(h), played, sheet: played && h.sheet ? toSheet(h.sheet, h) : null, sheetBefore: played && match?.sheet ? toSheet(match.sheet) : null };
+};

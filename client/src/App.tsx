@@ -13,6 +13,7 @@ import { AuthPage } from '@/pages/AuthPage';
 import { CollectionPage } from '@/pages/CollectionPage';
 
 // cada tela só é baixada quando alguém entra nela; a coleção é a primeira e vem junto
+const MatchSheetPage = lazy(() => import('@/pages/MatchSheetPage').then((m) => ({ default: m.MatchSheetPage })));
 const MatchPage = lazy(() => import('@/pages/MatchPage').then((m) => ({ default: m.MatchPage })));
 const FeedPage = lazy(() => import('@/pages/FeedPage').then((m) => ({ default: m.FeedPage })));
 const PostPage = lazy(() => import('@/pages/PostPage').then((m) => ({ default: m.PostPage })));
@@ -83,6 +84,7 @@ const router = createBrowserRouter([
       { path: '/salas/:id', element: <RoomPage /> },
       { path: '/salas/:id/editar', element: <RoomFormPage key="edit" /> },
       { path: '/jogos/:id', element: <MatchPage /> },
+      { path: '/jogos/:id/sumula', element: <MatchSheetPage /> },
       { path: '/jogadores/:slug', element: <PlayerPage /> },
       { path: '/times', element: <TeamsPage /> },
       { path: '/times/:slug', element: <TeamPage /> },

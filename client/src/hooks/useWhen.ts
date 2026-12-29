@@ -6,6 +6,7 @@ import { idolYears } from '@/components/IdolShelf';
 export function useWhen() {
   const { t } = useT();
   return (h: History) => {
+    if (h.kind === 'match') return '';
     if (h.kind === 'fact') return t(`history.topic.${h.topic!}`);
     if (h.kind === 'stadium' && h.year && !h.until) return t('history.since', { year: h.year });
     if (h.kind === 'idol' || h.kind === 'coach' || h.kind === 'stadium') return idolYears(h);

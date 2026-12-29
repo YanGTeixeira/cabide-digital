@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import type { History, Proposal } from '@/types';
+import type { History, Match, MyProposal, Proposal, Sheet } from '@/types';
 import * as api from '@/utils/api';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
@@ -9,6 +9,8 @@ import { useApprove, useDeleteHistory, useProposals, useRefuse } from '@/hooks/h
 import { useTitle } from '@/hooks/useTitle';
 import { Button, EmptyState, ErrorState, Field, Input, Loading, PageHeader } from '@/components/ui';
 import { Source } from '@/components/ClubStory';
+import { matchTitle } from '@/components/MatchLine';
+import { MatchSheet, Scoreboard, useSheetChanges } from '@/components/MatchSheet';
 import { useWhen } from '@/hooks/useWhen';
 
 const List = styled.section`
@@ -78,6 +80,23 @@ function Content({ item, label }: { item: History; label?: string }) {
   );
 }
 
+/** Uma súmula proposta: o placar do jogo, com os gols contados, e o resto da ficha. */
+function SheetContent({ match, sheet, label }: { match: Match; sheet: Sheet; label?: string }) {
+  return (
+    <div>
+      {label && <p className="quiet">{label}</p>}
+      <h3 style={{ marginBottom: 20 }}>
+        <Link to={`/jogos/${match.id}`}>{matchTitle(match)}</Link>
+      </h3>
+      <Scoreboard match={match} sheet={sheet} />
+      <div style={{ marginTop: 28 }}>
+        <MatchSheet match={match} sheet={sheet} />
+      </div>
+    </div>
+  );
+}
+const Told = ({ item }: { item: MyProposal }) => (item.played && item.sheet ? <SheetContent match={item.played} sheet={item.sheet} /> : <Content item={item} />);
+
 function Waiting({ item }: { item: Proposal }) {
   const { t } = useT();
   const { notify } = useFeedback();
@@ -86,6 +105,7 @@ function Waiting({ item }: { item: Proposal }) {
   const [saying, setSaying] = useState(false);
   const [reason, setReason] = useState('');
   const busy = approve.isPending || refuse.isPending;
+  const changes = useSheetChanges();
   return (
     <article>
       <p className="quiet" style={{ marginTop: 0 }}>
@@ -96,13 +116,21 @@ function Waiting({ item }: { item: Proposal }) {
         {t(`history.kind.${item.kind}`).toLowerCase()}
         {item.author && `, ${t('history.by', { name: item.author.name })}`}
       </p>
-      {item.before ? (
+      {item.played && item.sheet && item.sheetBefore ? (
+        <>
+          <p>{t('sheet.changes', { list: changes(item.played, item.sheetBefore, item.sheet).join(', ') || t('sheet.noChanges') })}</p>
+          <div className="compare">
+            <SheetContent match={item.played} sheet={item.sheetBefore} label={t('history.now')} />
+            <SheetContent match={item.played} sheet={item.sheet} label={t('history.after')} />
+          </div>
+        </>
+      ) : item.before ? (
         <div className="compare">
           <Content item={item.before} label={t('history.now')} />
           <Content item={item} label={t('history.after')} />
         </div>
       ) : (
-        <Content item={item} />
+        <Told item={item} />
       )}
       <div className="tools">
         {saying ? (
@@ -170,7 +198,7 @@ export function ProposalsPage() {
                 {t(h.status === 'refused' ? 'history.wasRefused' : 'history.isWaiting')}
               </p>
               {h.reason && <p>{h.reason}</p>}
-              <Content item={h} />
+              <Told item={h} />
               <div className="tools">
                 <Button disabled={remove.isPending} onClick={() => remove.mutate(h.id)}>
                   {t(h.status === 'refused' ? 'common.remove' : 'history.giveUp')}

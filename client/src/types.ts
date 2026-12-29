@@ -23,8 +23,71 @@ export interface Match {
   competition: string;
   stadium: string;
   canEdit: boolean;
+  hasSheet: boolean;
 }
-export type MatchInput = Omit<Match, 'id' | 'canEdit'>;
+export type MatchInput = Omit<Match, 'id' | 'canEdit' | 'hasSheet'>;
+export type Side = 'home' | 'away';
+export type Period = 'first' | 'second' | 'extra1' | 'extra2';
+/** Com `period`, o minuto conta desde o começo dele; sem, desde o começo do jogo. */
+export interface MatchMoment {
+  side: Side;
+  minute: number | null;
+  added: number | null;
+  period: Period | null;
+}
+export type GoalKind = 'goal' | 'penalty' | 'own';
+/** Gol contra fica do lado de quem ganhou o gol. */
+export type Goal = MatchMoment & { name: string; kind: GoalKind };
+export type Card = MatchMoment & { name: string; color: 'yellow' | 'red' };
+export type Sub = MatchMoment & { out: string; in: string };
+export interface LineupPlayer {
+  number: string;
+  name: string;
+  bench: boolean;
+  captain: boolean;
+}
+export interface Lineup {
+  coach: string;
+  players: LineupPlayer[];
+}
+export interface SheetInput {
+  phase: string;
+  time: string;
+  crowd: number | null;
+  paid: number | null;
+  gate: string;
+  referee: string;
+  assistants: string[];
+  /** Só os gols da prorrogação, que já estão no placar. */
+  extraHome: number | null;
+  extraAway: number | null;
+  penHome: number | null;
+  penAway: number | null;
+  home: Lineup;
+  away: Lineup;
+  goals: Goal[];
+  cards: Card[];
+  subs: Sub[];
+  text: string;
+  source: string;
+  photo: string | null;
+}
+export type Sheet = SheetInput & { thumb: string | null };
+export interface MatchSide {
+  slug: string;
+  crest: string | null;
+  hasPage: boolean;
+  /** Quem da escalação tem página de jogador. */
+  players: string[];
+}
+export interface MatchDetail {
+  match: Match;
+  sheet: Sheet | null;
+  author: Person | null;
+  home: MatchSide;
+  away: MatchSide;
+  shirts: ShirtSummary[];
+}
 export interface MatchLink {
   match: Match;
   relation: MatchRelation;
@@ -241,7 +304,7 @@ export interface Reputation {
   good: number;
 }
 
-export type HistoryKind = 'trophy' | 'idol' | 'crest' | 'moment' | 'stadium' | 'coach' | 'fact';
+export type HistoryKind = 'trophy' | 'idol' | 'crest' | 'moment' | 'stadium' | 'coach' | 'fact' | 'match';
 export type FactTopic = 'fullname' | 'founded' | 'city' | 'colors' | 'nickname' | 'mascot' | 'anthem' | 'rival';
 export type TrophyLevel = 'national' | 'regional' | 'state' | 'city' | 'friendly';
 /** Um pedaço da história de um time: taça, ídolo, escudo, momento, estádio, técnico ou dado da ficha. */
@@ -264,14 +327,18 @@ export interface History {
   source: string;
   photo: string | null;
   thumb: string | null;
+  match: string | null;
   status: 'pending' | 'approved' | 'refused';
   replaces: string | null;
   reason: string;
   author: Person | null;
 }
+/** `match`: o jogo que decidiu a taça, ou o do momento. */
 export type HistoryInput = Omit<History, 'id' | 'slug' | 'thumb' | 'status' | 'reason' | 'author'>;
 /** `before` é o que está na página, quando a proposta é uma correção. */
-export type Proposal = History & { before: History | null };
+export type Proposal = MyProposal & { before: History | null };
+/** Na súmula vêm o jogo, o que foi proposto e o que está publicado. */
+export type MyProposal = History & { played: Match | null; sheet: Sheet | null; sheetBefore: Sheet | null };
 export interface TeamCard {
   slug: string;
   name: string;
@@ -295,6 +362,8 @@ export interface Team {
   stadiums: History[];
   coaches: History[];
   facts: History[];
+  /** Só os que têm súmula. */
+  matches: (Match & { phase: string; text: string })[];
   makers: TeamMark[];
   sponsors: TeamMark[];
   collectors: number;

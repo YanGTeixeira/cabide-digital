@@ -39,12 +39,12 @@ const Grid = styled.div`
 const BLANK: MatchInput = { home: '', away: '', homeScore: null, awayScore: null, date: '', competition: '', stadium: '' };
 
 /** Cadastra ou corrige um jogo. Não é um <form>: também aparece dentro do formulário da camisa. */
-export function MatchForm({ match, onSaved, onCancel }: { match?: Match; onSaved: (match: Match) => void; onCancel: () => void }) {
+export function MatchForm({ match, home = '', onSaved, onCancel }: { match?: Match; home?: string; onSaved: (match: Match) => void; onCancel: () => void }) {
   const { t } = useT();
   const { notifyError } = useFeedback();
   const [draft, setDraft] = useState<MatchInput>(() => {
-    if (!match) return BLANK;
-    const { id: _id, canEdit: _canEdit, ...rest } = match;
+    if (!match) return { ...BLANK, home };
+    const { id: _id, canEdit: _canEdit, hasSheet: _hasSheet, ...rest } = match;
     return rest;
   });
   const save = useMutation({

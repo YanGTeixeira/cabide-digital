@@ -1,44 +1,89 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import styled from 'styled-components';
 import * as api from '@/utils/api';
 import { formatPartialDate } from '@/utils/format';
+import { useUser } from '@/contexts/AuthContext';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
-import { Button, EmptyState, ErrorState, Loading, Panel } from '@/components/ui';
+import { useViewAs } from '@/contexts/ViewAsContext';
+import { useRemoveSheet } from '@/hooks/history';
+import { useTitle } from '@/hooks/useTitle';
+import { Button, ButtonLink, EmptyState, ErrorState, Loading, Panel } from '@/components/ui';
 import { MatchForm } from '@/components/MatchForm';
 import { matchTitle } from '@/components/MatchLine';
+import { MatchSheet, Scoreboard } from '@/components/MatchSheet';
 import { ShirtRail } from '@/components/ShirtRail';
 
 const Head = styled.header`
   display: grid;
-  justify-items: start;
-  gap: 8px;
-  margin-bottom: 36px;
+  gap: 24px;
+  margin-bottom: 40px;
 
-  p {
+  .when {
+    margin: 0;
     color: var(--ink-2);
     font-size: var(--text-lg);
+    text-align: center;
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+`;
+const Section = styled.section`
+  margin-bottom: 56px;
+
+  > h2 {
+    margin-bottom: 20px;
+  }
+  .by {
+    margin: 6px 0 0;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
   }
 `;
 
 export function MatchPage() {
   const { id } = useParams();
   const { t, locale } = useT();
-  const { notify } = useFeedback();
+  const { notify, confirm } = useFeedback();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const { viewAs } = useViewAs();
+  const admin = useUser().admin && !viewAs;
+  const remove = useRemoveSheet();
   const query = useQuery({ queryKey: ['match', id], queryFn: () => api.fetchMatch(id!) });
+  useTitle(query.data ? matchTitle(query.data.match) : t('matches.title'));
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
-  const { match, shirts } = query.data;
+  const { match, sheet, author, home, away, shirts } = query.data;
+  const pages = { home, away };
+  async function handleRemove() {
+    if (await confirm({ message: t('sheet.confirmRemove'), confirmLabel: t('common.remove') })) remove.mutate(match.id);
+  }
   return (
     <>
       <Head>
-        <h1>{matchTitle(match)}</h1>
-        <p>{[formatPartialDate(match.date, locale), match.competition, match.stadium].filter(Boolean).join(', ')}</p>
-        {match.canEdit && !editing && <Button onClick={() => setEditing(true)}>{t('matches.edit')}</Button>}
+        <h1 className="sr-only">{matchTitle(match)}</h1>
+        <Scoreboard match={match} sheet={sheet} pages={pages} />
+        <p className="when">{[formatPartialDate(match.date, locale), match.competition, match.stadium].filter(Boolean).join(', ')}</p>
+        {!viewAs && (
+          <div className="tools">
+            <ButtonLink $variant={sheet ? undefined : 'solid'} to={`/jogos/${match.id}/sumula`}>
+              {t(sheet ? 'sheet.fix' : 'sheet.tell')}
+            </ButtonLink>
+            {match.canEdit && !editing && <Button onClick={() => setEditing(true)}>{t('matches.edit')}</Button>}
+            {admin && sheet && (
+              <Button $variant="danger" disabled={remove.isPending} onClick={handleRemove}>
+                {t('sheet.remove')}
+              </Button>
+            )}
+          </div>
+        )}
       </Head>
       {editing && (
         <Panel style={{ marginBottom: 36 }}>
@@ -49,10 +94,24 @@ export function MatchPage() {
               setEditing(false);
               notify(t('matches.saved'));
               // o placar também aparece nas fichas e na busca
-              for (const key of ['match', 'shirt', 'matchSearch']) queryClient.invalidateQueries({ queryKey: [key] });
+              for (const key of ['match', 'shirt', 'matchSearch', 'teams']) queryClient.invalidateQueries({ queryKey: [key] });
             }}
           />
         </Panel>
+      )}
+      {sheet && (
+        <Section>
+          <h2>{t('sheet.title')}</h2>
+          <MatchSheet match={match} sheet={sheet} pages={pages} />
+          {author && (
+            <p className="by">
+              {t('team.toldBy')}{' '}
+              <Link to={`/pessoas/${author.id}`}>
+                <u>{author.name}</u>
+              </Link>
+            </p>
+          )}
+        </Section>
       )}
       {shirts.length ? (
         <section>
@@ -60,7 +119,7 @@ export function MatchPage() {
           <ShirtRail shirts={shirts} />
         </section>
       ) : (
-        <EmptyState>{t('matches.noShirts')}</EmptyState>
+        !sheet && <EmptyState>{t('matches.noShirts')}</EmptyState>
       )}
     </>
   );
