@@ -5,6 +5,7 @@ import { SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt
 import { relationshipFor } from '../models/Friendship.js';
 import { roomsOf } from './rooms.js';
 import { sponsorOf, sponsorsOf } from './sponsors.js';
+import { wishesOf } from './wishes.js';
 import { requireAuth } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 
@@ -50,4 +51,8 @@ usersRouter.get('/:id/sponsors', async (req, res) => {
 
 usersRouter.get('/:id/sponsors/:slug', async (req, res) => {
   res.json(await sponsorOf(req.params.id, req.params.slug, req));
+});
+
+usersRouter.get('/:id/wishes', async (req, res) => {
+  res.json(await wishesOf(req.params.id, req));
 });

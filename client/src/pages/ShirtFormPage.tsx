@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
-import type { Shirt, ShirtInput, UploadedImage } from '@/types';
+import type { Shirt, ShirtInput, UploadedImage, Wish } from '@/types';
 import { EDITIONS, RARITIES, SHIRT_MODELS, SHIRT_TYPES } from '@/utils/shirtHelpers';
 import { useErrorText, useFeedback } from '@/contexts/FeedbackContext';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
@@ -9,9 +9,11 @@ import { useT } from '@/contexts/LocaleContext';
 import { useUser } from '@/contexts/AuthContext';
 import { useMyShirts, useSaveShirt, useShirt } from '@/hooks/shirts';
 import { useSponsors } from '@/hooks/sponsors';
+import { useDeleteWish, useWishes } from '@/hooks/wishes';
 import { slug, splitList } from '@/utils/format';
 import { Button, ErrorState, Field, Input, Loading, PageHeader, Panel, Select, Textarea } from '@/components/ui';
 import { RecordFields } from '@/components/RecordFields';
+import { useWishName } from '@/components/WishTile';
 import { PhotoInput } from '@/components/PhotoInput';
 
 const MAX_GALLERY = 10;
@@ -102,20 +104,31 @@ const Footer = styled.div`
 
 export function ShirtFormPage() {
   const { id } = useParams();
+  const wishId = useSearchParams()[0].get('desejo');
   const query = useShirt(id);
-  if (!id) return <ShirtForm />;
+  if (!id) return wishId ? <FromWish id={wishId} /> : <ShirtForm />;
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
   return <ShirtForm shirt={query.data.shirt} />;
 }
 
-function ShirtForm({ shirt }: { shirt?: Shirt }) {
+/** "Consegui!": o cadastro já vem com o que a pessoa procurava. */
+function FromWish({ id }: { id: string }) {
+  const query = useWishes(useUser().id);
+  if (query.isPending) return <Loading />;
+  return <ShirtForm wish={query.data?.wishes.find((w) => w.id === id)} />;
+}
+
+function ShirtForm({ shirt, wish }: { shirt?: Shirt; wish?: Wish }) {
   const { t } = useT();
   const { notify, confirm } = useFeedback();
   const errorText = useErrorText();
   const navigate = useNavigate();
   const save = useSaveShirt(shirt?.id);
-  const [draft, setDraft] = useState<ShirtInput>(() => (shirt ? toInput(shirt) : EMPTY));
+  const { wishName } = useWishName();
+  const fulfill = useDeleteWish();
+  const pending = useRef(wish?.id); // sai da lista de procuradas quando a camisa for salva
+  const [draft, setDraft] = useState<ShirtInput>(() => (shirt ? toInput(shirt) : wish ? { ...EMPTY, name: wishName(wish), team: wish.team, year: wish.year, type: wish.type, size: wish.size } : EMPTY));
   const [dirty, setDirty] = useState(false);
   const [uploads, setUploads] = useState(0);
   const [error, setError] = useState('');
@@ -163,6 +176,8 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
       const { shirt: saved } = await save.mutateAsync({ ...draft, price: draft.status === 'venda' ? draft.price : null });
       notify(t('shirtForm.saved'));
       setDirty(false);
+      if (pending.current) fulfill.mutate(pending.current);
+      pending.current = undefined;
       if (another) {
         // quem cataloga em série costuma repetir estes campos
         const { team, size, type, model, maker, edition, visibility, privacy } = draft;

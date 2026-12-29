@@ -2,15 +2,20 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styled, { keyframes } from 'styled-components';
-import type { ShirtSummary, SponsorCard } from '@/types';
+import type { ShirtSummary, SponsorCard, Wish } from '@/types';
 import * as api from '@/utils/api';
 import { slug } from '@/utils/format';
 import { useT } from '@/contexts/LocaleContext';
+import { useUser } from '@/contexts/AuthContext';
+import { useViewAs } from '@/contexts/ViewAsContext';
 import { useSponsors } from '@/hooks/sponsors';
+import { useWishes } from '@/hooks/wishes';
 import { useTitle } from '@/hooks/useTitle';
 import { EmptyState, ErrorState, FilterBar, FilterButton, Loading, PageHeader } from '@/components/ui';
 import { ArrowLeftIcon } from '@/components/icons';
+import { WishTile } from '@/components/WishTile';
 
+const LONG_GAP = 13; // daí pra cima não é um buraco na coleção, é outra época
 const NO_YEAR = 0; // parada das camisas sem ano, sempre a última
 
 /** A régua: todo ano tem um risco, e os que têm camisa viram botão, mais alto quanto mais camisas. */
@@ -56,6 +61,11 @@ const Ruler = styled.div`
     height: var(--bar);
     background: var(--steel);
   }
+  /* ano que só tem camisa procurada: a barra é um lugar vazio */
+  button[data-wish]::after {
+    border: 1.5px dashed var(--steel);
+    background: none;
+  }
   button:hover {
     color: var(--ink);
   }
@@ -69,6 +79,35 @@ const Ruler = styled.div`
   button[aria-current]::after {
     width: 12px;
     background: var(--accent-text);
+  }
+  button[aria-current][data-wish]::after {
+    border-color: var(--accent-text);
+    background: none;
+  }
+`;
+/** Anos sem camisa entre duas que a pessoa tem: um toque e vai pra lista de procuradas. */
+const Missing = styled.p`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 40px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+
+  a {
+    display: inline-grid;
+    place-items: center;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px dashed var(--steel);
+    border-radius: 19px;
+    color: var(--ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  a:hover {
+    background: var(--surface-2);
   }
 `;
 const arrive = keyframes`
@@ -221,7 +260,7 @@ const Shirts = styled.ul`
   }
 `;
 
-function Line({ shirts, sponsors, owner }: { shirts: ShirtSummary[]; sponsors: SponsorCard[]; owner: string }) {
+function Line({ shirts, wishes, sponsors, owner, own }: { shirts: ShirtSummary[]; wishes: Wish[]; sponsors: SponsorCard[]; owner: string; own: boolean }) {
   const { t } = useT();
   // na URL: quem abre uma camisa e volta cai no mesmo time e ano
   const [params, setParams] = useSearchParams();
@@ -230,22 +269,30 @@ function Line({ shirts, sponsors, owner }: { shirts: ShirtSummary[]; sponsors: S
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   const teams = useMemo(() => {
-    const groups = new Map<string, { key: string; name: string; shirts: ShirtSummary[] }>();
-    for (const s of shirts) {
-      const key = slug(s.team);
-      if (!groups.has(key)) groups.set(key, { key, name: s.team, shirts: [] });
-      groups.get(key)!.shirts.push(s);
-    }
+    const groups = new Map<string, { key: string; name: string; shirts: ShirtSummary[]; wishes: Wish[] }>();
+    const group = (name: string) => {
+      const key = slug(name);
+      if (!groups.has(key)) groups.set(key, { key, name, shirts: [], wishes: [] });
+      return groups.get(key)!;
+    };
+    for (const s of shirts) group(s.team).shirts.push(s);
+    for (const w of wishes) group(w.team).wishes.push(w);
     return [...groups.values()].sort((a, b) => Number(!a.key) - Number(!b.key) || b.shirts.length - a.shirts.length || a.name.localeCompare(b.name));
-  }, [shirts]);
+  }, [shirts, wishes]);
   const team = teams.find((g) => g.key === params.get('time')) ?? teams[0];
   const stops = useMemo(() => {
-    const years = new Map<number, ShirtSummary[]>();
-    for (const s of team.shirts) years.set(s.year ?? NO_YEAR, [...(years.get(s.year ?? NO_YEAR) ?? []), s]);
-    return [...years].sort(([a], [b]) => (a || Infinity) - (b || Infinity) || 0).map(([year, list]) => ({ year, shirts: list }));
+    const years = new Map<number, { shirts: ShirtSummary[]; wishes: Wish[] }>();
+    const stop = (year: number | null) => {
+      if (!years.has(year ?? NO_YEAR)) years.set(year ?? NO_YEAR, { shirts: [], wishes: [] });
+      return years.get(year ?? NO_YEAR)!;
+    };
+    for (const s of team.shirts) stop(s.year).shirts.push(s);
+    for (const w of team.wishes) stop(w.year).wishes.push(w);
+    return [...years].sort(([a], [b]) => (a || Infinity) - (b || Infinity) || 0).map(([year, on]) => ({ year, ...on }));
   }, [team]);
   const at = Math.max(0, stops.findIndex((s) => params.has('ano') && s.year === Number(params.get('ano'))));
-  const { year, shirts: current } = stops[at];
+  const { year, shirts: current, wishes: wanted } = stops[at];
+  const missing = own && team.key ? stops.flatMap((s, i) => (i && s.year && s.year - stops[i - 1].year <= LONG_GAP ? Array.from({ length: s.year - stops[i - 1].year - 1 }, (_, k) => stops[i - 1].year + k + 1) : [])) : [];
   const label = (y: number) => (y ? String(y) : t('timeline.noYear'));
 
   const go = (to: number) => {
@@ -280,7 +327,7 @@ function Line({ shirts, sponsors, owner }: { shirts: ShirtSummary[]; sponsors: S
     for (const s of [...(stops[at + 1]?.shirts ?? []), ...(stops[at - 1]?.shirts ?? [])]) if (s.thumb) new Image().src = api.mediaUrl(s.thumb);
   }, [at, stops]);
 
-  const most = Math.max(...stops.map((s) => s.shirts.length));
+  const most = Math.max(1, ...stops.map((s) => s.shirts.length));
   return (
     <>
       {teams.length > 1 && (
@@ -297,8 +344,8 @@ function Line({ shirts, sponsors, owner }: { shirts: ShirtSummary[]; sponsors: S
           const before = stops[i - 1]?.year;
           const gap = before && s.year ? s.year - before - 1 : 0;
           return [
-            ...Array.from({ length: gap }, (_, k) => <i key={before! + k + 1} data-long={gap > 12 || undefined} />),
-            <button key={`y${s.year}`} aria-current={i === at ? 'date' : undefined} onClick={() => go(i)} style={{ ['--bar' as string]: `${14 + (s.shirts.length / most) * 34}px` }}>
+            ...Array.from({ length: gap }, (_, k) => <i key={before! + k + 1} data-long={gap >= LONG_GAP || undefined} />),
+            <button key={`y${s.year}`} aria-current={i === at ? 'date' : undefined} data-wish={!s.shirts.length || undefined} onClick={() => go(i)} style={{ ['--bar' as string]: `${14 + (s.shirts.length / most) * 34}px` }}>
               {label(s.year)}
             </button>,
           ];
@@ -330,7 +377,7 @@ function Line({ shirts, sponsors, owner }: { shirts: ShirtSummary[]; sponsors: S
             <ArrowLeftIcon size={24} />
           </button>
         </Year>
-        <Shirts key={`${team.key}/${year}`} data-stop data-one={current.length === 1 || undefined}>
+        <Shirts key={`${team.key}/${year}`} data-stop data-one={(current.length === 1 && !wanted.length) || undefined}>
           {current.map((s) => {
             const on = sponsors.filter((x) => x.shirts.includes(s.id));
             return (
@@ -359,8 +406,25 @@ function Line({ shirts, sponsors, owner }: { shirts: ShirtSummary[]; sponsors: S
               </li>
             );
           })}
+          {wanted.map((w) => (
+            <li key={w.id}>
+              <Link to={`/pessoas/${owner}/procuradas`} style={{ display: 'block' }}>
+                <WishTile wish={w} />
+              </Link>
+            </li>
+          ))}
         </Shirts>
       </Stage>
+      {missing.length > 0 && (
+        <Missing>
+          {t('wishes.fromYear')}
+          {missing.map((y) => (
+            <Link key={y} to={`/pessoas/${owner}/procuradas?${new URLSearchParams({ time: team.name, ano: String(y) })}`}>
+              {y}
+            </Link>
+          ))}
+        </Missing>
+      )}
     </>
   );
 }
@@ -372,10 +436,14 @@ export function TimelinePage() {
   const person = useQuery({ queryKey: ['user', id], queryFn: () => api.fetchUser(id) });
   const shirts = useQuery({ queryKey: ['userShirts', id], queryFn: () => api.fetchUserShirts(id), select: (d) => d.shirts });
   const sponsors = useSponsors(id).data ?? [];
+  const wishes = useWishes(id);
+  const own = useUser().id === id;
+  const { viewAs } = useViewAs();
   useTitle(t('timeline.title'));
   if (person.isError) return <ErrorState error={person.error} onRetry={person.refetch} />;
   if (shirts.isError) return <ErrorState error={shirts.error} onRetry={shirts.refetch} />;
-  if (!person.data || !shirts.data) return <Loading />;
+  if (!person.data || !shirts.data || wishes.isPending) return <Loading />;
+  const wanted = wishes.data?.wishes ?? []; // se a lista falhar, a linha do tempo continua
   return (
     <>
       <PageHeader>
@@ -386,7 +454,7 @@ export function TimelinePage() {
           </Link>
         </p>
       </PageHeader>
-      {shirts.data.length ? <Line shirts={shirts.data} sponsors={sponsors} owner={id} /> : <EmptyState>{t('timeline.empty')}</EmptyState>}
+      {shirts.data.length || wanted.length ? <Line shirts={shirts.data} wishes={wanted} sponsors={sponsors} owner={id} own={own && !viewAs} /> : <EmptyState>{t('timeline.empty')}</EmptyState>}
     </>
   );
 }

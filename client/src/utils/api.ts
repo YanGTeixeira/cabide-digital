@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, UploadedImage, User,
+  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, UploadedImage, User, Visibility, Wish, WishInput,
 } from '@/types';
 
 import { shrink } from '@/utils/shrink';
@@ -120,6 +120,12 @@ export const createRoom = (input: RoomInput) => post<{ id: string }>('/rooms', i
 export const updateRoom = (id: string, input: RoomInput) => put<{ id: string }>(`/rooms/${id}`, input);
 export const saveStory = (room: string, shirt: string, { text, story, media }: StoryInput) =>
   put<{ id: string }>(`/rooms/${room}/items/${shirt}`, { text, story, media: media.map(({ kind, url, caption }) => ({ kind, url, caption })) });
+/** `visibility` só vem para o dono. */
+export const fetchWishes = (userId: string) => get<{ wishes: Wish[]; visibility: Visibility | null }>(`/users/${userId}/wishes`);
+export const createWish = (input: WishInput) => post<{ wish: Wish }>('/wishes', input);
+export const updateWish = (id: string, input: WishInput) => put<{ wish: Wish }>(`/wishes/${id}`, input);
+export const setWishVisibility = (visibility: Visibility) => put<{ visibility: Visibility }>('/wishes/visibility', { visibility });
+export const deleteWish = (id: string) => del(`/wishes/${id}`);
 export const fetchSponsors = (userId: string) => get<{ sponsors: SponsorCard[] }>(`/users/${userId}/sponsors`);
 export const fetchSponsor = (userId: string, slug: string) => get<{ sponsor: Sponsor; owner: Person; shirts: ShirtSummary[] }>(`/users/${userId}/sponsors/${encodeURIComponent(slug)}`);
 export const saveSponsor = (slug: string, { name, text, story, media }: { name: string } & Partial<StoryInput>) =>

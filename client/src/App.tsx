@@ -28,6 +28,7 @@ const ShirtPage = lazy(() => import('@/pages/ShirtPage').then((m) => ({ default:
 const SponsorPage = lazy(() => import('@/pages/SponsorPage').then((m) => ({ default: m.SponsorPage })));
 const SponsorsPage = lazy(() => import('@/pages/SponsorsPage').then((m) => ({ default: m.SponsorsPage })));
 const TimelinePage = lazy(() => import('@/pages/TimelinePage').then((m) => ({ default: m.TimelinePage })));
+const WishesPage = lazy(() => import('@/pages/WishesPage').then((m) => ({ default: m.WishesPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -82,6 +83,7 @@ const router = createBrowserRouter([
       { path: '/perfil/editar', element: <ProfileEditPage /> },
       { path: '/pessoas/:id', element: <ProfilePage /> },
       { path: '/pessoas/:id/linha-do-tempo', element: <TimelinePage /> },
+      { path: '/pessoas/:id/procuradas', element: <WishesPage /> },
       { path: '/pessoas/:id/patrocinadores', element: <SponsorsPage /> },
       { path: '/pessoas/:id/patrocinadores/:slug', element: <SponsorPage /> },
       { path: '/entrar', element: <AfterLogin /> },

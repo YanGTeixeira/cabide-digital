@@ -85,6 +85,9 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
   veem um patrocinador apenas se puderem ver alguma camisa dele.
 - **Linha do tempo:** `client/src/pages/TimelinePage.tsx`, montada no navegador com as camisas que quem olha pode ver,
   um time por vez.
+- **Camisas procuradas:** cada pessoa tem uma lista (`Wish`), fora de `shirts` para não entrar em contagem, 3D nem salas.
+  A privacidade é da lista inteira (`wishVisibility`, em `User`), e o valor máximo só o dono recebe. "Consegui!" abre o
+  cadastro preenchido e tira a camisa da lista depois de salvar.
 - **Imagem para stories:** feita no navegador (`client/src/three/poster.ts` e `client/src/utils/poster.ts`), sem
   passar pelo servidor. O dono sempre tem o botão; visitantes, só se ele liberar (`shareable`) e a camisa for pública.
 - **Vídeo para stories:** para camisas com 3D, também feito no navegador e sem som. `client/src/three/film.ts` é o

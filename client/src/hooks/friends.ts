@@ -9,7 +9,7 @@ export function useSetFriend() {
   return useMutation({
     mutationFn: ({ id, friend }: { id: string; friend: boolean }) => (friend ? api.addFriend(id) : api.removeFriend(id)),
     // a amizade muda o que cada um enxerga
-    onSuccess: () => Promise.all([['friends'], ['user'], ['userShirts'], ['sponsors'], ['feed']].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+    onSuccess: () => Promise.all([['friends'], ['user'], ['userShirts'], ['sponsors'], ['wishes'], ['feed']].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
     onError: notifyError,
   });
 }

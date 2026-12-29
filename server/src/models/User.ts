@@ -12,6 +12,7 @@ export interface UserDoc {
   bio: string;
   teams: string;
   avatar: string | null;
+  wishVisibility: 'public' | 'friends' | 'private'; // quem vê a lista de camisas procuradas
   createdAt: Date;
 }
 
@@ -26,6 +27,7 @@ const UserSchema = new Schema<UserDoc>(
     bio: { type: String, default: '' },
     teams: { type: String, default: '' },
     avatar: { type: String, default: null },
+    wishVisibility: { type: String, enum: ['public', 'friends', 'private'], default: 'public' },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );

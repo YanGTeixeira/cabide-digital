@@ -144,6 +144,23 @@ export interface RoomItem {
   media: RoomMedia[];
 }
 export type StoryInput = Pick<RoomItem, 'text' | 'story' | 'media'>;
+/** Camisa que a pessoa procura. */
+export interface Wish {
+  id: string;
+  team: string;
+  year: number | null;
+  type: string;
+  size: string;
+  note: string;
+  /** 1 seria legal, 2 quero, 3 procuro muito. */
+  priority: 1 | 2 | 3;
+  /** Só vem para o dono. */
+  maxPrice: number | null;
+  photo: string | null;
+  thumb: string | null;
+}
+export type WishInput = Omit<Wish, 'id' | 'thumb'>;
+
 /** Um patrocinador no museu de alguém; `years` e `shirts` vêm das camisas que quem olha pode ver. */
 export interface SponsorCard {
   slug: string;
