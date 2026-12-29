@@ -302,7 +302,7 @@ export interface Team {
   coaches: History[];
   facts: History[];
   /** Só os que têm súmula. */
-  matches: (Match & { text: string })[];
+  matches: (Match & { phase: string; text: string })[];
   makers: TeamMark[];
   sponsors: TeamMark[];
   collectors: number;

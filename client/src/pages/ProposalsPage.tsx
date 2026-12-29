@@ -10,7 +10,7 @@ import { useTitle } from '@/hooks/useTitle';
 import { Button, EmptyState, ErrorState, Field, Input, Loading, PageHeader } from '@/components/ui';
 import { Source } from '@/components/ClubStory';
 import { matchTitle } from '@/components/MatchLine';
-import { MatchSheet, Scoreboard } from '@/components/MatchSheet';
+import { MatchSheet, Scoreboard, useSheetChanges } from '@/components/MatchSheet';
 import { useWhen } from '@/hooks/useWhen';
 
 const List = styled.section`
@@ -105,6 +105,7 @@ function Waiting({ item }: { item: Proposal }) {
   const [saying, setSaying] = useState(false);
   const [reason, setReason] = useState('');
   const busy = approve.isPending || refuse.isPending;
+  const changes = useSheetChanges();
   return (
     <article>
       <p className="quiet" style={{ marginTop: 0 }}>
@@ -116,10 +117,13 @@ function Waiting({ item }: { item: Proposal }) {
         {item.author && `, ${t('history.by', { name: item.author.name })}`}
       </p>
       {item.played && item.sheet && item.sheetBefore ? (
-        <div className="compare">
-          <SheetContent match={item.played} sheet={item.sheetBefore} label={t('history.now')} />
-          <SheetContent match={item.played} sheet={item.sheet} label={t('history.after')} />
-        </div>
+        <>
+          <p>{t('sheet.changes', { list: changes(item.played, item.sheetBefore, item.sheet).join(', ') || t('sheet.noChanges') })}</p>
+          <div className="compare">
+            <SheetContent match={item.played} sheet={item.sheetBefore} label={t('history.now')} />
+            <SheetContent match={item.played} sheet={item.sheet} label={t('history.after')} />
+          </div>
+        </>
       ) : item.before ? (
         <div className="compare">
           <Content item={item.before} label={t('history.now')} />

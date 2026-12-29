@@ -281,7 +281,7 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
                     <Link to={`/jogos/${h.id}`}>
                       <b>{matchTitle(h)}</b>
                     </Link>
-                    {h.competition && <p>{h.competition}</p>}
+                    {(h.competition || h.phase) && <p>{[h.competition, h.phase].filter(Boolean).join(', ')}</p>}
                   </div>
                 </li>
               ) : (

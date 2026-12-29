@@ -1,13 +1,14 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import type { Lineup, Match, MatchMoment, MatchSide, Sheet, Side } from '@/types';
+import type { Goal, Lineup, Match, MatchMoment, MatchSide, Sheet, Side } from '@/types';
 import * as api from '@/utils/api';
 import { slug } from '@/utils/format';
 import { useT } from '@/contexts/LocaleContext';
 import { SourceText } from '@/components/ClubStory';
 
 const SIDES: Side[] = ['home', 'away'];
+const OTHER = { home: 'away', away: 'home' } as const;
 const START = { first: 0, second: 45, extra1: 90, extra2: 105 };
 
 /** Do primeiro ao último lance; o que não tem hora fica no fim, na ordem em que foi contado. */
@@ -20,20 +21,35 @@ export function inOrder<T extends MatchMoment>(rows: T[]): T[] {
   return [...rows].sort((a, b) => at(a) - at(b));
 }
 
-/** "36' do 2º tempo", "90+6'", "2º tempo" ou nada. */
+/** Quem fez mais de um aparece uma vez só; gol contra não se mistura. */
+function scorers(goals: Goal[]): Goal[][] {
+  const map = new Map<string, Goal[]>();
+  for (const g of goals) {
+    const key = `${g.kind === 'own'}|${slug(g.name)}`;
+    map.set(key, [...(map.get(key) ?? []), g]);
+  }
+  return [...map.values()];
+}
+
+/** "36' do 2º tempo", "90+6'", "no 2º tempo" ou nada. */
 export function useMinute() {
   const { t } = useT();
   return ({ minute, added, period }: MatchMoment) => {
-    const time = minute === null ? '' : `${minute}${added ? `+${added}` : ''}'`;
-    return [time, period && t(`sheet.period.${period}`)].filter(Boolean).join(' ');
+    if (minute === null) return period ? t(`sheet.during.${period}`) : '';
+    return [`${minute}${added ? `+${added}` : ''}'`, period && t(`sheet.period.${period}`)].filter(Boolean).join(' ');
   };
 }
 
+/** O placar cresce com o espaço que tem, e não com a tela: nas propostas, dois ficam lado a lado. */
+const Fit = styled.div`
+  container-type: inline-size;
+  width: 100%;
+`;
 const Board = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px clamp(12px, 4vw, 40px);
+  gap: 8px clamp(12px, 4cqw, 40px);
   width: 100%;
 
   .team {
@@ -42,19 +58,19 @@ const Board = styled.div`
     align-content: start;
     gap: 10px;
     overflow-wrap: anywhere;
-    font-size: clamp(1rem, 3.4vw, 1.75rem);
+    font-size: clamp(1rem, 3.4cqw, 1.75rem);
     font-weight: 800;
     letter-spacing: -0.02em;
     line-height: 1.1;
     text-align: center;
   }
   .team img {
-    height: clamp(56px, 13vw, 112px);
+    height: clamp(56px, 13cqw, 112px);
     max-width: 100%;
     object-fit: contain;
   }
   .score {
-    font-size: clamp(2.25rem, 10vw, 5rem);
+    font-size: clamp(2.25rem, 10cqw, 5rem);
     font-weight: 850;
     letter-spacing: -0.04em;
     line-height: 1;
@@ -114,7 +130,7 @@ export function Scoreboard({ match, sheet, pages = {} }: { match: Match; sheet: 
     const page = pages[side];
     return (
       <div className="team">
-        {page?.crest ? <img src={api.mediaUrl(page.crest)} alt="" /> : crests && <span aria-hidden style={{ height: 'clamp(56px, 13vw, 112px)' }} />}
+        {page?.crest ? <img src={api.mediaUrl(page.crest)} alt="" /> : crests && <span aria-hidden style={{ height: 'clamp(56px, 13cqw, 112px)' }} />}
         {page?.hasPage ? <Link to={`/times/${page.slug}`}>{match[side]}</Link> : <span>{match[side]}</span>}
       </div>
     );
@@ -124,25 +140,35 @@ export function Scoreboard({ match, sheet, pages = {} }: { match: Match; sheet: 
     sheet?.extraHome != null && t('sheet.inExtra', { home: sheet.extraHome, away: sheet.extraAway! }),
   ].filter(Boolean);
   return (
-    <Board>
-      {team('home')}
-      <div className="score">{match.homeScore === null ? 'x' : `${match.homeScore} x ${match.awayScore}`}</div>
-      {team('away')}
-      {extra.length > 0 && <p className="extra">{extra.join(', ')}</p>}
-      {goals.length > 0 &&
-        SIDES.map((side) => (
-          <ul key={side} aria-label={t('sheet.goalsOf', { team: match[side] })}>
-            {goals
-              .filter((g) => g.side === side)
-              .map((g, i) => (
-                <li key={i}>
-                  <Player name={g.name} page={g.kind === 'own' ? pages[side === 'home' ? 'away' : 'home'] : pages[side]} />{' '}
-                  <span>{[minute(g), g.kind !== 'goal' && t(`sheet.goal.${g.kind}`).toLowerCase()].filter(Boolean).join(', ')}</span>
-                </li>
-              ))}
-          </ul>
-        ))}
-    </Board>
+    <Fit>
+      <Board>
+        {team('home')}
+        <div className="score">{match.homeScore === null ? 'x' : `${match.homeScore} x ${match.awayScore}`}</div>
+        {team('away')}
+        {extra.length > 0 && <p className="extra">{extra.join(', ')}</p>}
+        {goals.length > 0 &&
+          SIDES.map((side) => (
+            <ul key={side} aria-label={t('sheet.goalsOf', { team: match[side] })}>
+              {scorers(goals.filter((g) => g.side === side)).map((list) => {
+                const [{ name, kind }] = list;
+                const times = new Map<string, number>();
+                for (const g of list) {
+                  const time = [minute(g), g.kind === 'penalty' && `(${t('sheet.goal.penalty').toLowerCase()})`].filter(Boolean).join(' ');
+                  times.set(time, (times.get(time) ?? 0) + 1);
+                }
+                // sem os minutos, vale quantos foram: "2 no 1º tempo", "5 gols"
+                const told = [...times].map(([time, n]) => (n > 1 ? (time ? `${n} ${time}` : t('sheet.nGoals', { n })) : time));
+                return (
+                  <li key={`${kind}${name}`}>
+                    <Player name={name} page={pages[kind === 'own' ? OTHER[side] : side]} />{' '}
+                    <span>{[...told, kind === 'own' && t('sheet.goal.own').toLowerCase()].filter(Boolean).join(', ')}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+      </Board>
+    </Fit>
   );
 }
 
@@ -163,7 +189,7 @@ const Body = styled.div`
   }
   .facts {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 145px), 1fr));
     gap: 18px 32px;
     margin: 0 0 40px;
   }
@@ -302,6 +328,37 @@ function Team({ side, name, lineup, sheet, page }: { side: Side; name: string; l
       )}
     </section>
   );
+}
+
+const PARTS = [
+  ['phase', 'phase'],
+  ['time', 'time'],
+  ['crowd', 'crowd'],
+  ['paid', 'paid'],
+  ['gate', 'gate'],
+  ['referee', 'referee'],
+  ['assistants', 'assistants'],
+  ['extraHome', 'extraScore'],
+  ['extraAway', 'extraScore'],
+  ['penHome', 'penScore'],
+  ['penAway', 'penScore'],
+  ['goals', 'goals'],
+  ['cards', 'cards'],
+  ['subs', 'subs'],
+  ['text', 'text'],
+] as const;
+// a lista também fixa a ordem dos campos, que muda conforme de onde a súmula veio
+const FIELDS = ['side', 'minute', 'added', 'period', 'name', 'kind', 'color', 'out', 'in', 'coach', 'players', 'number', 'bench', 'captain'];
+/** O que é diferente entre duas súmulas, para quem confere não ter de comparar linha por linha. */
+export function useSheetChanges() {
+  const { t } = useT();
+  return (match: Match, before: Sheet, after: Sheet) => {
+    const changed = (key: keyof Sheet) => JSON.stringify(before[key], FIELDS) !== JSON.stringify(after[key], FIELDS);
+    const labels = [...SIDES.filter(changed).map((side) => t('sheet.lineupOf', { team: match[side] })), ...PARTS.filter(([key]) => changed(key)).map(([, label]) => t(`sheet.${label}`))];
+    if (changed('source')) labels.push(t('history.source'));
+    if (changed('photo')) labels.push(t('history.photo'));
+    return [...new Set(labels)];
+  };
 }
 
 /** A súmula: o texto, os dados da partida e as escalações. Mostra só o que alguém contou. */

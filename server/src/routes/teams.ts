@@ -89,7 +89,7 @@ teamsRouter.get('/:slug', async (req, res) => {
     stadiums: of('stadium'),
     coaches: of('coach'),
     facts: of('fact'),
-    matches: matches.map((m) => ({ ...toMatch(m, req.userId), text: m.sheet!.text })),
+    matches: matches.map((m) => ({ ...toMatch(m, req.userId), phase: m.sheet!.phase, text: m.sheet!.text })),
     makers: marks((s) => s.maker || ''),
     sponsors: marks((s) => s.sponsors || ''),
     collectors: new Set(shirts.map((s) => String(s.owner))).size,

@@ -119,7 +119,7 @@ export function MatchPage() {
           <ShirtRail shirts={shirts} />
         </section>
       ) : (
-        <EmptyState>{t('matches.noShirts')}</EmptyState>
+        !sheet && <EmptyState>{t('matches.noShirts')}</EmptyState>
       )}
     </>
   );
