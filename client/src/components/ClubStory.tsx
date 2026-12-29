@@ -1,0 +1,337 @@
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import styled from 'styled-components';
+import type { FactTopic, History, HistoryKind, Team } from '@/types';
+import * as api from '@/utils/api';
+import { slug } from '@/utils/format';
+import { useT } from '@/contexts/LocaleContext';
+import { useWhen } from '@/hooks/useWhen';
+
+export const TOPICS: FactTopic[] = ['fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival'];
+type Open = (h: History) => void;
+
+/** O texto que abre a história. */
+const Tap = styled.button`
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    text-decoration: underline;
+  }
+`;
+const Section = styled.section`
+  margin-top: 56px;
+  scroll-margin-top: 80px;
+
+  > h2 {
+    margin-bottom: 20px;
+  }
+`;
+const File = styled.dl`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 20px 32px;
+  margin: 40px 0 0;
+
+  dt {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+  dd {
+    margin: 2px 0 0;
+    font-size: var(--text-md);
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  @media (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px 16px;
+  }
+`;
+const Decades = styled.ol`
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 12px 32px;
+    padding: 24px 0 28px;
+    border-top: 2px solid var(--ink);
+  }
+  h3 {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 850;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  ul {
+    display: grid;
+    gap: 14px;
+    max-width: 68ch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  ul li {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 0 12px;
+  }
+  li > span {
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  b {
+    font-weight: 700;
+  }
+  .won {
+    display: block;
+  }
+  .won span {
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  p {
+    margin: 4px 0 0;
+    color: var(--ink-2);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+  img {
+    display: block;
+    height: 76px;
+    margin-top: 8px;
+    object-fit: contain;
+  }
+  @media (max-width: 720px) {
+    > li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+  }
+`;
+const Cards = styled.ul`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 32px 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    margin-bottom: 12px;
+    border-radius: var(--radius-photo);
+    object-fit: cover;
+  }
+  b {
+    font-size: var(--text-lg);
+    font-weight: 750;
+    line-height: 1.2;
+  }
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  p {
+    margin: 8px 0 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+`;
+const Chips = styled.ul`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  a {
+    display: inline-block;
+    padding: 8px 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+`;
+
+/** A fonte, com o endereço clicável quando há um. */
+export function Source({ item }: { item: History }) {
+  const { t } = useT();
+  return (
+    <>
+      {t('crests.sourceValue', { source: item.source })
+        .split(/(https?:\/\/[^\s,;()]+)/)
+        .map((part, i) => {
+          if (i % 2 === 0) return part;
+          const host = part.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+          return (
+            <a key={i} href={part} target="_blank" rel="noreferrer nofollow">
+              <u>{host}</u>
+            </a>
+          );
+        })}
+    </>
+  );
+}
+
+export function ClubFile({ facts, onOpen }: { facts: History[]; onOpen: Open }) {
+  const { t } = useT();
+  if (!facts.length) return null;
+  return (
+    <File aria-label={t('team.file')}>
+      {TOPICS.map((topic) => {
+        const mine = facts.filter((f) => f.topic === topic);
+        return (
+          mine.length > 0 && (
+            <div key={topic}>
+              <dt>{t(`history.topic.${topic}`)}</dt>
+              {mine.map((f) => (
+                <dd key={f.id}>
+                  <Tap onClick={() => onOpen(f)}>{f.name}</Tap>
+                </dd>
+              ))}
+            </div>
+          )
+        );
+      })}
+    </File>
+  );
+}
+
+/** As taças que entram na linha do tempo; as municipais e amistosas ficam só na sala. */
+const BIG = ['national', 'regional', 'state'];
+
+export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
+  const { t } = useT();
+  const decades = useMemo(() => {
+    const map = new Map<number, { won: Map<string, History[]>; events: History[] }>();
+    const at = (h: History) => {
+      const key = Math.floor(h.year! / 10) * 10;
+      if (!map.has(key)) map.set(key, { won: new Map(), events: [] });
+      return map.get(key)!;
+    };
+    for (const h of team.trophies) {
+      if (!BIG.includes(h.level!)) continue;
+      const { won } = at(h);
+      won.set(slug(h.name), [...(won.get(slug(h.name)) ?? []), h]);
+    }
+    for (const h of [...team.facts, ...team.stadiums, ...team.crests, ...team.moments]) if (h.year) at(h).events.push(h);
+    for (const { events } of map.values()) events.sort((a, b) => Number(b.decade) - Number(a.decade) || a.year! - b.year!);
+    return [...map].sort(([a], [b]) => a - b);
+  }, [team]);
+  // só taça já está contada na sala de troféus
+  if (!decades.some(([, d]) => d.events.length)) return null;
+  const title = (h: History) => (h.kind === 'fact' ? t('history.topic.founded') : h.kind === 'crest' ? t('team.timelineCrest') : h.kind === 'stadium' ? t('team.timelineStadium', { name: h.name }) : h.name);
+  return (
+    <Section id="tempo">
+      <h2>{t('team.timeline')}</h2>
+      <Decades>
+        {decades.map(([decade, { won, events }]) => (
+          <li key={decade}>
+            <h3>{t('crests.decade', { year: decade })}</h3>
+            <ul>
+              {[...won.values()].map((list) => (
+                <li key={list[0].id} className="won">
+                  <b>{list[0].name}</b>{' '}
+                  <span>
+                    {list.map((h, i) => (
+                      <span key={h.id}>
+                        {i > 0 && ', '}
+                        <Tap onClick={() => onOpen(h)}>{h.year}</Tap>
+                      </span>
+                    ))}
+                  </span>
+                </li>
+              ))}
+              {events.map((h) => (
+                <li key={h.id}>
+                  <span>{h.decade ? '' : h.year}</span>
+                  <div>
+                    <Tap onClick={() => onOpen(h)}>
+                      <b>{title(h)}</b>
+                    </Tap>
+                    {(h.kind === 'moment' || h.kind === 'fact') && h.text && <p>{h.text}</p>}
+                    {h.kind !== 'fact' && h.thumb && <img src={api.mediaUrl(h.thumb)} alt="" loading="lazy" />}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </Decades>
+    </Section>
+  );
+}
+
+function CardList({ id, title, list, onOpen }: { id: string; title: string; list: History[]; onOpen: Open }) {
+  const when = useWhen();
+  if (!list.length) return null;
+  return (
+    <Section id={id}>
+      <h2>{title}</h2>
+      <Cards>
+        {list.map((h) => (
+          <li key={h.id}>
+            {h.photo && <img src={api.mediaUrl(h.photo)} alt="" loading="lazy" />}
+            <Tap onClick={() => onOpen(h)}>
+              <b>{h.name}</b>
+            </Tap>
+            <small>{when(h)}</small>
+            {h.text && <p>{h.text}</p>}
+          </li>
+        ))}
+      </Cards>
+    </Section>
+  );
+}
+
+export function Coaches({ coaches, onOpen }: { coaches: History[]; onOpen: Open }) {
+  const { t } = useT();
+  return <CardList id="tecnicos" title={t('team.coaches')} list={coaches} onOpen={onOpen} />;
+}
+export function Stadiums({ stadiums, onOpen }: { stadiums: History[]; onOpen: Open }) {
+  const { t } = useT();
+  return <CardList id="estadios" title={t('team.stadiums')} list={stadiums} onOpen={onOpen} />;
+}
+
+/** O que a página ainda não tem, cada um levando direto para o formulário certo. */
+export function Missing({ team }: { team: Team }) {
+  const { t } = useT();
+  const kinds = ([['moment', team.moments], ['stadium', team.stadiums], ['coach', team.coaches]] as [HistoryKind, History[]][]).filter(([, list]) => !list.length).map(([k]) => ({ key: k, label: t(`history.kind.${k}`), to: `tipo=${k}` }));
+  const topics = TOPICS.filter((k) => !team.facts.some((f) => f.topic === k)).map((k) => ({ key: k, label: t(`history.topic.${k}`), to: `tipo=fact&dado=${k}` }));
+  const all = [...topics, ...kinds];
+  if (!all.length) return null;
+  return (
+    <Section id="falta">
+      <h2>{t('team.missing')}</h2>
+      <Chips>
+        {all.map((m) => (
+          <li key={m.key}>
+            <Link to={`/times/${team.slug}/contar?${m.to}`}>{m.label}</Link>
+          </li>
+        ))}
+      </Chips>
+    </Section>
+  );
+}

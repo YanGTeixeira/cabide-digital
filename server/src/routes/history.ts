@@ -1,6 +1,6 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { HISTORY_KIND, History, TROPHY_LEVEL, toHistory, type HistoryDoc } from '../models/History.js';
+import { FACT_TOPIC, HISTORY_KIND, History, TROPHY_LEVEL, toHistory, type HistoryDoc } from '../models/History.js';
 import { assertFreshImages, attachImages, discardImages } from '../models/Image.js';
 import { User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -16,11 +16,16 @@ async function requireAdmin(req: Request) {
   if (!(await isAdmin(req))) throw new HttpError(403, 'forbidden', 'Só quem administra o site pode fazer isso.');
 }
 
+/** Destes pode haver vários; dos outros dados da ficha, um só. */
+const MANY = ['nickname', 'rival'];
+const STAYS = ['idol', 'coach', 'stadium'];
+
 const year = z.number().int().min(1860, 'Ano inválido.').max(2100, 'Ano inválido.').nullable().default(null);
 const Body = z
   .object({
     kind: z.enum(HISTORY_KIND),
     team: text(80).refine((v) => slug(v), 'Informe o time.'),
+    topic: z.enum(FACT_TOPIC).nullable().default(null),
     name: text(80).default(''),
     year,
     until: year,
@@ -35,7 +40,8 @@ const Body = z
   .superRefine((v, ctx) => {
     const wrong = (message: string) => ctx.addIssue({ code: 'custom', message });
     if (v.kind !== 'crest' && !slug(v.name)) wrong('Informe o nome.');
-    if (v.kind !== 'idol' && !v.year) wrong('Informe o ano.');
+    if (v.kind === 'fact' && !v.topic) wrong('Escolha qual dado é.');
+    if ((['trophy', 'crest', 'moment'].includes(v.kind) || v.topic === 'founded') && !v.year) wrong('Informe o ano.');
     if (v.kind === 'trophy' && !v.level) wrong('Informe o tipo de competição.');
     if (v.kind === 'crest' && !v.photo) wrong('Coloque a imagem do escudo.');
     if (v.until && (!v.year || v.until < v.year)) wrong('Confira os anos.');
@@ -44,7 +50,9 @@ const Body = z
   .transform((v) => ({
     ...v,
     name: v.kind === 'crest' ? '' : v.name,
-    until: v.kind === 'idol' ? v.until : null,
+    topic: v.kind === 'fact' ? v.topic : null,
+    year: v.kind === 'fact' && v.topic !== 'founded' ? null : v.year,
+    until: STAYS.includes(v.kind) ? v.until : null,
     number: v.kind === 'idol' ? v.number : '',
     decade: v.kind === 'crest' && v.decade,
     level: v.kind === 'trophy' ? v.level : null,
@@ -55,8 +63,8 @@ async function approve(id: unknown) {
   const doc = await History.findOneAndUpdate({ _id: id as string, status: 'pending' }, { status: 'approved', reason: '' }, { returnDocument: 'after' });
   if (!doc) throw notFound('Essa proposta já foi respondida.');
   if (!doc.replaces) return doc;
-  const { team, slug: key, name, year, until, decade, level, number, text, source, photo } = doc;
-  const old = await History.findOneAndUpdate({ _id: doc.replaces, status: 'approved' }, { team, slug: key, name, year, until, decade, level, number, text, source, photo });
+  const { team, slug: key, topic, name, year, until, decade, level, number, text, source, photo } = doc;
+  const old = await History.findOneAndUpdate({ _id: doc.replaces, status: 'approved' }, { team, slug: key, topic, name, year, until, decade, level, number, text, source, photo });
   // a original foi apagada nesse meio tempo: a correção entra no lugar dela
   if (!old) return doc.set({ replaces: null }).save();
   await doc.deleteOne();
@@ -81,8 +89,10 @@ historyRouter.post('/', async (req, res) => {
   if (!admin && (await History.countDocuments({ author: req.userId, status: 'pending' })) >= MAX_PENDING) throw badRequest(`Você já tem ${MAX_PENDING} propostas esperando resposta.`);
   const key = slug(data.team);
   if (data.kind !== 'crest') {
-    const same = await History.find({ slug: key, kind: data.kind, status: 'approved', ...(data.kind === 'trophy' && { year: data.year }), _id: { $ne: old?._id } }, 'name').lean();
-    if (same.some((s) => slug(s.name) === slug(data.name))) throw badRequest('Isso já está na página do time. Abra e use "Corrigir".', 'duplicate');
+    const when = ['trophy', 'moment'].includes(data.kind) && { year: data.year };
+    const same = await History.find({ slug: key, kind: data.kind, status: 'approved', topic: data.topic, ...when, _id: { $ne: old?._id } }, 'name').lean();
+    const single = data.topic && !MANY.includes(data.topic);
+    if (same.some((s) => single || slug(s.name) === slug(data.name))) throw badRequest('Isso já está na página do time. Abra e use "Corrigir".', 'duplicate');
   }
   const added = data.photo && data.photo !== old?.photo ? [data.photo] : [];
   await assertFreshImages(req.userId, added);

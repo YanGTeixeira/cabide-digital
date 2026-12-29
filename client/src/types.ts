@@ -165,15 +165,18 @@ export interface Wish {
 }
 export type WishInput = Omit<Wish, 'id' | 'thumb'>;
 
-export type HistoryKind = 'trophy' | 'idol' | 'crest';
+export type HistoryKind = 'trophy' | 'idol' | 'crest' | 'moment' | 'stadium' | 'coach' | 'fact';
+export type FactTopic = 'fullname' | 'founded' | 'city' | 'colors' | 'nickname' | 'mascot' | 'anthem' | 'rival';
 export type TrophyLevel = 'national' | 'regional' | 'state' | 'city' | 'friendly';
-/** Um pedaço da história de um time: taça, ídolo ou escudo. */
+/** Um pedaço da história de um time: taça, ídolo, escudo, momento, estádio, técnico ou dado da ficha. */
 export interface History {
   id: string;
   kind: HistoryKind;
   team: string;
   slug: string;
-  /** Competição ou ídolo; vazio no escudo. */
+  /** Qual dado da ficha; o valor vai no nome. */
+  topic: FactTopic | null;
+  /** Competição, ídolo, estádio, técnico, o que aconteceu; vazio no escudo. */
   name: string;
   year: number | null;
   until: number | null;
@@ -212,6 +215,10 @@ export interface Team {
   trophies: History[];
   idols: History[];
   crests: History[];
+  moments: History[];
+  stadiums: History[];
+  coaches: History[];
+  facts: History[];
   makers: TeamMark[];
   sponsors: TeamMark[];
   collectors: number;
