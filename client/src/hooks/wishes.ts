@@ -5,6 +5,9 @@ import { useFeedback } from '@/contexts/FeedbackContext';
 
 export const useWishes = (owner: string, enabled = true) => useQuery({ queryKey: ['wishes', owner], queryFn: () => api.fetchWishes(owner), enabled });
 
+/** Quem tem o que eu procuro. */
+export const useWishMatches = (enabled: boolean) => useQuery({ queryKey: ['wishes', 'matches'], queryFn: api.fetchWishMatches, enabled });
+
 function useWishMutation<T>(mutationFn: (input: T) => Promise<unknown>) {
   const queryClient = useQueryClient();
   const { notifyError } = useFeedback();

@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, History, HistoryInput, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, Proposal, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, Team, TeamCard, UploadedImage, User, Visibility, Wish, WishInput,
+  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, History, HistoryInput, Match, MatchInput, NeckPoint, NeckSides, NextRoom, Person, Proposal, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, Team, TeamCard, UploadedImage, User, Visibility, Wish, WishInput, WishMatch, Notice,
 } from '@/types';
 
 import { shrink } from '@/utils/shrink';
@@ -125,6 +125,7 @@ export const fetchWishes = (userId: string) => get<{ owner: Person; wishes: Wish
 export const createWish = (input: WishInput) => post<{ wish: Wish }>('/wishes', input);
 export const updateWish = (id: string, input: WishInput) => put<{ wish: Wish }>(`/wishes/${id}`, input);
 export const setWishVisibility = (visibility: Visibility) => put<{ visibility: Visibility }>('/wishes/visibility', { visibility });
+export const fetchWishMatches = () => get<{ matches: Record<string, WishMatch> }>('/wishes/matches');
 export const deleteWish = (id: string) => del(`/wishes/${id}`);
 export const fetchTeams = () => get<{ teams: TeamCard[] }>('/teams');
 export const fetchTeam = (slug: string) => get<Team>(`/teams/${encodeURIComponent(slug)}`);
@@ -147,6 +148,9 @@ export const fetchFriends = () => get<{ friends: Person[]; incoming: Person[]; o
 export const addFriend = (id: string) => put<{ relationship: Relationship }>(`/friends/${id}`);
 export const removeFriend = (id: string) => del<{ relationship: Relationship }>(`/friends/${id}`);
 
+export const fetchNotices = () => get<{ notices: Notice[] }>('/notices');
+export const fetchNoticeCount = () => get<{ count: number }>('/notices/unread-count');
+export const readNotices = (until: string) => put<void>('/notices/read', { until });
 export const fetchUnreadCount = () => get<{ count: number }>('/messages/unread-count');
 export const fetchConversations = () => get<{ conversations: Conversation[] }>('/messages/conversations');
 export const fetchThread = (userId: string, before: string | null) =>

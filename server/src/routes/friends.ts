@@ -4,6 +4,7 @@ import { User, toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { byUser, limiter } from '../lib/limits.js';
 import { badRequest, notFound } from '../lib/errors.js';
+import { tellFriend } from '../lib/notices.js';
 
 export const friendsRouter = Router();
 friendsRouter.use(requireAuth);
@@ -36,6 +37,7 @@ friendsRouter.put('/:userId', limiter({ minutes: 60, limit: 100, by: byUser }), 
 
   const pair = pairKey(me, other);
   const accepted = await Friendship.updateOne({ pair, recipient: me }, { accepted: true });
+  if (accepted.modifiedCount) await tellFriend(me, other);
   if (!accepted.matchedCount) {
     await Friendship.updateOne({ pair }, { $setOnInsert: { requester: me, recipient: other } }, { upsert: true });
   }

@@ -4,6 +4,7 @@ import { Friendship } from '../models/Friendship.js';
 import { History } from '../models/History.js';
 import { Image, discardImages } from '../models/Image.js';
 import { Message } from '../models/Message.js';
+import { Notice } from '../models/Notice.js';
 import { Room } from '../models/Room.js';
 import { Shirt } from '../models/Shirt.js';
 import { Sponsor } from '../models/Sponsor.js';
@@ -30,6 +31,7 @@ export async function deleteAccount(userId: string) {
   for (const { _id, n } of left) await Shirt.updateOne({ _id }, { $inc: { commentCount: -n } });
   await Shirt.updateMany({ likedBy: userId }, { $pull: { likedBy: userId } });
   await Friendship.deleteMany({ $or: [{ requester: userId }, { recipient: userId }] });
+  await Notice.deleteMany({ $or: [{ from: userId }, { to: userId }, { shirt: { $in: shirts } }] });
   await Message.deleteMany({ $or: [{ from: userId }, { to: userId }] });
   await discardImages((await Image.find({ owner: userId, url: { $nin: shared } }, 'url').lean()).map((i) => i.url));
   for (const id of shirts) await removeModel3d(id.toString());

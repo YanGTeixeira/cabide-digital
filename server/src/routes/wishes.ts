@@ -4,9 +4,11 @@ import { relationshipFor } from '../models/Friendship.js';
 import { assertFreshImages, attachImages, discardImages } from '../models/Image.js';
 import { SHIRT_VISIBILITY } from '../models/Shirt.js';
 import { User, toPerson } from '../models/User.js';
+import { Notice } from '../models/Notice.js';
 import { Wish, type WishDoc } from '../models/Wish.js';
 import { requireAuth } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
+import { tellWishSaved, whoHas } from '../lib/notices.js';
 import { thumbUrl } from '../lib/storage.js';
 import { text } from '../lib/text.js';
 
@@ -52,6 +54,11 @@ const Fields = z.object({
 });
 const CreateBody = Fields.partial().required({ team: true, type: true });
 
+/** Só para a própria pessoa: quem tem o que ela procura. */
+wishesRouter.get('/matches', async (req, res) => {
+  res.json({ matches: await whoHas(req.userId) });
+});
+
 wishesRouter.put('/visibility', async (req, res) => {
   const { visibility } = z.object({ visibility: z.enum(SHIRT_VISIBILITY) }).parse(req.body);
   await User.updateOne({ _id: req.userId }, { wishVisibility: visibility });
@@ -65,6 +72,7 @@ wishesRouter.post('/', async (req, res) => {
   await assertFreshImages(req.userId, photos);
   const wish = await Wish.create({ ...data, owner: req.userId });
   await attachImages(photos);
+  await tellWishSaved(wish);
   res.status(201).json({ wish: toWish(wish, true) });
 });
 
@@ -76,7 +84,10 @@ wishesRouter.put('/:id', async (req, res) => {
   const changed = data.photo !== undefined && data.photo !== before;
   const added = changed && data.photo ? [data.photo] : [];
   await assertFreshImages(req.userId, added);
-  await wish.set(data).save();
+  wish.set(data);
+  const news = ['team', 'year', 'type'].some((field) => wish.isModified(field));
+  await wish.save();
+  if (news) await tellWishSaved(wish);
   await attachImages(added);
   if (changed && before) await discardImages([before]);
   res.json({ wish: toWish(wish, true) });
@@ -85,6 +96,7 @@ wishesRouter.put('/:id', async (req, res) => {
 wishesRouter.delete('/:id', async (req, res) => {
   const wish = await Wish.findOneAndDelete({ _id: req.params.id, owner: req.userId });
   if (!wish) throw notFound('Essa camisa não está mais na lista.');
+  await Notice.deleteMany({ wish: wish._id });
   if (wish.photo) await discardImages([wish.photo]);
   res.status(204).end();
 });

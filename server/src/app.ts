@@ -14,6 +14,7 @@ import { friendsRouter } from './routes/friends.js';
 import { imagesRouter } from './routes/images.js';
 import { matchesRouter } from './routes/matches.js';
 import { messagesRouter } from './routes/messages.js';
+import { noticesRouter } from './routes/notices.js';
 import { playersRouter } from './routes/players.js';
 import { profileRouter } from './routes/profile.js';
 import { roomsRouter } from './routes/rooms.js';
@@ -65,6 +66,7 @@ export function createApp() {
   app.use('/api/friends', friendsRouter);
   app.use('/api/matches', matchesRouter);
   app.use('/api/messages', messagesRouter);
+  app.use('/api/notices', noticesRouter);
   app.use('/api/players', playersRouter);
 
   if (hasSite()) app.use(siteRouter());

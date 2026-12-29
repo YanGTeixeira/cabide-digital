@@ -164,6 +164,21 @@ export interface Wish {
   thumb: string | null;
 }
 export type WishInput = Omit<Wish, 'id' | 'thumb'>;
+/** Quem tem uma camisa que a pessoa procura. */
+export interface WishMatch {
+  total: number;
+  shirts: { id: string; name: string; thumb: string | null; status: ShirtSummary['status']; owner: Person }[];
+}
+export interface Notice {
+  id: string;
+  kind: 'found' | 'wanted' | 'like' | 'comment' | 'reply' | 'friend';
+  from: Person;
+  shirt: { id: string; name: string; year: number | null; team: string; thumb: string | null; status: ShirtSummary['status']; price: number | null } | null;
+  /** O comentário. */
+  text: string;
+  read: boolean;
+  createdAt: number;
+}
 
 export type HistoryKind = 'trophy' | 'idol' | 'crest';
 export type TrophyLevel = 'national' | 'regional' | 'state' | 'city' | 'friendly';

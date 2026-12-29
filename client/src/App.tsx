@@ -32,6 +32,7 @@ const TeamsPage = lazy(() => import('@/pages/TeamsPage').then((m) => ({ default:
 const TeamPage = lazy(() => import('@/pages/TeamPage').then((m) => ({ default: m.TeamPage })));
 const HistoryFormPage = lazy(() => import('@/pages/HistoryFormPage').then((m) => ({ default: m.HistoryFormPage })));
 const ProposalsPage = lazy(() => import('@/pages/ProposalsPage').then((m) => ({ default: m.ProposalsPage })));
+const NoticesPage = lazy(() => import('@/pages/NoticesPage').then((m) => ({ default: m.NoticesPage })));
 const WishesPage = lazy(() => import('@/pages/WishesPage').then((m) => ({ default: m.WishesPage })));
 
 const queryClient = new QueryClient({
@@ -84,6 +85,7 @@ const router = createBrowserRouter([
       { path: '/times/:slug/contar', element: <HistoryFormPage /> },
       { path: '/historia', element: <ProposalsPage /> },
       { path: '/feed', element: <FeedPage /> },
+      { path: '/avisos', element: <NoticesPage /> },
       { path: '/amigos', element: <FriendsPage /> },
       { path: '/mensagens', element: <MessagesPage /> },
       { path: '/mensagens/:userId', element: <MessagesPage /> },

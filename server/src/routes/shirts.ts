@@ -7,12 +7,14 @@ import {
 import { Match } from '../models/Match.js';
 import { relationshipFor } from '../models/Friendship.js';
 import { Room, roomPhotos } from '../models/Room.js';
+import { Notice } from '../models/Notice.js';
 import { Comment } from '../models/Comment.js';
 import { assertOwnImages, attachImages, discardImages } from '../models/Image.js';
 import { toPerson } from '../models/User.js';
 import { allowGuest, requireAuth } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { optionalDate, text } from '../lib/text.js';
+import { tellLike, tellShirtSaved } from '../lib/notices.js';
 import { canAdjustNeck, model3dEnabled, photosChanged, queueModel3d, readNeck, removeModel3d, saveNeck } from '../lib/model3d.js';
 
 export const shirtsRouter = Router();
@@ -131,6 +133,7 @@ shirtsRouter.post('/', async (req, res) => {
   const shirt = await Shirt.create({ ...data, owner: req.userId });
   await attachImages(images);
   queueModel3d(photosOf(shirt));
+  await tellShirtSaved(shirt);
   res.status(201).json({ shirt: await ownDetail(shirt, req.userId) });
 });
 
@@ -156,7 +159,9 @@ shirtsRouter.put('/:id', async (req, res) => {
   // foto nova, molde novo: o traço da assinatura não cai mais em cima da tinta
   for (const [side, changed] of [['front', old.front !== shirt.front], ['back', old.back !== shirt.back]] as const)
     if (changed) for (const a of shirt.autographs) if (a.spot?.side === side) a.ink = null;
+  const news = ['team', 'year', 'type', 'visibility'].some((field) => shirt.isModified(field));
   await shirt.save();
+  if (news) await tellShirtSaved(shirt);
   await attachImages(added);
   await discardImages(before.filter((u) => !after.includes(u)));
   await photosChanged(old, photosOf(shirt));
@@ -169,6 +174,7 @@ shirtsRouter.delete('/:id', async (req, res) => {
   const hung = (await Room.find({ 'items.shirt': shirt._id }, 'items').lean()).flatMap((r) => r.items.filter((i) => i.shirt.equals(shirt._id)));
   await Promise.all([
     Comment.deleteMany({ shirt: shirt._id }),
+    Notice.deleteMany({ shirt: shirt._id }),
     Room.updateMany({ 'items.shirt': shirt._id }, { $pull: { items: { shirt: shirt._id } } }),
     discardImages([...allImages(shirt), ...roomPhotos(hung)]),
     removeModel3d(shirt.id),
@@ -222,5 +228,6 @@ shirtsRouter.put('/:id/like', async (req, res) => {
     { returnDocument: 'after' }
   );
   if (!shirt) throw notFound('Camisa não encontrada.');
+  if (liked) await tellLike(req.userId, shirt);
   res.json({ likeCount: shirt.likedBy.length, likedByMe: liked });
 });

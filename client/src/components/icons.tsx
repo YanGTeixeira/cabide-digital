@@ -31,6 +31,7 @@ function base(paths: string) {
 }
 
 export const ShirtIcon = base('<path d="M16 4l-4 3-4-3-5 3 2 4h3v10h8V11h3l2-4z"/>');
+export const BellIcon = base('<path d="M6 9.500a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4s2-1.500 2-6.500z"/><path d="M10 19.500a2.200 2.200 0 0 0 4 0"/>');
 export const UserIcon = base('<circle cx="12" cy="8" r="3.4"/><path d="M5 20c1.2-4 4-6 7-6s5.8 2 7 6"/>');
 export const LayersIcon = base('<path d="M12 3 3 8l9 5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/>');
 export const SearchIcon = base('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>');

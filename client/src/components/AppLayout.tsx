@@ -8,7 +8,7 @@ import { useAuth, useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { Avatar, ButtonLink, Loading } from '@/components/ui';
 import { ViewAsBar } from '@/components/ViewAsBar';
-import { BuildingIcon, ChatIcon, HangerIcon, LayersIcon, LogOutIcon, PlusIcon, ShirtIcon, UserIcon, UsersIcon, ShieldIcon } from '@/components/icons';
+import { BellIcon, BuildingIcon, ChatIcon, HangerIcon, LayersIcon, LogOutIcon, PlusIcon, ShirtIcon, UserIcon, UsersIcon, ShieldIcon } from '@/components/icons';
 
 const Bar = styled.header`
   position: sticky;
@@ -119,6 +119,28 @@ const AddLink = styled(ButtonLink)`
     span {
       display: none;
     }
+  }
+`;
+const Bell = styled(NavLink)`
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--ink-2);
+
+  &:hover {
+    background: var(--surface-2);
+  }
+  &.active {
+    color: var(--accent-text);
+  }
+  ${Badge} {
+    position: absolute;
+    top: 1px;
+    left: 22px;
   }
 `;
 const Account = styled.div`
@@ -247,6 +269,7 @@ function AccountMenu() {
 export function AppLayout() {
   const { t } = useT();
   const unread = useQuery({ queryKey: ['unread'], queryFn: api.fetchUnreadCount, refetchInterval: 15_000 });
+  const notices = useQuery({ queryKey: ['noticeCount'], queryFn: api.fetchNoticeCount, refetchInterval: 30_000 });
   const friends = useQuery({ queryKey: ['friends'], queryFn: api.fetchFriends, refetchInterval: 60_000 });
   const proposals = useQuery({ queryKey: ['proposals'], queryFn: api.fetchProposals, enabled: useUser().admin, refetchInterval: 60_000 });
   const tabs = [
@@ -278,6 +301,10 @@ export function AppLayout() {
             <PlusIcon size={18} />
             <span>{t('nav.addShirt')}</span>
           </AddLink>
+          <Bell to="/avisos" aria-label={notices.data?.count ? t('notices.new', { count: notices.data.count }) : t('notices.title')}>
+            <BellIcon size={22} />
+            {!!notices.data?.count && <Badge>{notices.data.count > 99 ? '99+' : notices.data.count}</Badge>}
+          </Bell>
           <AccountMenu />
         </div>
       </Bar>

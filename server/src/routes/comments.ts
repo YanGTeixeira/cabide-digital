@@ -8,6 +8,7 @@ import { toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { byUser, limiter } from '../lib/limits.js';
 import { notFound } from '../lib/errors.js';
+import { tellComment } from '../lib/notices.js';
 
 export const commentsRouter = Router({ mergeParams: true });
 commentsRouter.use(requireAuth);
@@ -46,6 +47,7 @@ commentsRouter.post('/', limiter({ minutes: 10, limit: 60, by: byUser }), async 
   const shirt = await findVisibleShirt(shirtId, req);
   const comment = await Comment.create({ shirt: shirtId, author: req.userId, text });
   await Shirt.updateOne({ _id: shirtId }, { $inc: { commentCount: 1 } });
+  await tellComment(req.userId, shirt, comment._id);
   await comment.populate('author', 'name avatar');
   res.status(201).json({ comment: serialize(comment, req.userId, shirt.owner.toString()) });
 });

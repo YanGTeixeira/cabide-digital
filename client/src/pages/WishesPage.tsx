@@ -9,11 +9,12 @@ import { useT } from '@/contexts/LocaleContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
 import { useMyShirts } from '@/hooks/shirts';
 import { useTitle } from '@/hooks/useTitle';
-import { useDeleteWish, useWishes, useWishVisibility } from '@/hooks/wishes';
+import { useDeleteWish, useWishes, useWishMatches, useWishVisibility } from '@/hooks/wishes';
 import { Button, ButtonLink, EmptyState, ErrorState, IconButton, Loading, PageHeader, Select } from '@/components/ui';
 import { EditIcon, TrashIcon } from '@/components/icons';
 import { Closed } from '@/components/Closed';
 import { WishForm } from '@/components/WishForm';
+import { WishOwners } from '@/components/WishOwners';
 import { useWishName, WishTile } from '@/components/WishTile';
 
 const Bar = styled.div`
@@ -70,6 +71,7 @@ export function WishesPage() {
   const own = id === me?.id && !viewAs;
   const query = useWishes(id);
   const shirts = useMyShirts(own); // o formulário já abre com o time de sempre
+  const matches = useWishMatches(own);
   const remove = useDeleteWish();
   const visibility = useWishVisibility();
   // a linha do tempo manda pra cá com o time e o ano escolhidos
@@ -148,6 +150,7 @@ export function WishesPage() {
           {wishes.map((w) => (
             <li key={w.id}>
               <WishTile wish={w}>
+                {own && matches.data && <WishOwners match={matches.data.matches[w.id]} />}
                 {own ? (
                   <div className="actions">
                     <ButtonLink to={`/camisas/nova?desejo=${w.id}`}>{t('wishes.got')}</ButtonLink>
