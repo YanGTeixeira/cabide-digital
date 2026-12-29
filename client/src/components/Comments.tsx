@@ -5,8 +5,10 @@ import styled from 'styled-components';
 import * as api from '@/utils/api';
 import { timeAgo } from '@/utils/format';
 import { useFeedback } from '@/contexts/FeedbackContext';
+import { useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { Avatar, Button, ErrorState, IconButton, Input } from '@/components/ui';
+import { ReportButton } from '@/components/ReportButton';
 import { TrashIcon } from '@/components/icons';
 
 const List = styled.ul`
@@ -23,6 +25,10 @@ const List = styled.ul`
   }
   p {
     overflow-wrap: anywhere;
+  }
+  .tools {
+    display: flex;
+    color: var(--ink-2);
   }
   a {
     font-weight: 650;
@@ -51,6 +57,7 @@ export function Comments({ on = 'shirts', id, quiet }: { on?: api.Target; id: st
   const { t, locale } = useT();
   const { confirm, notifyError } = useFeedback();
   const queryClient = useQueryClient();
+  const me = useUser().id;
   const [text, setText] = useState('');
   const query = useComments(on, id);
 
@@ -91,11 +98,14 @@ export function Comments({ on = 'shirts', id, quiet }: { on?: api.Target; id: st
                 <time dateTime={new Date(c.createdAt).toISOString()}>{timeAgo(c.createdAt, locale)}</time>
                 <p>{c.text}</p>
               </div>
-              {c.canDelete && (
-                <IconButton onClick={() => handleRemove(c.id)} aria-label={t('common.delete')}>
-                  <TrashIcon size={17} />
-                </IconButton>
-              )}
+              <span className="tools">
+                {c.author.id && c.author.id !== me && <ReportButton icon kind="comment" target={c.id} />}
+                {c.canDelete && (
+                  <IconButton onClick={() => handleRemove(c.id)} aria-label={t('common.delete')}>
+                    <TrashIcon size={17} />
+                  </IconButton>
+                )}
+              </span>
             </li>
           ))}
         </List>

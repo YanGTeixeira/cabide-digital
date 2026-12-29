@@ -46,6 +46,7 @@ export const CalendarIcon = base('<rect x="3" y="4" width="18" height="18" rx="2
 export const BarsIcon = base('<path d="M4 21V9M12 21V3M20 21v-7"/>');
 export const StarIcon = base('<path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8-5.1-4.7 6.9-.8z"/>');
 export const CheckIcon = base('<path d="M20 6 9 17l-5-5"/>');
+export const FlagIcon = base('<path d="M5 21V4M5 4h12l-2.500 4L17 12H5"/>');
 export const LockIcon = base('<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>');
 export const BoxIcon = base('<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>');
 export const ArchiveIcon = base('<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 13h4"/>');

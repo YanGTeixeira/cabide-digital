@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { User, toPerson, toPublicUser } from '../models/User.js';
 import { SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
+import { Block, blockedIdsOf, isBlocked } from '../models/Block.js';
 import { Friendship, friendIdsOf, relationshipFor } from '../models/Friendship.js';
 import { Post } from '../models/Post.js';
 import { toPosts } from '../lib/posts.js';
@@ -32,7 +33,7 @@ usersRouter.get('/', async (req, res) => {
     return;
   }
   const pattern = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const users = await User.find({ _id: { $ne: req.userId }, name: { $regex: pattern, $options: 'i' } }, 'name avatar')
+  const users = await User.find({ _id: { $nin: [req.userId, ...(await blockedIdsOf(req.userId))] }, name: { $regex: pattern, $options: 'i' } }, 'name avatar')
     .limit(20)
     .lean();
   res.json({ users: users.map(toPerson) });
@@ -76,9 +77,11 @@ usersRouter.get('/suggestions', async (req, res) => {
 
 usersRouter.get('/:id', async (req, res) => {
   const user = await User.findById(req.params.id).lean();
-  if (!user) throw notFound('Usuário não encontrado.');
+  // quem foi bloqueado não encontra a pessoa; quem bloqueou ainda abre, para poder desfazer
+  if (!user || (await Block.exists({ by: user._id, who: req.userId }))) throw notFound('Usuário não encontrado.');
   res.json({
     user: toPublicUser(user),
+    blocked: await isBlocked(req.userId, user._id.toString()),
     relationship: await relationshipFor(req, user._id.toString()),
     reputation: await reputationOf(user._id.toString()),
     counts: { posts: await Post.countDocuments({ $and: [{ owner: user._id }, await visibleTo(req)] }), friends: (await friendIdsOf(user._id.toString())).length },

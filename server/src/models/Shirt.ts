@@ -2,6 +2,7 @@ import { Schema, model, Types, type QueryFilter } from 'mongoose';
 import { canAdjustNeck, model3dStatus, type Photos } from '../lib/model3d.js';
 import { hasModel3d, model3dVersion, thumbUrl } from '../lib/storage.js';
 import { slug } from '../lib/text.js';
+import { blockedIdsOf } from './Block.js';
 import { friendIdsOf, type Viewer } from './Friendship.js';
 import { toMatch, type MatchDoc } from './Match.js';
 
@@ -170,9 +171,10 @@ export const Shirt = model<ShirtDoc>('Shirt', ShirtSchema);
  * (camisas e salas). Toda leitura de coisa alheia passa por aqui.
  */
 export async function visibleTo({ userId, viewAs }: Viewer): Promise<QueryFilter<Pick<ShirtDoc, 'owner' | 'visibility'>>> {
-  const friends: unknown[] = await friendIdsOf(userId);
+  const [friends, blocked]: unknown[][] = await Promise.all([friendIdsOf(userId), blockedIdsOf(userId)]);
   if (viewAs === 'friends') friends.push(userId);
   return {
+    ...(blocked.length && { owner: { $nin: blocked } }),
     $or: [
       ...(viewAs || !userId ? [] : [{ owner: userId }]),
       // $nin em vez de igualdade: camisas antigas não têm o campo e são públicas

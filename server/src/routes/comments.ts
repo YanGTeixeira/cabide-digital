@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { QueryFilter } from 'mongoose';
 import { z } from 'zod';
+import { blockedIdsOf } from '../models/Block.js';
 import { Comment, type CommentDoc } from '../models/Comment.js';
 import { Post } from '../models/Post.js';
 import { Shirt, visibleTo } from '../models/Shirt.js';
@@ -41,7 +42,7 @@ export function commentsOn(kind: 'shirt' | 'post') {
   router.get('/', async (req, res) => {
     const { targetId } = req.params as { targetId: string };
     const { owner } = await findVisible(targetId, req);
-    const comments = await Comment.find({ [kind]: targetId }).sort({ _id: 1 }).populate('author', 'name avatar').lean();
+    const comments = await Comment.find({ [kind]: targetId, author: { $nin: await blockedIdsOf(req.userId) } }).sort({ _id: 1 }).populate('author', 'name avatar').lean();
     res.json({ comments: comments.map((c) => serialize(c, req.viewerId, owner.toString())) });
   });
 

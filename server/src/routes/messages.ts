@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
+import { Block, isBlocked } from '../models/Block.js';
 import { assertFreshImages, attachImages } from '../models/Image.js';
 import { Message, type MessageDoc } from '../models/Message.js';
 import { User, toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { byUser, limiter } from '../lib/limits.js';
-import { badRequest, notFound } from '../lib/errors.js';
+import { HttpError, badRequest, notFound } from '../lib/errors.js';
 import { UPLOAD_PREFIX, thumbUrl } from '../lib/storage.js';
 
 export const messagesRouter = Router();
@@ -23,8 +24,11 @@ const serialize = (m: Pick<MessageDoc, '_id' | 'text' | 'photo' | 'from' | 'read
   createdAt: m.createdAt.getTime(),
 });
 
+/** Quem esta pessoa bloqueou: a conversa sai da lista e volta se desbloquear. */
+const mutedBy = (userId: string) => Block.distinct('who', { by: userId });
+
 messagesRouter.get('/unread-count', async (req, res) => {
-  res.json({ count: await Message.countDocuments({ to: req.userId, read: false }) });
+  res.json({ count: await Message.countDocuments({ to: req.userId, read: false, from: { $nin: await mutedBy(req.userId) } }) });
 });
 
 /** Uma linha por pessoa, com a última mensagem e quantas estão sem ler. */
@@ -45,7 +49,7 @@ messagesRouter.get('/conversations', async (req, res) => {
     },
     { $sort: { lastAt: -1 } },
   ]);
-  const users = await User.find({ _id: { $in: groups.map((g) => g._id) } }, 'name avatar').lean();
+  const users = await User.find({ _id: { $in: groups.map((g) => g._id), $nin: await mutedBy(req.userId) } }, 'name avatar').lean();
   const byId = new Map(users.map((u) => [u._id.toString(), u]));
   res.json({
     conversations: groups
@@ -100,6 +104,7 @@ messagesRouter.post('/:userId', limiter({ minutes: 10, limit: 120, by: byUser })
   if (!text && !photo) throw badRequest('Escreva uma mensagem.');
   if (other === me) throw badRequest('Não dá pra mandar mensagem pra você mesmo.');
   if (!(await User.exists({ _id: other }))) throw notFound('Usuário não encontrado.');
+  if (await isBlocked(me, other)) throw new HttpError(403, 'blocked', 'Vocês não podem trocar mensagens.');
   const photos = photo ? [photo] : [];
   await assertFreshImages(me, photos);
   const message = await Message.create({ from: me, to: other, text, photo });

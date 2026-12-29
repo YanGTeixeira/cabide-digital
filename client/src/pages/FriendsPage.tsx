@@ -7,6 +7,7 @@ import * as api from '@/utils/api';
 import { useT } from '@/contexts/LocaleContext';
 import { Avatar, EmptyState, ErrorState, Input, Loading } from '@/components/ui';
 import { Collectors } from '@/components/Collectors';
+import { BlockButton } from '@/components/BlockButton';
 import { FriendActions } from '@/components/FriendActions';
 
 const Column = styled.div`
@@ -66,6 +67,7 @@ export function FriendsPage() {
   const [search, setSearch] = useState('');
   const term = useDeferredValue(search.trim());
   const friends = useQuery({ queryKey: ['friends'], queryFn: api.fetchFriends });
+  const blocked = useQuery({ queryKey: ['blocked'], queryFn: api.fetchBlocked }).data?.people ?? [];
   const results = useQuery({
     queryKey: ['search', term],
     queryFn: () => api.searchUsers(term),
@@ -99,6 +101,22 @@ export function FriendsPage() {
       <People title={t('friends.outgoing')} people={outgoing} relationship={relationship} />
       {isEmpty && term.length < 2 && <EmptyState>{t('friends.empty')}</EmptyState>}
       <Collectors />
+      {blocked.length > 0 && (
+        <section>
+          <h2>{t('block.many')}</h2>
+          <List>
+            {blocked.map((p) => (
+              <li key={p.id}>
+                <Link to={`/pessoas/${p.id}`}>
+                  <Avatar person={p} />
+                  {p.name}
+                </Link>
+                <BlockButton person={p} blocked />
+              </li>
+            ))}
+          </List>
+        </section>
+      )}
     </Column>
   );
 }

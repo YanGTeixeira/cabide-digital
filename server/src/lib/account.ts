@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import { Block } from '../models/Block.js';
 import { Comment } from '../models/Comment.js';
 import { Deal } from '../models/Deal.js';
 import { Friendship } from '../models/Friendship.js';
@@ -8,6 +9,7 @@ import { Match } from '../models/Match.js';
 import { Message } from '../models/Message.js';
 import { Notice } from '../models/Notice.js';
 import { Post } from '../models/Post.js';
+import { Report } from '../models/Report.js';
 import { Room } from '../models/Room.js';
 import { Shirt } from '../models/Shirt.js';
 import { Sponsor } from '../models/Sponsor.js';
@@ -25,6 +27,8 @@ export async function deleteAccount(userId: string) {
   await Room.deleteMany({ owner: userId });
   await Sponsor.deleteMany({ owner: userId });
   await Wish.deleteMany({ owner: userId });
+  await Block.deleteMany({ $or: [{ by: userId }, { who: userId }] });
+  await Report.deleteMany({ $or: [{ by: userId }, { about: userId }] });
   // o que ela contou dos times e foi aprovado é de todos: fica, sem o nome e com a foto
   await History.deleteMany({ author: userId, status: { $ne: 'approved' } });
   await History.updateMany({ author: userId }, { author: null });

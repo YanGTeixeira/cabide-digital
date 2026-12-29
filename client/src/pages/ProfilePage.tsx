@@ -10,6 +10,8 @@ import { useUser } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useViewAs } from '@/contexts/ViewAsContext';
 import { useRooms } from '@/hooks/rooms';
+import { BlockButton } from '@/components/BlockButton';
+import { ReportButton } from '@/components/ReportButton';
 import { useMyShirts } from '@/hooks/shirts';
 import { Avatar, Button, ButtonLink, EmptyState, ErrorState, FilterButton, Loading, Panel } from '@/components/ui';
 import { BADGE_ICONS, LockIcon } from '@/components/icons';
@@ -378,6 +380,8 @@ function Profile({ user, relationship, shirts }: { user: PublicUser; relationshi
             <>
               <FriendActions person={user} relationship={relationship} />
               <ButtonLink to={`/mensagens/${user.id}`}>{t('messages.sendMessage')}</ButtonLink>
+              <ReportButton kind="person" target={user.id} />
+              <BlockButton person={user} blocked={false} />
             </>
           )}
         </Actions>
@@ -425,11 +429,14 @@ function OwnProfile() {
 }
 
 function OtherProfile({ id }: { id: string }) {
+  const { t } = useT();
   const user = useQuery({ queryKey: ['user', id], queryFn: () => api.fetchUser(id) });
   const shirts = useQuery({ queryKey: ['userShirts', id], queryFn: () => api.fetchUserShirts(id), select: (d) => d.shirts });
   if (user.isError) return <ErrorState error={user.error} onRetry={user.refetch} />;
   if (shirts.isError) return <ErrorState error={shirts.error} onRetry={shirts.refetch} />;
   if (!user.data || !shirts.data) return <Loading />;
+  if (user.data.blocked)
+    return <EmptyState action={<BlockButton person={user.data.user} blocked />}>{t('block.isBlocked', { name: user.data.user.name })}</EmptyState>;
   return <Profile user={user.data.user} relationship={user.data.relationship} shirts={shirts.data} />;
 }
 

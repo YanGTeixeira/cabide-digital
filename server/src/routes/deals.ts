@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
+import { isBlocked } from '../models/Block.js';
 import { Deal, other, type DealDoc, type DealEvent, type DealItem, type Seat } from '../models/Deal.js';
 import { assertFreshImages, attachImages, discardImages } from '../models/Image.js';
 import { Shirt, visibleTo } from '../models/Shirt.js';
@@ -76,7 +77,7 @@ dealsRouter.post('/', limiter({ minutes: 60, limit: 60, by: byUser }), async (re
   const { to } = z.object({ to: z.string().regex(/^[0-9a-f]{24}$/i, 'Pessoa inválida.') }).parse(req.body);
   const offer = Offer.parse(req.body);
   if (to === req.userId) throw badRequest('Não dá para negociar com você mesmo.');
-  if (!(await User.exists({ _id: to }))) throw notFound('Usuário não encontrado.');
+  if (!(await User.exists({ _id: to })) || (await isBlocked(req.userId, to))) throw notFound('Usuário não encontrado.');
   if ((await Deal.countDocuments({ a: req.userId, status: 'open' })) >= MAX_OPEN) throw badRequest(`Você já tem ${MAX_OPEN} propostas esperando resposta.`);
   const items = await itemsFor(req, offer, 'a', to);
   const deal = await Deal.create({ a: new Types.ObjectId(req.userId), b: new Types.ObjectId(to), code: newCode(), turn: 'b', rounds: [roundOf(offer, 'a', items)] });

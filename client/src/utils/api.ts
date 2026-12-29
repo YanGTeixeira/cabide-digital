@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedItem, History, HistoryInput, Match, MatchDetail, MatchInput, MyProposal, SheetInput, NeckPoint, NeckSides, NextRoom, Person, Proposal, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, Team, TeamCard, UploadedImage, User, Visibility, Wish, WishInput, WishMatch, Notice, Post, PostInput, Suggestion, Deal, DealCard, OfferInput, Reputation,
+  ChatMessage, Comment, Conversation, FeedFilter, FeedItem, History, HistoryInput, Match, MatchDetail, MatchInput, MyProposal, SheetInput, NeckPoint, NeckSides, NextRoom, Person, Proposal, PublicUser, Relationship, Room, RoomCard, RoomInput, Shirt, ShirtInput, ShirtSummary, Sponsor, SponsorCard, StoryInput, Team, TeamCard, UploadedImage, User, Visibility, Wish, WishInput, WishMatch, Notice, Post, PostInput, Suggestion, Deal, DealCard, OfferInput, Report, ReportInput, Reputation,
 } from '@/types';
 
 import { shrink } from '@/utils/shrink';
@@ -68,9 +68,12 @@ const put = <T>(path: string, body?: unknown) => request<T>('PUT', path, body);
 const del = <T = void>(path: string) => request<T>('DELETE', path);
 
 type Session = { token: string; user: User };
-export const register = (name: string, email: string, password: string) => post<Session>('/auth/register', { name, email, password });
+type Recovery = { recoveryCode: string };
+export const register = (name: string, email: string, password: string) => post<Session & Recovery>('/auth/register', { name, email, password });
 export const login = (email: string, password: string) => post<Session>('/auth/login', { email, password });
 export const changePassword = (current: string, password: string) => put<Session>('/auth/password', { current, password });
+export const recover = (email: string, code: string, password: string) => post<Session & Recovery>('/auth/recover', { email, code, password });
+export const renewRecovery = (current: string) => post<{ user: User } & Recovery>('/auth/recovery', { current });
 export const deleteAccount = (current: string) => post<void>('/auth/delete-account', { current });
 export const fetchMe = () => get<{ user: User }>('/auth/me');
 
@@ -122,7 +125,7 @@ export const postComment = (on: Target, id: string, text: string) => post<{ comm
 export const deleteComment = (on: Target, id: string, comment: string) => del(`/${on}/${id}/comments/${comment}`);
 
 export const searchUsers = (q: string) => get<{ users: Person[] }>(`/users?q=${encodeURIComponent(q)}`);
-export const fetchUser = (id: string) => get<{ user: PublicUser; relationship: Relationship; reputation: Reputation; counts: { posts: number; friends: number } }>(`/users/${id}`);
+export const fetchUser = (id: string) => get<{ user: PublicUser; blocked: boolean; relationship: Relationship; reputation: Reputation; counts: { posts: number; friends: number } }>(`/users/${id}`);
 export const fetchUserShirts = (id: string) => get<{ shirts: ShirtSummary[] }>(`/users/${id}/shirts`);
 
 export const fetchRooms = (userId: string) => get<{ rooms: RoomCard[] }>(`/users/${userId}/rooms`);
@@ -141,6 +144,13 @@ export const deleteWish = (id: string) => del(`/wishes/${id}`);
 export const fetchTeams = () => get<{ teams: TeamCard[] }>('/teams');
 export const fetchTeam = (slug: string) => get<Team>(`/teams/${encodeURIComponent(slug)}`);
 export const fetchCrests = (teams: string) => get<{ crests: History[] }>(`/history/crests?times=${encodeURIComponent(teams)}`);
+export const fetchBlocked = () => get<{ people: Person[] }>('/blocks');
+export const blockPerson = (id: string) => put<{ blocked: boolean }>(`/blocks/${id}`);
+export const unblockPerson = (id: string) => del<{ blocked: boolean }>(`/blocks/${id}`);
+export const sendReport = (input: ReportInput) => post<{ ok: true }>('/reports', input);
+export const fetchReports = () => get<{ reports: Report[] }>('/reports');
+export const solveReport = (id: string, action: 'keep' | 'remove') => put<void>(`/reports/${id}`, { action });
+
 export const fetchProposals = () => get<{ mine: MyProposal[]; waiting: Proposal[] }>('/history/proposals');
 /** Quem administra publica na hora; dos outros, vira proposta. */
 export const tellHistory = (input: HistoryInput) => post<{ item: History }>('/history', input);

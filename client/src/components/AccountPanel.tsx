@@ -30,12 +30,13 @@ const Wrap = styled.div`
 /** Senha e fim da conta, fora do formulário do perfil: salvar um não mexe no outro. */
 export function AccountPanel() {
   const { t } = useT();
-  const { email } = useUser();
-  const { changePassword, logout } = useAuth();
+  const { email, hasRecovery } = useUser();
+  const { changePassword, renewRecovery, logout } = useAuth();
   const { notify, notifyError, confirm } = useFeedback();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [leaving, setLeaving] = useState('');
+  const [proof, setProof] = useState('');
 
   const change = useMutation({
     mutationFn: () => changePassword(current, next),
@@ -46,6 +47,7 @@ export function AccountPanel() {
     },
     onError: notifyError,
   });
+  const renew = useMutation({ mutationFn: () => renewRecovery(proof), onSuccess: () => setProof(''), onError: notifyError });
   const remove = useMutation({
     mutationFn: () => api.deleteAccount(leaving),
     onSuccess: () => {
@@ -77,6 +79,23 @@ export function AccountPanel() {
             <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} autoComplete="new-password" />
           </Field>
           <Button disabled={change.isPending}>{t('account.change')}</Button>
+        </form>
+      </Panel>
+      <Panel>
+        <h2>{t('recovery.panel')}</h2>
+        <p>{t(hasRecovery ? 'recovery.has' : 'recovery.hasNot')}</p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            renew.mutate();
+          }}
+        >
+          <Field label={t('account.current')}>
+            <Input type="password" value={proof} onChange={(e) => setProof(e.target.value)} required autoComplete="current-password" />
+          </Field>
+          <Button $variant={hasRecovery ? undefined : 'solid'} disabled={renew.isPending}>
+            {t(hasRecovery ? 'recovery.renew' : 'recovery.create')}
+          </Button>
         </form>
       </Panel>
       <Panel>

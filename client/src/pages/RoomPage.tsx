@@ -8,6 +8,7 @@ import { useT } from '@/contexts/LocaleContext';
 import { useTitle } from '@/hooks/useTitle';
 import { useRoom } from '@/hooks/rooms';
 import { Closed } from '@/components/Closed';
+import { ReportButton } from '@/components/ReportButton';
 import { ErrorState, Loading } from '@/components/ui';
 
 const Gallery = lazy(() => import('@/components/Gallery'));
@@ -35,6 +36,18 @@ const Signs = styled.nav`
   justify-content: space-between;
   gap: 8px;
 
+  button {
+    width: 36px;
+    height: 36px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(248, 246, 241, 0.94);
+    color: #1c2329;
+    &:hover {
+      background: #fff;
+    }
+  }
   a {
     padding: 7px 14px;
     overflow: hidden;
@@ -67,6 +80,7 @@ export function RoomPage() {
           <Signs>
             <Link to={room.isMine ? '/perfil' : `/pessoas/${owner.id}`}>{t('rooms.museumOf', { name: owner.name })}</Link>
             {room.isMine && <Link to={`/salas/${room.id}/editar`}>{t('rooms.edit')}</Link>}
+            {!room.isMine && <ReportButton icon kind="room" target={room.id} />}
           </Signs>
         </Gallery>
       </Suspense>

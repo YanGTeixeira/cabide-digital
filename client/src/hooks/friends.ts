@@ -13,3 +13,14 @@ export function useSetFriend() {
     onError: notifyError,
   });
 }
+
+/** Bloquear muda tudo que um vê do outro, então a tela inteira se refaz. */
+export function useSetBlock() {
+  const queryClient = useQueryClient();
+  const { notifyError } = useFeedback();
+  return useMutation({
+    mutationFn: ({ id, block }: { id: string; block: boolean }) => (block ? api.blockPerson(id) : api.unblockPerson(id)),
+    onSuccess: () => queryClient.invalidateQueries(),
+    onError: notifyError,
+  });
+}

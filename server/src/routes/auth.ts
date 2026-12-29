@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { User, toOwnUser } from '../models/User.js';
 import { deleteAccount } from '../lib/account.js';
 import { byUser, clientIp, limiter } from '../lib/limits.js';
+import { newRecovery, recoveryHash } from '../lib/recovery.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { HttpError, notFound } from '../lib/errors.js';
 
@@ -31,10 +32,11 @@ authRouter.post('/register', limiter({ minutes: 60, limit: 20 }), async (req, re
   const taken = new HttpError(409, 'email_taken', 'Já existe uma conta com esse e-mail.');
   if (await User.exists({ email: body.email })) throw taken;
   const passwordHash = await bcrypt.hash(body.password, 10);
-  const user = await User.create({ name: body.name, email: body.email, passwordHash }).catch((err) => {
+  const recovery = newRecovery();
+  const user = await User.create({ name: body.name, email: body.email, passwordHash, recoveryHash: recovery.hash }).catch((err) => {
     throw err?.code === 11000 ? taken : err; // dois cadastros simultâneos
   });
-  res.status(201).json({ token: signToken(user), user: toOwnUser(user) });
+  res.status(201).json({ token: signToken(user), user: toOwnUser(user), recoveryCode: recovery.code });
 });
 
 // por endereço e também por conta: trocar de rede não dá mais tentativas na mesma senha
@@ -51,6 +53,27 @@ authRouter.post('/login', ...loginLimits, async (req, res) => {
     throw new HttpError(401, 'bad_credentials', 'E-mail ou senha incorretos.');
   }
   res.json({ token: signToken(user), user: toOwnUser(user) });
+});
+
+// só as erradas contam, por endereço e por conta
+const recoverLimits = [
+  limiter({ minutes: 60, limit: 20, onlyFailures: true }),
+  limiter({ minutes: 60, limit: 10, onlyFailures: true, by: (req) => String(req.body?.email).trim().toLowerCase() }),
+];
+/** Senha nova com o código guardado. Ele vale uma vez: a resposta já traz o próximo. */
+authRouter.post('/recover', ...recoverLimits, async (req, res) => {
+  const body = z.object({ email, code: z.string('Informe o código.').trim().min(1, 'Informe o código.').max(60), password }).parse(req.body);
+  const wrong = new HttpError(401, 'bad_recovery', 'E-mail ou código incorretos.');
+  const filter = { email: body.email, recoveryHash: recoveryHash(body.code) };
+  if (!(await User.exists(filter))) throw wrong;
+  const recovery = newRecovery();
+  const user = await User.findOneAndUpdate(
+    filter,
+    { $set: { passwordHash: await bcrypt.hash(body.password, 10), recoveryHash: recovery.hash }, $inc: { session: 1 } },
+    { returnDocument: 'after' }
+  );
+  if (!user) throw wrong; // usado ao mesmo tempo em outro lugar
+  res.json({ token: signToken(user), user: toOwnUser(user), recoveryCode: recovery.code });
 });
 
 authRouter.get('/me', requireAuth, async (req, res) => {
@@ -77,6 +100,16 @@ authRouter.put('/password', requireAuth, confirmLimit, async (req, res) => {
   user.session = (user.session ?? 0) + 1;
   await user.save();
   res.json({ token: signToken(user), user: toOwnUser(user) });
+});
+
+/** Um código novo; o anterior para de valer. */
+authRouter.post('/recovery', requireAuth, confirmLimit, async (req, res) => {
+  const body = z.object({ current }).parse(req.body);
+  const user = await confirmed(req.userId, body.current);
+  const recovery = newRecovery();
+  user.recoveryHash = recovery.hash;
+  await user.save();
+  res.json({ user: toOwnUser(user), recoveryCode: recovery.code });
 });
 
 authRouter.post('/delete-account', requireAuth, confirmLimit, async (req, res) => {

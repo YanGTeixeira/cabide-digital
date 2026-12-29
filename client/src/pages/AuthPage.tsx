@@ -57,15 +57,21 @@ const Switch = styled.div`
 const LINK = /^\/(camisas|salas|pessoas|jogos|jogadores)\/[^/]+$/;
 
 export function AuthPage() {
-  const { login, register } = useAuth();
+  const { login, register, recover } = useAuth();
   const { t, locale, setLocale } = useT();
   const errorText = useErrorText();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [form, setForm] = useState({ name: '', email: '', password: '', code: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const isLogin = mode === 'login';
+  const forgot = mode === 'recover';
+  function go(next: typeof mode) {
+    setMode(next);
+    setError('');
+    set({ password: '' });
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -73,6 +79,7 @@ export function AuthPage() {
     setError('');
     try {
       if (isLogin) await login(form.email, form.password);
+      else if (forgot) await recover(form.email, form.code, form.password);
       else await register(form.name, form.email, form.password);
     } catch (err) {
       setError(errorText(err));
@@ -85,9 +92,9 @@ export function AuthPage() {
       <Card>
         <HangerIcon size={52} />
         <h1>{t('app.name')}</h1>
-        <p>{t(LINK.test(location.pathname) ? 'auth.toOpenLink' : 'app.tagline')}</p>
+        <p>{t(forgot ? 'recovery.useHelp' : LINK.test(location.pathname) ? 'auth.toOpenLink' : 'app.tagline')}</p>
         <form onSubmit={handleSubmit}>
-          {!isLogin && (
+          {mode === 'register' && (
             <Field label={t('auth.name')}>
               <Input value={form.name} onChange={(e) => set({ name: e.target.value })} required maxLength={80} autoComplete="name" />
             </Field>
@@ -95,7 +102,12 @@ export function AuthPage() {
           <Field label={t('auth.email')}>
             <Input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} required autoComplete="email" />
           </Field>
-          <Field label={t('auth.password')}>
+          {forgot && (
+            <Field label={t('recovery.code')}>
+              <Input value={form.code} onChange={(e) => set({ code: e.target.value })} required maxLength={40} placeholder="XXXX-XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+            </Field>
+          )}
+          <Field label={t(forgot ? 'account.new' : 'auth.password')}>
             <Input
               type="password"
               value={form.password}
@@ -107,20 +119,19 @@ export function AuthPage() {
           </Field>
           {error && <Error role="alert">{error}</Error>}
           <Button $variant="solid" disabled={submitting}>
-            {t(isLogin ? 'auth.login' : 'auth.register')}
+            {t(isLogin ? 'auth.login' : forgot ? 'recovery.use' : 'auth.register')}
           </Button>
         </form>
         <Switch>
-          {t(isLogin ? 'auth.noAccount' : 'auth.hasAccount')}{' '}
-          <button
-            onClick={() => {
-              setMode(isLogin ? 'register' : 'login');
-              setError('');
-            }}
-          >
-            {t(isLogin ? 'auth.register' : 'auth.login')}
-          </button>
-          <p>{t(isLogin ? 'auth.forgot' : 'auth.notice')}</p>
+          {!forgot && t(isLogin ? 'auth.noAccount' : 'auth.hasAccount')}{' '}
+          <button onClick={() => go(isLogin ? 'register' : 'login')}>{t(isLogin ? 'auth.register' : forgot ? 'recovery.back' : 'auth.login')}</button>
+          {isLogin ? (
+            <p>
+              <button onClick={() => go('recover')}>{t('recovery.forgot')}</button>
+            </p>
+          ) : (
+            <p>{t(forgot ? 'auth.forgot' : 'auth.notice')}</p>
+          )}
         </Switch>
         <FilterBar role="group" aria-label={t('nav.language')}>
           {LOCALES.map((l) => (

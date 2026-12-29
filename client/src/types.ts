@@ -481,8 +481,29 @@ export interface PublicUser extends Person {
 }
 export interface User extends PublicUser {
   email: string;
-  /** Aprova a história dos times. */
+  /** Aprova a história dos times e resolve as denúncias. */
   admin: boolean;
+  /** Já tem o código que troca a senha esquecida. */
+  hasRecovery: boolean;
+}
+
+export type ReportKind = 'person' | 'shirt' | 'room' | 'post' | 'comment' | 'message';
+export const REPORT_REASONS = ['scam', 'offensive', 'spam', 'photo', 'other'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export interface ReportInput {
+  kind: ReportKind;
+  target: string;
+  reason: ReportReason;
+  text: string;
+}
+export interface Report extends ReportInput {
+  id: string;
+  /** Como estava quando denunciaram. */
+  excerpt: string;
+  thumb: string | null;
+  by: Person;
+  about: Person;
+  createdAt: number;
 }
 
 export interface Comment {

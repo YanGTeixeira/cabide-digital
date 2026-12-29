@@ -6,6 +6,7 @@ export interface UserDoc {
   name: string;
   email: string;
   passwordHash: string;
+  recoveryHash: string | null; // do código que troca a senha esquecida
   session: number; // sobe quando a senha muda, e os logins antigos param de valer
   age: string;
   location: string;
@@ -22,6 +23,7 @@ const UserSchema = new Schema<UserDoc>(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
+    recoveryHash: { type: String, default: null },
     session: { type: Number, default: 0 },
     age: { type: String, default: '' },
     location: { type: String, default: '' },
@@ -51,7 +53,7 @@ export function toPublicUser(u: UserDoc) {
 }
 
 /** Perfil da própria conta: inclui o e-mail. */
-export const toOwnUser = (u: UserDoc) => ({ ...toPublicUser(u), email: u.email, admin: !!u.admin });
+export const toOwnUser = (u: UserDoc) => ({ ...toPublicUser(u), email: u.email, admin: !!u.admin, hasRecovery: !!u.recoveryHash });
 
 /** Cartão mínimo de pessoa, usado em feed, comentários, amigos e conversas. */
 export function toPerson(u: any) {

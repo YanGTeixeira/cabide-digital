@@ -8,6 +8,7 @@ import { LocaleProvider } from '@/contexts/LocaleContext';
 import { ViewAsProvider } from '@/contexts/ViewAsContext';
 import { AppLayout, GuestLayout } from '@/components/AppLayout';
 import { ErrorState, Loading } from '@/components/ui';
+import { RecoveryCode } from '@/components/RecoveryCode';
 import { Crash } from '@/components/Crash';
 import { AuthPage } from '@/pages/AuthPage';
 import { CollectionPage } from '@/pages/CollectionPage';
@@ -33,6 +34,7 @@ const TimelinePage = lazy(() => import('@/pages/TimelinePage').then((m) => ({ de
 const TeamsPage = lazy(() => import('@/pages/TeamsPage').then((m) => ({ default: m.TeamsPage })));
 const TeamPage = lazy(() => import('@/pages/TeamPage').then((m) => ({ default: m.TeamPage })));
 const HistoryFormPage = lazy(() => import('@/pages/HistoryFormPage').then((m) => ({ default: m.HistoryFormPage })));
+const ReportsPage = lazy(() => import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 const ProposalsPage = lazy(() => import('@/pages/ProposalsPage').then((m) => ({ default: m.ProposalsPage })));
 const DealsPage = lazy(() => import('@/pages/DealsPage').then((m) => ({ default: m.DealsPage })));
 const DealPage = lazy(() => import('@/pages/DealPage').then((m) => ({ default: m.DealPage })));
@@ -90,6 +92,7 @@ const router = createBrowserRouter([
       { path: '/times/:slug', element: <TeamPage /> },
       { path: '/times/:slug/contar', element: <HistoryFormPage /> },
       { path: '/historia', element: <ProposalsPage /> },
+      { path: '/denuncias', element: <ReportsPage /> },
       { path: '/comunidade', element: <FeedPage /> },
       { path: '/feed', element: <Navigate to="/comunidade" replace /> },
       { path: '/publicacoes/:id', element: <PostPage /> },
@@ -118,7 +121,12 @@ function Gate() {
   const { status, retry } = useAuth();
   if (status === 'loading') return <Loading />;
   if (status === 'offline') return <ErrorState error={new ApiError('', 0, 'offline')} onRetry={retry} />;
-  return <RouterProvider router={router} />;
+  return (
+    <>
+      <RouterProvider router={router} />
+      <RecoveryCode />
+    </>
+  );
 }
 
 export default function App() {

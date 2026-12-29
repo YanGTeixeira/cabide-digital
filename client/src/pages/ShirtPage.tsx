@@ -15,6 +15,7 @@ import { Avatar, Button, ButtonLink, ErrorState, Loading } from '@/components/ui
 import { Closed } from '@/components/Closed';
 import { Comments } from '@/components/Comments';
 import { ShirtRecord } from '@/components/ShirtRecord';
+import { ReportButton } from '@/components/ReportButton';
 import { ShirtQr } from '@/components/ShirtQr';
 import { LikeButton } from '@/components/LikeButton';
 
@@ -305,6 +306,7 @@ export function ShirtPage() {
                 </ButtonLink>
               )}
               {shirt.shareable && <Button onClick={() => setPoster(true)}>{t('poster.open')}</Button>}
+              <ReportButton kind="shirt" target={shirt.id} />
             </>
           )}
         </Row>

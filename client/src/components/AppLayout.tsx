@@ -9,7 +9,7 @@ import { useT } from '@/contexts/LocaleContext';
 import { Avatar, ButtonLink, Loading } from '@/components/ui';
 import { useDealCount } from '@/components/TalkTabs';
 import { ViewAsBar } from '@/components/ViewAsBar';
-import { BellIcon, BuildingIcon, ChatIcon, HangerIcon, LayersIcon, LogOutIcon, PlusIcon, ShirtIcon, UserIcon, UsersIcon, ShieldIcon } from '@/components/icons';
+import { BellIcon, BuildingIcon, ChatIcon, HangerIcon, LayersIcon, FlagIcon, LogOutIcon, PlusIcon, ShirtIcon, UserIcon, UsersIcon, ShieldIcon } from '@/components/icons';
 
 const Bar = styled.header`
   position: sticky;
@@ -152,11 +152,21 @@ const Account = styled.div`
   position: relative;
 
   > button {
+    position: relative;
     display: grid;
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: none;
+  }
+  > button ${Badge} {
+    position: absolute;
+    top: -4px;
+    left: 24px;
+  }
+  a ${Badge} {
+    position: static;
+    margin-left: auto;
   }
 `;
 const Menu = styled.div`
@@ -223,6 +233,7 @@ function AccountMenu() {
   const { logout } = useAuth();
   const { t, locale, setLocale } = useT();
   const [open, setOpen] = useState(false);
+  const reports = useQuery({ queryKey: ['reports'], queryFn: api.fetchReports, enabled: user.admin, refetchInterval: 60_000 }).data?.reports.length ?? 0;
   const ref = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
 
@@ -241,8 +252,9 @@ function AccountMenu() {
 
   return (
     <Account ref={ref}>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t('nav.account')}>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={reports ? `${t('nav.account')}. ${t('report.many')}: ${reports}` : t('nav.account')}>
         <Avatar person={user} size={38} />
+        {reports > 0 && <Badge>{reports}</Badge>}
       </button>
       {open && (
         <Menu>
@@ -251,6 +263,13 @@ function AccountMenu() {
             <UserIcon size={18} />
             {t('nav.profile')}
           </Link>
+          {user.admin && (
+            <Link to="/denuncias">
+              <FlagIcon size={18} />
+              {t('report.many')}
+              {reports > 0 && <Badge>{reports}</Badge>}
+            </Link>
+          )}
           <label>
             {t('nav.language')}
             <select value={locale} onChange={(e) => setLocale(e.target.value as typeof locale)}>

@@ -1,5 +1,6 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
+import { isBlocked } from '../models/Block.js';
 import { relationshipFor } from '../models/Friendship.js';
 import { assertFreshImages, attachImages, discardImages } from '../models/Image.js';
 import { SHIRT_VISIBILITY } from '../models/Shirt.js';
@@ -30,7 +31,7 @@ export const toWish = (w: WishDoc, isMine: boolean) => ({
 /** A lista de alguém. Fechada para quem olha, vem vazia: nem conta que existe. Sem login, nem o nome da pessoa. */
 export async function wishesOf(owner: string, req: Request) {
   const user = await User.findById(owner, 'name avatar wishVisibility').lean();
-  if (!user) throw notFound('Usuário não encontrado.');
+  if (!user || (await isBlocked(req.userId, owner))) throw notFound('Usuário não encontrado.');
   const isMine = !!req.viewerId && req.viewerId === owner;
   const visibility = user.wishVisibility ?? 'public';
   const open = isMine || visibility === 'public' || (visibility === 'friends' && !!req.userId && (await relationshipFor(req, owner)) === 'friends');

@@ -13,6 +13,7 @@ import { Comments, useComments } from '@/components/Comments';
 import { ActionButton, LikeButton } from '@/components/LikeButton';
 import { PostPhotos } from '@/components/PostPhotos';
 import { Door } from '@/components/RoomDoors';
+import { ReportButton } from '@/components/ReportButton';
 import { useWishName } from '@/components/WishTile';
 import { CommentIcon, ShirtIcon, TrashIcon, UsersIcon } from '@/components/icons';
 
@@ -346,6 +347,7 @@ export function PostCard({ post, open, onDeleted }: { post: Post; open?: boolean
             <TrashIcon size={18} />
           </IconButton>
         )}
+        {!post.isMine && <ReportButton icon kind="post" target={post.id} />}
       </Top>
       {post.text && <Words $short={!post.photos.length && !shirt && post.text.length < 140}>{post.text}</Words>}
       <PostPhotos photos={post.photos} />

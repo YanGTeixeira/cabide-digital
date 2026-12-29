@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { isBlocked } from '../models/Block.js';
 import { Friendship, pairKey, relationshipBetween } from '../models/Friendship.js';
 import { User, toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -33,7 +34,7 @@ friendsRouter.put('/:userId', limiter({ minutes: 60, limit: 100, by: byUser }), 
   const me = req.userId;
   const other = req.params.userId as string;
   if (other === me) throw badRequest('Você não pode adicionar a si mesmo.');
-  if (!(await User.exists({ _id: other }))) throw notFound('Usuário não encontrado.');
+  if (!(await User.exists({ _id: other })) || (await isBlocked(me, other))) throw notFound('Usuário não encontrado.');
 
   const pair = pairKey(me, other);
   const accepted = await Friendship.updateOne({ pair, recipient: me }, { accepted: true });

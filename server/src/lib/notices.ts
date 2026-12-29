@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose';
+import { Block, blockedIdsOf } from '../models/Block.js';
 import { Comment } from '../models/Comment.js';
 import { Deal, other, type DealDoc, type DealEvent, type Seat } from '../models/Deal.js';
 import { friendIdsOf } from '../models/Friendship.js';
@@ -37,7 +38,12 @@ const quietly =
 
 type News = { to: Id; from: Id; kind: NoticeDoc['kind']; shirt?: Id; post?: Id; wish?: Id; comment?: Id; deal?: Id; event?: DealEvent; step?: string };
 async function send(news: News[]) {
-  const others = news.filter((n) => String(n.to) !== String(n.from));
+  const everyone = news.filter((n) => String(n.to) !== String(n.from));
+  if (!everyone.length) return;
+  const people = everyone.flatMap((n) => [n.to, n.from]);
+  const apart = new Set((await Block.find({ by: { $in: people }, who: { $in: people } }).lean()).flatMap((b) => [`${b.by}:${b.who}`, `${b.who}:${b.by}`]));
+  // o que já foi combinado segue mesmo com bloqueio, então a negociação continua avisando
+  const others = everyone.filter((n) => n.kind === 'deal' || !apart.has(`${n.to}:${n.from}`));
   if (!others.length) return;
   await Notice.bulkWrite(
     others.map(({ step, ...n }) => {
@@ -101,7 +107,8 @@ const LIMIT = 100;
  * lista fechada, comentário apagado) some na leitura, e volta sem avisar de novo se for desfeito.
  */
 export async function noticesOf(userId: string, unreadOnly = false) {
-  const rows = await Notice.find({ to: userId, ...(unreadOnly && { read: false }) }).sort({ _id: -1 }).limit(LIMIT).lean();
+  const blocked = await blockedIdsOf(userId);
+  const rows = await Notice.find({ to: userId, ...(unreadOnly && { read: false }), ...(blocked.length && { $or: [{ kind: 'deal' }, { from: { $nin: blocked } }] }) }).sort({ _id: -1 }).limit(LIMIT).lean();
   if (!rows.length) return [];
   const ids = (field: 'from' | 'shirt' | 'post' | 'wish' | 'comment' | 'deal') => rows.map((r) => r[field]).filter((id) => id);
   const viewer = { userId, viewAs: null };

@@ -2,6 +2,7 @@ import { Router, type Request } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
 import { SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
+import { blockedIdsOf } from '../models/Block.js';
 import { friendIdsOf } from '../models/Friendship.js';
 import { Post } from '../models/Post.js';
 import { Room } from '../models/Room.js';
@@ -21,11 +22,11 @@ const FeedQuery = z.object({
   filter: z.enum(['all', 'friends', 'venda', 'troca', 'wishes']).default('all'),
 });
 
-/** De quem a lista de procuradas está fechada para quem olha. */
+/** De quem a lista de procuradas está fechada para quem olha, também por bloqueio. */
 async function closedLists(req: Request, friends: Types.ObjectId[]) {
   const open = req.viewAs === 'friends' ? [...friends, new Types.ObjectId(req.userId)] : friends;
   const closed = await User.find({ $or: [{ wishVisibility: 'private' }, { wishVisibility: 'friends', _id: { $nin: open } }] }, '_id').lean();
-  return closed.map((u) => u._id).filter((id) => String(id) !== req.viewerId);
+  return [...closed.map((u) => u._id).filter((id) => String(id) !== req.viewerId), ...(await blockedIdsOf(req.userId))];
 }
 
 /**

@@ -114,6 +114,12 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
 - **Jogos:** são de todos. Mandante, visitante e data identificam o jogo, e só quem cadastrou corrige.
 - **Contas:** trocar a senha derruba os outros logins (`session`, em `User.ts`). Apagar a conta leva tudo que é dela
   (`server/src/lib/account.ts`): quem criar uma coleção nova com dados de alguém precisa incluí-la ali.
+- **Senha esquecida:** cada conta tem um código de recuperação, mostrado uma vez; o banco só guarda o resumo dele
+  (`server/src/lib/recovery.ts`). Usar o código troca a senha e gera o próximo.
+- **Bloqueio:** entra em `visibleTo`, então vale para toda leitura que passa por ali. Quem criar uma lista de pessoas,
+  comentários ou avisos por fora precisa usar `blockedIdsOf` (`server/src/models/Block.ts`).
+- **Denúncias:** quem administra resolve em `/denuncias`. Comentário, mensagem e publicação são apagados; camisa e sala
+  só ficam privadas.
 - **Limites:** ficam em `server/src/lib/limits.ts`. Atrás de um proxy, defina `CLIENT_IP_HEADER`, senão todo mundo
   parece vir do mesmo endereço.
 - **Erros:** o Express 5 encaminha qualquer falha para `server/src/lib/errors.ts`. As respostas de erro
@@ -125,7 +131,7 @@ graça. Veja [tools/no-ar/README.md](tools/no-ar/README.md). Em produção a API
 
 - Os arquivos de foto têm endereço aleatório, mas não exigem login: quem tiver o link direto de uma foto
   consegue abri-la, mesmo que a camisa seja privada.
-- Sem verificação de e-mail. Quem esquece a senha pede uma provisória (`npm run password -- email`).
+- Sem verificação de e-mail. Quem perde a senha e o código de recuperação pede uma provisória (`npm run password -- email`).
 - O token de login fica no `localStorage`.
 - As mensagens chegam por consulta periódica, não em tempo real.
 - A raridade é estimada só pelo ano.

@@ -8,6 +8,7 @@ import { dayLabel, formatTime, timeAgo } from '@/utils/format';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { Avatar, Button, ButtonLink, EmptyState, ErrorState, IconButton, Loading } from '@/components/ui';
+import { ReportButton } from '@/components/ReportButton';
 import { DealLine } from '@/components/DealLine';
 import { TalkTabs } from '@/components/TalkTabs';
 import { useDeals } from '@/hooks/deals';
@@ -172,6 +173,17 @@ const Stamp = styled.small<{ $mine: boolean }>`
   padding: 3px 4px 0;
   color: var(--ink-2);
   font-size: 0.75rem;
+
+  button {
+    display: inline-grid;
+    width: 32px;
+    height: 28px;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+  button svg {
+    width: 14px;
+  }
 `;
 const Composer = styled.form`
   display: grid;
@@ -333,6 +345,7 @@ function Chat({ userId }: { userId: string }) {
                 <Stamp $mine={m.fromMe}>
                   <time dateTime={new Date(m.createdAt).toISOString()}>{formatTime(m.createdAt, locale)}</time>
                   {i === 0 && m.fromMe && m.read && `, ${t('messages.read').toLocaleLowerCase()}`}
+                  {!m.fromMe && <ReportButton icon kind="message" target={m.id} />}
                 </Stamp>
               )}
               <Bubble $mine={m.fromMe} $first={!together(m, older)}>
