@@ -11,9 +11,11 @@ import { useTitle } from '@/hooks/useTitle';
 import { Button, ErrorState, Field, FilterBar, FilterButton, Input, Loading, PageHeader, Select, Textarea } from '@/components/ui';
 import { PhotoInput } from '@/components/PhotoInput';
 import { LEVELS } from '@/components/TrophyRoom';
+import { MatchForm } from '@/components/MatchForm';
+import { matchTitle } from '@/components/MatchLine';
 import { TOPICS } from '@/components/ClubStory';
 
-const KINDS: HistoryKind[] = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact'];
+const KINDS: HistoryKind[] = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact', 'match'];
 const STAYS: HistoryKind[] = ['idol', 'coach', 'stadium'];
 const Form = styled.form`
   display: grid;
@@ -75,6 +77,7 @@ function HistoryForm({ team, item, start, about }: { team: Team; item?: History;
     text: item?.text ?? '',
     source: item?.source ?? '',
     photo: item?.photo ?? null,
+    match: item?.match ?? null,
   }));
   const [dirty, setDirty] = useState(false);
   const [uploads, setUploads] = useState(0);
@@ -89,8 +92,11 @@ function HistoryForm({ team, item, start, about }: { team: Team; item?: History;
   const known = useMemo(() => new Map(team.trophies.map((h) => [h.name, h.level!])), [team]);
   const { kind, topic } = draft;
   const hasYear = kind !== 'fact' || topic === 'founded';
-  const nameLabel = kind === 'fact' ? t(`history.topic.${topic}`) : kind === 'crest' ? '' : t(({ trophy: 'history.competition', idol: 'history.idol', moment: 'history.happened', stadium: 'history.stadium', coach: 'history.coach' } as const)[kind]);
-  const yearLabel = t(({ trophy: 'history.year', idol: 'history.from', coach: 'history.from', crest: 'crests.year', stadium: 'history.home', moment: 'history.when', fact: 'history.when' } as const)[kind]);
+  const nameLabel = kind === 'fact' ? t(`history.topic.${topic}`) : kind === 'crest' || kind === 'match' ? '' : t(({ trophy: 'history.competition', idol: 'history.idol', moment: 'history.happened', stadium: 'history.stadium', coach: 'history.coach' } as const)[kind]);
+  const yearLabel = t(({ trophy: 'history.year', idol: 'history.from', coach: 'history.from', crest: 'crests.year', stadium: 'history.home', moment: 'history.when', fact: 'history.when', match: 'history.when' } as const)[kind]);
+
+  // a decisão de um título às vezes fica para o ano seguinte
+  const games = ['trophy', 'moment'].includes(kind) ? team.matches.filter((m) => m.id === draft.match || [Number(draft.year), Number(draft.year) + 1].includes(Number(m.date.slice(0, 4)))) : [];
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -111,9 +117,7 @@ function HistoryForm({ team, item, start, about }: { team: Team; item?: History;
     navigate(`/times/${team.slug}`, { replace: true });
   }
 
-  return (
-    <Form onSubmit={submit} noValidate>
-      {!item && (
+  const kinds = !item && (
         <FilterBar role="group" aria-label={t('history.what')}>
           {KINDS.map((k) => (
             <FilterButton key={k} type="button" aria-pressed={k === kind} onClick={() => update({ kind: k })}>
@@ -121,7 +125,26 @@ function HistoryForm({ team, item, start, about }: { team: Team; item?: History;
             </FilterButton>
           ))}
         </FilterBar>
-      )}
+  );
+  // o jogo é um só para todos: primeiro os dados dele, depois a súmula
+  if (kind === 'match')
+    return (
+      <Form as="div">
+        {kinds}
+        <p className="hint">{t('sheet.first')}</p>
+        <MatchForm
+          home={team.name}
+          onCancel={() => navigate(`/times/${team.slug}`)}
+          onSaved={(match) => {
+            leaving.current = true;
+            navigate(`/jogos/${match.id}/sumula`, { replace: true });
+          }}
+        />
+      </Form>
+    );
+  return (
+    <Form onSubmit={submit} noValidate>
+      {kinds}
       {!admin && <p className="hint">{t('history.hint')}</p>}
       {kind === 'fact' && (
         <Field label={t('history.topic')}>
@@ -177,6 +200,18 @@ function HistoryForm({ team, item, start, about }: { team: Team; item?: History;
           <input type="checkbox" checked={draft.decade} onChange={(e) => update({ decade: e.target.checked })} />
           {t('crests.onlyDecade')}
         </label>
+      )}
+      {games.length > 0 && (
+        <Field label={t('history.match')}>
+          <Select value={draft.match ?? ''} onChange={(e) => update({ match: e.target.value || null })}>
+            <option value="">{t('history.noMatch')}</option>
+            {games.map((m) => (
+              <option key={m.id} value={m.id}>
+                {`${matchTitle(m)}, ${m.date.split('-').reverse().join('/')}`}
+              </option>
+            ))}
+          </Select>
+        </Field>
       )}
       <Field label={t('crests.text')}>
         <Textarea value={draft.text} maxLength={1000} onChange={(e) => update({ text: e.target.value })} style={{ minHeight: 120 }} />

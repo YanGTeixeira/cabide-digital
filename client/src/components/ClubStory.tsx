@@ -1,11 +1,13 @@
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
+import { useMemo, useState } from 'react';
 import type { FactTopic, History, HistoryKind, Team } from '@/types';
 import * as api from '@/utils/api';
 import { slug } from '@/utils/format';
 import { useT } from '@/contexts/LocaleContext';
 import { useWhen } from '@/hooks/useWhen';
+import { Button } from '@/components/ui';
+import { MatchLine, matchTitle } from '@/components/MatchLine';
 
 export const TOPICS: FactTopic[] = ['fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival'];
 type Open = (h: History) => void;
@@ -176,11 +178,12 @@ const Chips = styled.ul`
 `;
 
 /** A fonte, com o endereço clicável quando há um. */
-export function Source({ item }: { item: History }) {
+export const Source = ({ item }: { item: History }) => <SourceText source={item.source} />;
+export function SourceText({ source }: { source: string }) {
   const { t } = useT();
   return (
     <>
-      {t('crests.sourceValue', { source: item.source })
+      {t('crests.sourceValue', { source })
         .split(/(https?:\/\/[^\s,;()]+)/)
         .map((part, i) => {
           if (i % 2 === 0) return part;
@@ -222,11 +225,15 @@ export function ClubFile({ facts, onOpen }: { facts: History[]; onOpen: Open }) 
 /** As taças que entram na linha do tempo; as municipais e amistosas ficam só na sala. */
 const BIG = ['national', 'regional', 'state'];
 
+type Game = Team['matches'][number] & { kind: 'game'; year: number; decade: false };
+type Told = History | Game;
+const dayOf = (e: Told) => (e.kind === 'game' ? e.date : '');
+
 export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
   const { t } = useT();
   const decades = useMemo(() => {
-    const map = new Map<number, { won: Map<string, History[]>; events: History[] }>();
-    const at = (h: History) => {
+    const map = new Map<number, { won: Map<string, History[]>; events: Told[] }>();
+    const at = (h: { year: number | null }) => {
       const key = Math.floor(h.year! / 10) * 10;
       if (!map.has(key)) map.set(key, { won: new Map(), events: [] });
       return map.get(key)!;
@@ -237,7 +244,10 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
       won.set(slug(h.name), [...(won.get(slug(h.name)) ?? []), h]);
     }
     for (const h of [...team.facts, ...team.stadiums, ...team.crests, ...team.moments]) if (h.year) at(h).events.push(h);
-    for (const { events } of map.values()) events.sort((a, b) => Number(b.decade) - Number(a.decade) || a.year! - b.year!);
+    // o jogo de um momento já está contado nele
+    const told = new Set(team.moments.map((h) => h.match));
+    for (const m of team.matches) if (!told.has(m.id)) at({ year: Number(m.date.slice(0, 4)) }).events.push({ ...m, kind: 'game', year: Number(m.date.slice(0, 4)), decade: false });
+    for (const { events } of map.values()) events.sort((a, b) => Number(b.decade) - Number(a.decade) || a.year! - b.year! || dayOf(a).localeCompare(dayOf(b)));
     return [...map].sort(([a], [b]) => a - b);
   }, [team]);
   // só taça já está contada na sala de troféus
@@ -264,7 +274,17 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
                   </span>
                 </li>
               ))}
-              {events.map((h) => (
+              {events.map((h) => h.kind === 'game' ? (
+                <li key={h.id}>
+                  <span>{h.year}</span>
+                  <div>
+                    <Link to={`/jogos/${h.id}`}>
+                      <b>{matchTitle(h)}</b>
+                    </Link>
+                    {h.competition && <p>{h.competition}</p>}
+                  </div>
+                </li>
+              ) : (
                 <li key={h.id}>
                   <span>{h.decade ? '' : h.year}</span>
                   <div>
@@ -272,6 +292,7 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
                       <b>{title(h)}</b>
                     </Tap>
                     {(h.kind === 'moment' || h.kind === 'fact') && h.text && <p>{h.text}</p>}
+                    {h.kind === 'moment' && <GameOf item={h} team={team} />}
                     {h.kind !== 'fact' && h.thumb && <img src={api.mediaUrl(h.thumb)} alt="" loading="lazy" />}
                   </div>
                 </li>
@@ -315,10 +336,65 @@ export function Stadiums({ stadiums, onOpen }: { stadiums: History[]; onOpen: Op
   return <CardList id="estadios" title={t('team.stadiums')} list={stadiums} onOpen={onOpen} />;
 }
 
+/** O jogo ligado a uma taça ou a um momento. */
+export function GameOf({ item, team }: { item: History; team: Team }) {
+  const { t } = useT();
+  const game = team.matches.find((m) => m.id === item.match);
+  if (!game) return null;
+  return (
+    <p>
+      {t('sheet.theMatch')}{' '}
+      <Link to={`/jogos/${game.id}`}>
+        <u>{matchTitle(game)}</u>
+      </Link>
+    </p>
+  );
+}
+
+const Games = styled.ul`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 0 40px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+
+  a {
+    display: block;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  a:hover b {
+    text-decoration: underline;
+  }
+`;
+const SHOWN = 12;
+export function HistoricMatches({ matches }: { matches: Team['matches'] }) {
+  const { t } = useT();
+  const [all, setAll] = useState(false);
+  if (!matches.length) return null;
+  return (
+    <Section id="jogos">
+      <h2>{t('team.matches')}</h2>
+      <Games>
+        {(all ? matches : matches.slice(0, SHOWN)).map((m) => (
+          <li key={m.id}>
+            <Link to={`/jogos/${m.id}`}>
+              <MatchLine match={m} />
+            </Link>
+          </li>
+        ))}
+      </Games>
+      {!all && matches.length > SHOWN && <Button onClick={() => setAll(true)}>{t('team.allMatches', { n: matches.length })}</Button>}
+    </Section>
+  );
+}
+
 /** O que a página ainda não tem, cada um levando direto para o formulário certo. */
 export function Missing({ team }: { team: Team }) {
   const { t } = useT();
-  const kinds = ([['moment', team.moments], ['stadium', team.stadiums], ['coach', team.coaches]] as [HistoryKind, History[]][]).filter(([, list]) => !list.length).map(([k]) => ({ key: k, label: t(`history.kind.${k}`), to: `tipo=${k}` }));
+  const kinds = ([['match', team.matches], ['moment', team.moments], ['stadium', team.stadiums], ['coach', team.coaches]] as [HistoryKind, unknown[]][]).filter(([, list]) => !list.length).map(([k]) => ({ key: k, label: t(`history.kind.${k}`), to: `tipo=${k}` }));
   const topics = TOPICS.filter((k) => !team.facts.some((f) => f.topic === k)).map((k) => ({ key: k, label: t(`history.topic.${k}`), to: `tipo=fact&dado=${k}` }));
   const all = [...topics, ...kinds];
   if (!all.length) return null;

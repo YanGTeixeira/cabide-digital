@@ -1,9 +1,10 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { FACT_TOPIC, HISTORY_KIND, History, TROPHY_LEVEL, toHistory, type HistoryDoc } from '../models/History.js';
+import { FACT_TOPIC, HISTORY_KIND, History, TROPHY_LEVEL, toHistory, toProposal, type HistoryDoc } from '../models/History.js';
 import { assertFreshImages, attachImages, discardImages } from '../models/Image.js';
 import { User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
+import { Match } from '../models/Match.js';
 import { HttpError, badRequest, notFound } from '../lib/errors.js';
 import { slug, text } from '../lib/text.js';
 
@@ -11,8 +12,8 @@ export const historyRouter = Router();
 historyRouter.use(requireAuth);
 
 const MAX_PENDING = 30;
-const isAdmin = async (req: Request) => !!(await User.exists({ _id: req.userId, admin: true }));
-async function requireAdmin(req: Request) {
+export const isAdmin = async (req: Request) => !!(await User.exists({ _id: req.userId, admin: true }));
+export async function requireAdmin(req: Request) {
   if (!(await isAdmin(req))) throw new HttpError(403, 'forbidden', 'Só quem administra o site pode fazer isso.');
 }
 
@@ -23,7 +24,8 @@ const STAYS = ['idol', 'coach', 'stadium'];
 const year = z.number().int().min(1860, 'Ano inválido.').max(2100, 'Ano inválido.').nullable().default(null);
 const Body = z
   .object({
-    kind: z.enum(HISTORY_KIND),
+    // a súmula entra por /matches/:id/sheet
+    kind: z.enum(HISTORY_KIND).exclude(['match']),
     team: text(80).refine((v) => slug(v), 'Informe o time.'),
     topic: z.enum(FACT_TOPIC).nullable().default(null),
     name: text(80).default(''),
@@ -35,6 +37,7 @@ const Body = z
     text: text(1000).default(''),
     source: text(200).refine((v) => v.length > 2, 'Diga de onde veio essa informação.'),
     photo: z.string().max(200).nullable().default(null),
+    match: z.string().regex(/^[0-9a-f]{24}$/).nullable().default(null),
     replaces: z.string().regex(/^[0-9a-f]{24}$/).nullable().default(null),
   })
   .superRefine((v, ctx) => {
@@ -56,15 +59,17 @@ const Body = z
     number: v.kind === 'idol' ? v.number : '',
     decade: v.kind === 'crest' && v.decade,
     level: v.kind === 'trophy' ? v.level : null,
+    match: ['trophy', 'moment'].includes(v.kind) ? v.match : null,
   }));
 
 /** Leva uma proposta para a página. A correção muda a original e some. */
 async function approve(id: unknown) {
   const doc = await History.findOneAndUpdate({ _id: id as string, status: 'pending' }, { status: 'approved', reason: '' }, { returnDocument: 'after' });
   if (!doc) throw notFound('Essa proposta já foi respondida.');
+  if (doc.kind === 'match') return publishSheet(doc);
   if (!doc.replaces) return doc;
-  const { team, slug: key, topic, name, year, until, decade, level, number, text, source, photo } = doc;
-  const old = await History.findOneAndUpdate({ _id: doc.replaces, status: 'approved' }, { team, slug: key, topic, name, year, until, decade, level, number, text, source, photo });
+  const { team, slug: key, topic, name, year, until, decade, level, number, text, source, photo, match } = doc;
+  const old = await History.findOneAndUpdate({ _id: doc.replaces, status: 'approved' }, { team, slug: key, topic, name, year, until, decade, level, number, text, source, photo, match });
   // a original foi apagada nesse meio tempo: a correção entra no lugar dela
   if (!old) return doc.set({ replaces: null }).save();
   await doc.deleteOne();
@@ -76,17 +81,41 @@ async function approve(id: unknown) {
   return (await History.findById(old._id))!;
 }
 
+/** A súmula aprovada passa a ser parte do jogo, e a proposta some. */
+async function publishSheet(doc: HistoryDoc) {
+  const { text, source, photo, author } = doc;
+  const old = await Match.findOneAndUpdate({ _id: doc.match }, { sheet: { ...doc.sheet!, text, source, photo, author } }).lean();
+  if (!old) throw notFound('Jogo não encontrado.');
+  await History.deleteOne({ _id: doc._id });
+  const before = old.sheet?.photo;
+  if (before && before !== photo) {
+    await History.updateMany({ match: old._id, photo: before }, { photo });
+    await discardImages([before]);
+  }
+  return doc;
+}
+
 /** A foto que só esta proposta usa. */
 async function dropPhoto(doc: { _id: HistoryDoc['_id']; photo: string | null }) {
-  if (doc.photo && !(await History.exists({ _id: { $ne: doc._id }, photo: doc.photo }))) await discardImages([doc.photo]);
+  if (doc.photo && !(await History.exists({ _id: { $ne: doc._id }, photo: doc.photo })) && !(await Match.exists({ 'sheet.photo': doc.photo }))) await discardImages([doc.photo]);
+}
+
+/** Guarda uma proposta com a foto dela. De quem administra, já sai publicada. */
+export async function propose(req: Request, data: Partial<HistoryDoc>, keptPhoto?: string | null) {
+  const admin = await isAdmin(req);
+  if (!admin && (await History.countDocuments({ author: req.userId, status: 'pending' })) >= MAX_PENDING) throw badRequest(`Você já tem ${MAX_PENDING} propostas esperando resposta.`);
+  const added = data.photo && data.photo !== keptPhoto ? [data.photo] : [];
+  await assertFreshImages(req.userId, added);
+  const doc = await History.create({ ...data, author: req.userId });
+  await attachImages(added);
+  return admin ? approve(doc._id) : doc;
 }
 
 historyRouter.post('/', async (req, res) => {
   const data = Body.parse(req.body);
-  const admin = await isAdmin(req);
   const old = data.replaces ? await History.findOne({ _id: data.replaces, status: 'approved', kind: data.kind }).lean() : null;
   if (data.replaces && !old) throw notFound('Isso não está mais na página do time.');
-  if (!admin && (await History.countDocuments({ author: req.userId, status: 'pending' })) >= MAX_PENDING) throw badRequest(`Você já tem ${MAX_PENDING} propostas esperando resposta.`);
+  if (data.match && !(await Match.exists({ _id: data.match }))) throw notFound('Jogo não encontrado.');
   const key = slug(data.team);
   if (data.kind !== 'crest') {
     const when = ['trophy', 'moment'].includes(data.kind) && { year: data.year };
@@ -94,11 +123,7 @@ historyRouter.post('/', async (req, res) => {
     const single = data.topic && !MANY.includes(data.topic);
     if (same.some((s) => single || slug(s.name) === slug(data.name))) throw badRequest('Isso já está na página do time. Abra e use "Corrigir".', 'duplicate');
   }
-  const added = data.photo && data.photo !== old?.photo ? [data.photo] : [];
-  await assertFreshImages(req.userId, added);
-  const doc = await History.create({ ...data, slug: key, author: req.userId });
-  await attachImages(added);
-  const done = admin ? await approve(doc._id) : doc;
+  const done = await propose(req, { ...data, slug: key } as unknown as Partial<HistoryDoc>, old?.photo);
   res.status(201).json({ item: toHistory(done) });
 });
 
@@ -112,11 +137,11 @@ historyRouter.get('/crests', async (req, res) => {
 /** O que eu propus e ainda não entrou e, para quem administra, o que espera resposta. */
 historyRouter.get('/proposals', async (req, res) => {
   const [mine, waiting] = await Promise.all([
-    History.find({ author: req.userId, status: { $ne: 'approved' } }).sort({ _id: -1 }).limit(100).lean(),
-    (await isAdmin(req)) ? History.find({ status: 'pending' }).sort({ _id: 1 }).limit(100).populate('author', 'name avatar').lean() : [],
+    History.find({ author: req.userId, status: { $ne: 'approved' } }).sort({ _id: -1 }).limit(100).populate('match').lean(),
+    (await isAdmin(req)) ? History.find({ status: 'pending' }).sort({ _id: 1 }).limit(100).populate('author', 'name avatar').populate('match').lean() : [],
   ]);
   const originals = await History.find({ _id: { $in: waiting.map((h) => h.replaces).filter((id) => id) } }).lean();
-  res.json({ mine: mine.map(toHistory), waiting: waiting.map((h) => ({ ...toHistory(h), before: originals.filter((o) => String(o._id) === String(h.replaces)).map(toHistory)[0] ?? null })) });
+  res.json({ mine: mine.map(toProposal), waiting: waiting.map((h) => ({ ...toProposal(h), before: originals.filter((o) => String(o._id) === String(h.replaces)).map(toHistory)[0] ?? null })) });
 });
 
 historyRouter.put('/:id/approve', async (req, res) => {

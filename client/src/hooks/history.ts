@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { SheetInput } from '@/types';
 import * as api from '@/utils/api';
 import { useFeedback } from '@/contexts/FeedbackContext';
 
@@ -16,11 +17,13 @@ function useHistoryMutation<T, R>(mutationFn: (input: T) => Promise<R>) {
   return useMutation({
     mutationFn,
     // a resposta pode chegar tarde: quem já foi atendido some da lista de qualquer jeito
-    onSettled: () => Promise.all([['teams'], ['proposals']].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+    onSettled: () => Promise.all([['teams'], ['proposals'], ['match'], ['player']].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
     onError: notifyError,
   });
 }
 export const useTellHistory = () => useHistoryMutation(api.tellHistory);
 export const useApprove = () => useHistoryMutation(api.approveHistory);
 export const useRefuse = () => useHistoryMutation(({ id, reason }: { id: string; reason: string }) => api.refuseHistory(id, reason));
+export const useTellSheet = () => useHistoryMutation(({ id, input }: { id: string; input: SheetInput }) => api.proposeSheet(id, input));
+export const useRemoveSheet = () => useHistoryMutation(api.removeSheet);
 export const useDeleteHistory = () => useHistoryMutation(api.deleteHistory);

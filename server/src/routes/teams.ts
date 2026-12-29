@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import { History, toHistory } from '../models/History.js';
 import { SUMMARY_PROJECTION, Shirt, toSummary, visibleTo } from '../models/Shirt.js';
+import { Match, playedBy, toMatch } from '../models/Match.js';
 import { requireAuth } from '../middleware/auth.js';
 import { notFound } from '../lib/errors.js';
 import { thumbUrl } from '../lib/storage.js';
@@ -54,12 +55,13 @@ teamsRouter.get('/', async (req: Request, res) => {
 teamsRouter.get('/:slug', async (req, res) => {
   const key = slug(req.params.slug);
   const seen = await visibleTo(req);
-  const [spellings, history] = await Promise.all([
+  const [spellings, history, matches] = await Promise.all([
     Shirt.distinct('team', { $and: [{ team: { $ne: '' } }, seen] }),
     History.find({ slug: key, status: 'approved' }).sort({ year: 1, _id: 1 }).populate('author', 'name avatar').lean(),
+    Match.find(playedBy(key)).sort({ date: 1 }).limit(MAX_SHIRTS).lean(),
   ]);
   const shirts = await Shirt.find({ $and: [{ team: { $in: spellings.filter((n) => slug(n) === key) } }, seen] }, PROJECTION).lean();
-  if (!shirts.length && !history.length) throw notFound('Time não encontrado.');
+  if (!shirts.length && !history.length && !matches.length) throw notFound('Time não encontrado.');
   history.sort((a, b) => Number(!a.year) - Number(!b.year)); // sem ano, no fim
   shirts.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || String(a._id).localeCompare(String(b._id)));
 
@@ -79,7 +81,7 @@ teamsRouter.get('/:slug', async (req, res) => {
   const of = (kind: string) => history.filter((h) => h.kind === kind).map(toHistory);
   res.json({
     slug: key,
-    name: commonest([...shirts.map((s) => s.team), ...history.map((h) => h.team)]),
+    name: commonest([...shirts.map((s) => s.team), ...history.map((h) => h.team), ...matches.map((m) => (slug(m.home) === key ? m.home : m.away))]),
     trophies: of('trophy'),
     idols: of('idol'),
     crests: of('crest'),
@@ -87,6 +89,7 @@ teamsRouter.get('/:slug', async (req, res) => {
     stadiums: of('stadium'),
     coaches: of('coach'),
     facts: of('fact'),
+    matches: matches.map((m) => ({ ...toMatch(m, req.userId), text: m.sheet!.text })),
     makers: marks((s) => s.maker || ''),
     sponsors: marks((s) => s.sponsors || ''),
     collectors: new Set(shirts.map((s) => String(s.owner))).size,
