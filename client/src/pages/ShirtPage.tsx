@@ -12,6 +12,7 @@ import { useDeleteShirt, useShirt } from '@/hooks/shirts';
 import { Avatar, Button, ButtonLink, ErrorState, Loading } from '@/components/ui';
 import { Comments } from '@/components/Comments';
 import { ShirtRecord } from '@/components/ShirtRecord';
+import { ShirtQr } from '@/components/ShirtQr';
 import { LikeButton } from '@/components/LikeButton';
 
 // three.js é pesado: só baixa quando alguém abre o 3D
@@ -180,6 +181,7 @@ export function ShirtPage() {
   const navigate = useNavigate();
   const query = useShirt(id);
   const remove = useDeleteShirt();
+  const [qr, setQr] = useState(false);
   const [show, setShow] = useState<{ mark: string } | null>(null);
 
   if (query.isPending) return <Loading />;
@@ -249,6 +251,7 @@ export function ShirtPage() {
           {shirt.isMine ? (
             <>
               <ButtonLink to={`/camisas/${shirt.id}/editar`}>{t('common.edit')}</ButtonLink>
+              <Button onClick={() => setQr(true)}>{t('qr.open')}</Button>
               <Button $variant="danger" onClick={handleDelete} disabled={remove.isPending}>
                 {t('common.delete')}
               </Button>
@@ -260,6 +263,7 @@ export function ShirtPage() {
           )}
         </Row>
         <Comments shirtId={shirt.id} />
+        {qr && <ShirtQr shirt={shirt} onClose={() => setQr(false)} />}
       </Info>
     </Layout>
   );

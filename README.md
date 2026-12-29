@@ -70,6 +70,8 @@ não entra. Quem restaura noutra máquina cria um novo.
 - **Pontos no 3D:** o dono marca assinaturas, patches e detalhes direto na camisa. A assinatura traçada por
   cima da tinta vira animação: a tinta da foto some e é revelada de novo na ordem do traço
   (`client/src/three/signature.ts`). Trocar a foto daquele lado apaga o traço, porque a tinta muda de lugar.
+- **QR Code:** cada camisa tem o seu, com o endereço `/camisas/<id>`. Como ele vai impresso, essa rota não pode
+  mudar. Em produção, defina `VITE_PUBLIC_URL` no client.
 - **Jogos:** são de todos. Mandante, visitante e data identificam o jogo, e só quem cadastrou corrige.
 - **Erros:** o Express 5 encaminha qualquer falha para `server/src/lib/errors.ts`. As respostas de erro
   trazem um `code`, que o client traduz.

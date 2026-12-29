@@ -351,6 +351,21 @@ const pt = {
   'ink.area': 'Área visível',
   'ink.undo': 'Desfazer',
   'ink.clear': 'Limpar',
+
+  'qr.open': 'QR Code',
+  'qr.title': 'QR Code da camisa',
+  'qr.help': 'Imprima e deixe junto da camisa: quem apontar a câmera cai direto nesta página.',
+  'qr.alt': 'QR Code de {{name}}',
+  'qr.onlyHere': 'Ainda não imprima: este endereço só abre neste computador. O código definitivo sai quando o site estiver no ar.',
+  'qr.friends': 'Só os seus amigos vão conseguir abrir. Para todo mundo ver, mude “Quem pode ver” em Editar.',
+  'qr.private': 'Só você vai conseguir abrir. Para outras pessoas verem, mude “Quem pode ver” em Editar.',
+  'qr.copy': 'Copiar imagem',
+  'qr.print': 'Imprimir',
+  'qr.download': 'Baixar',
+  'qr.copyLink': 'Copiar link',
+  'qr.copied': 'QR Code copiado.',
+  'qr.linkCopied': 'Link copiado.',
+  'qr.copyFailed': 'O navegador não deixou copiar. Use Baixar.',
 };
 
 /** pt é a referência: faltar uma chave nos outros idiomas vira erro de compilação. */
@@ -685,6 +700,21 @@ const en: Dict = {
   'ink.area': 'Visible area',
   'ink.undo': 'Undo',
   'ink.clear': 'Clear',
+
+  'qr.open': 'QR code',
+  'qr.title': 'Shirt QR code',
+  'qr.help': 'Print it and keep it with the shirt: anyone who points a camera at it lands right on this page.',
+  'qr.alt': 'QR code for {{name}}',
+  'qr.onlyHere': 'Don’t print it yet: this address only opens on this computer. The final code comes once the site is online.',
+  'qr.friends': 'Only your friends will be able to open it. To let everyone in, change “Who can see it” under Edit.',
+  'qr.private': 'Only you will be able to open it. To let others in, change “Who can see it” under Edit.',
+  'qr.copy': 'Copy image',
+  'qr.print': 'Print',
+  'qr.download': 'Download',
+  'qr.copyLink': 'Copy link',
+  'qr.copied': 'QR code copied.',
+  'qr.linkCopied': 'Link copied.',
+  'qr.copyFailed': 'Your browser blocked copying. Use Download.',
 };
 
 const es: Dict = {
@@ -1015,6 +1045,21 @@ const es: Dict = {
   'ink.area': 'Área visible',
   'ink.undo': 'Deshacer',
   'ink.clear': 'Limpiar',
+
+  'qr.open': 'Código QR',
+  'qr.title': 'Código QR de la camiseta',
+  'qr.help': 'Imprimilo y dejalo junto a la camiseta: quien apunte la cámara llega directo a esta página.',
+  'qr.alt': 'Código QR de {{name}}',
+  'qr.onlyHere': 'Todavía no lo imprimas: esta dirección solo abre en esta computadora. El código definitivo sale cuando el sitio esté en línea.',
+  'qr.friends': 'Solo tus amigos van a poder abrirla. Para que la vean todos, cambiá “Quién puede verla” en Editar.',
+  'qr.private': 'Solo vos vas a poder abrirla. Para que otros la vean, cambiá “Quién puede verla” en Editar.',
+  'qr.copy': 'Copiar imagen',
+  'qr.print': 'Imprimir',
+  'qr.download': 'Descargar',
+  'qr.copyLink': 'Copiar enlace',
+  'qr.copied': 'Código QR copiado.',
+  'qr.linkCopied': 'Enlace copiado.',
+  'qr.copyFailed': 'El navegador no dejó copiar. Usá Descargar.',
 };
 
 export const TRANSLATIONS: Record<Locale, Dict> = { 'pt-BR': pt, en, es };
