@@ -374,7 +374,7 @@ function Piece({ item, team, onClose }: { item: History; team: Team; onClose: ()
   const remove = useDeleteHistory();
   return (
     <ArchiveReader
-      pieces={team.archive}
+      pieces={team.archive.filter((h) => (h.medium === 'edition') === (item.medium === 'edition'))}
       start={item.id}
       onClose={onClose}
       tools={(h, close) => (
@@ -443,6 +443,8 @@ export function TeamPage() {
     team.collectors > 0 && t(team.collectors === 1 ? 'team.collector' : 'team.collectors', { n: team.collectors }),
     years.length > 1 && t('team.span', { from: Math.min(...years), to: Math.max(...years) }),
   ].filter(Boolean);
+  const covers = team.archive.filter((h) => h.medium === 'edition');
+  const papers = team.archive.filter((h) => h.medium !== 'edition');
   const waiting = proposals?.waiting.length ?? 0;
   const tell = (kind: string) => `/times/${team.slug}/contar?tipo=${kind}`;
   return (
@@ -475,11 +477,18 @@ export function TeamPage() {
       <Timeline team={team} onOpen={setOpen} />
       <HistoricMatches matches={team.matches} />
 
-      {team.archive.length > 0 && (
+      {papers.length > 0 && (
         <Section id="acervo">
           <h2>{t('archive.title')}</h2>
           <p>{t('archive.intro')}</p>
-          <ArchiveWall pieces={team.archive} onOpen={setOpen} />
+          <ArchiveWall pieces={papers} onOpen={setOpen} />
+        </Section>
+      )}
+      {covers.length > 0 && (
+        <Section id="capas">
+          <h2>{t('archive.covers')}</h2>
+          <p>{t('archive.coversIntro')}</p>
+          <ArchiveWall pieces={covers} onOpen={setOpen} />
         </Section>
       )}
 

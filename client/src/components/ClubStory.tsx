@@ -250,7 +250,7 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
     for (const m of team.matches) if (!told.has(m.id)) at({ year: Number(m.date.slice(0, 4)) }).events.push({ ...m, kind: 'game', year: Number(m.date.slice(0, 4)), decade: false });
     // a peça de um jogo já contado aparece junto dele
     const placed = new Set([...told, ...team.matches.map((m) => m.id)]);
-    for (const h of team.archive) if (!h.match || !placed.has(h.match)) at(h).events.push(h);
+    for (const h of team.archive) if (h.medium !== 'edition' && (!h.match || !placed.has(h.match))) at(h).events.push(h);
     for (const { events } of map.values()) events.sort((a, b) => Number(b.decade) - Number(a.decade) || a.year! - b.year! || dayOf(a).localeCompare(dayOf(b)));
     return [...map].sort(([a], [b]) => a - b);
   }, [team]);
@@ -402,7 +402,7 @@ export function HistoricMatches({ matches }: { matches: Team['matches'] }) {
 /** O que a página ainda não tem, cada um levando direto para o formulário certo. */
 export function Missing({ team }: { team: Team }) {
   const { t } = useT();
-  const kinds = ([['match', team.matches], ['archive', team.archive], ['moment', team.moments], ['stadium', team.stadiums], ['coach', team.coaches]] as [HistoryKind, unknown[]][]).filter(([, list]) => !list.length).map(([k]) => ({ key: k, label: t(`history.kind.${k}`), to: `tipo=${k}` }));
+  const kinds = ([['match', team.matches], ['archive', team.archive.filter((h) => h.medium !== 'edition')], ['moment', team.moments], ['stadium', team.stadiums], ['coach', team.coaches]] as [HistoryKind, unknown[]][]).filter(([, list]) => !list.length).map(([k]) => ({ key: k, label: t(`history.kind.${k}`), to: `tipo=${k}` }));
   const topics = TOPICS.filter((k) => !team.facts.some((f) => f.topic === k)).map((k) => ({ key: k, label: t(`history.topic.${k}`), to: `tipo=fact&dado=${k}` }));
   const all = [...topics, ...kinds];
   if (!all.length) return null;

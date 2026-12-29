@@ -5,6 +5,7 @@ import type { Shirt } from '@/types';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { slug } from '@/utils/format';
+import { saveBlob } from '@/utils/saveBlob';
 import { Button, Modal } from '@/components/ui';
 
 const Dialog = styled(Modal)`
@@ -98,11 +99,7 @@ export function ShirtQr({ shirt, onClose }: { shirt: Shirt; onClose: () => void 
     }
   }
   async function download() {
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(await png());
-    link.download = `qr-${slug(shirt.name)}.png`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    saveBlob(await png(), `qr-${slug(shirt.name)}.png`);
   }
   /** Imprime só a etiqueta, num tamanho que cabe numa tag de roupa. */
   function print() {

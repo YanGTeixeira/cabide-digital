@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import type { Person, Shirt, Wall } from '@/types';
 import { formatPartialDate, slug } from '@/utils/format';
 import { cardLayer, composePoster, createPhotoScene, drawShot, posterFonts, textLayer, type Film, type Scene } from '@/utils/poster';
+import { saveBlob } from '@/utils/saveBlob';
 import { createScene } from '@/three/poster';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
@@ -271,11 +272,7 @@ export default function ShirtPoster({ shirt, owner, wall: startWall = 'graphite'
   async function download() {
     try {
       const image = await file();
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(image);
-      link.download = image.name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+      saveBlob(image, image.name);
     } catch {
       notify(t('poster.failed'));
     }

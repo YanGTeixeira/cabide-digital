@@ -32,6 +32,8 @@ const Body = z
     medium: z.enum(MEDIUM).nullable().default(null),
     date: optionalDate.default(''),
     outlet: text(80).default(''),
+    deck: text(200).default(''),
+    aside: text(1500).default(''),
     year,
     until: year,
     decade: z.boolean().default(false),
@@ -53,7 +55,8 @@ const Body = z
     if (v.kind === 'archive') {
       if (!v.medium) wrong('Diga se é jornal, foto ou documento.');
       if (!v.date) wrong('Informe a data.');
-      if (!v.photo && !v.text) wrong('Coloque a imagem ou conte o que ela diz.');
+      if (v.medium === 'edition' && !v.match) wrong('Escolha o jogo da capa.');
+      if (v.medium === 'edition' ? !v.text : !v.photo && !v.text) wrong('Coloque a imagem ou conte o que ela diz.');
     } else if (v.text.length > 1000) wrong('O texto pode ter até 1000 letras.');
     if (v.until && (!v.year || v.until < v.year)) wrong('Confira os anos.');
   })
@@ -65,6 +68,8 @@ const Body = z
     medium: v.kind === 'archive' ? v.medium : null,
     date: v.kind === 'archive' ? v.date : '',
     outlet: v.kind === 'archive' ? v.outlet : '',
+    deck: v.medium === 'edition' && v.kind === 'archive' ? v.deck : '',
+    aside: v.medium === 'edition' && v.kind === 'archive' ? v.aside : '',
     year: v.kind === 'archive' ? Number(v.date.slice(0, 4)) : v.kind === 'fact' && v.topic !== 'founded' ? null : v.year,
     until: STAYS.includes(v.kind) ? v.until : null,
     number: v.kind === 'idol' ? v.number : '',
@@ -79,8 +84,8 @@ async function approve(id: unknown) {
   if (!doc) throw notFound('Essa proposta já foi respondida.');
   if (doc.kind === 'match') return publishSheet(doc);
   if (!doc.replaces) return doc;
-  const { team, slug: key, topic, name, medium, date, outlet, year, until, decade, level, number, text, source, photo, match } = doc;
-  const old = await History.findOneAndUpdate({ _id: doc.replaces, status: 'approved' }, { team, slug: key, topic, name, medium, date, outlet, year, until, decade, level, number, text, source, photo, match });
+  const { team, slug: key, topic, name, medium, date, outlet, deck, aside, year, until, decade, level, number, text, source, photo, match } = doc;
+  const old = await History.findOneAndUpdate({ _id: doc.replaces, status: 'approved' }, { team, slug: key, topic, name, medium, date, outlet, deck, aside, year, until, decade, level, number, text, source, photo, match });
   // a original foi apagada nesse meio tempo: a correção entra no lugar dela
   if (!old) return doc.set({ replaces: null }).save();
   await doc.deleteOne();

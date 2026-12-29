@@ -306,7 +306,7 @@ export interface Reputation {
 }
 
 export type HistoryKind = 'trophy' | 'idol' | 'crest' | 'moment' | 'stadium' | 'coach' | 'fact' | 'match' | 'archive';
-export type Medium = 'newspaper' | 'photo' | 'document';
+export type Medium = 'newspaper' | 'photo' | 'document' | 'edition';
 export type FactTopic = 'fullname' | 'founded' | 'city' | 'colors' | 'nickname' | 'mascot' | 'anthem' | 'rival';
 export type TrophyLevel = 'national' | 'regional' | 'state' | 'city' | 'friendly';
 /** Um pedaço da história de um time: taça, ídolo, escudo, momento, estádio, técnico, dado da ficha ou peça do acervo. */
@@ -323,6 +323,9 @@ export interface History {
   medium: Medium | null;
   date: string;
   outlet: string;
+  /** Só na capa feita pelo site: linha de apoio e notas (separadas por linha em branco, com o título na primeira). */
+  deck: string;
+  aside: string;
   year: number | null;
   until: number | null;
   /** Só se sabe a década. */
@@ -369,7 +372,7 @@ export interface Team {
   coaches: History[];
   facts: History[];
   /** Recortes de jornal, fotos e documentos, do mais antigo ao mais novo. */
-  archive: (History & { played: Match | null })[];
+  archive: (History & { played: Match | null; sheet: Sheet | null })[];
   /** Só os que têm súmula. */
   matches: (Match & { phase: string; text: string })[];
   makers: TeamMark[];

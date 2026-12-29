@@ -155,3 +155,23 @@ it('acervo: recorte, foto ou documento, ligado ao jogo de que fala', async () =>
   await chefe.del(`/history/${id}`).expect(204);
   expect(onDisk(photo)).toBe(false);
 });
+
+it('acervo: capa comemorativa, feita da súmula de um jogo', async () => {
+  const [chefe, ana] = [await user('Chefe'), await user('Ana')];
+  await makeAdmin(chefe.id);
+  const match = (await ana.post('/matches').send({ home: 'Avaí', away: 'Vasco', homeScore: 1, awayScore: 6, date: '1983-11-15' }).expect(201)).body.match;
+  const cover = { kind: 'archive', team: 'Avaí', name: 'Casa nova', medium: 'edition', date: '1983-11-16', deck: 'A Ressacada abriu', aside: 'Giro\nPiquet é bi.', text: 'Foi assim.', source: 'Site do clube', match: match.id };
+  await ana.post('/history').send({ ...cover, match: null }).expect(400);
+  await ana.post('/history').send({ ...cover, text: '' }).expect(400);
+  const { id } = (await ana.post('/history').send(cover).expect(201)).body.item;
+  await chefe.put(`/history/${id}/approve`).expect(200);
+  expect((await ana.get('/teams/avai')).body.archive).toMatchObject([{ id, medium: 'edition', deck: 'A Ressacada abriu', aside: 'Giro\nPiquet é bi.', played: { id: match.id }, sheet: null }]);
+
+  const fix = (await ana.post('/history').send({ ...cover, deck: 'Festa e goleada', replaces: id }).expect(201)).body.item;
+  await chefe.put(`/history/${fix.id}/approve`).expect(200);
+  expect((await ana.get(`/matches/${match.id}`)).body.archive).toMatchObject([{ id, deck: 'Festa e goleada' }]);
+
+  // linha de apoio e notas são só da capa
+  const clipping = (await ana.post('/history').send({ ...cover, medium: 'newspaper', date: '1983-11-17' }).expect(201)).body.item;
+  expect(clipping).toMatchObject({ deck: '', aside: '' });
+});

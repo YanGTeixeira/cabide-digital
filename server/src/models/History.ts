@@ -4,8 +4,8 @@ import { toPerson } from './User.js';
 import { toMatch, toSheet, type MatchDoc, type Sheet } from './Match.js';
 
 export const HISTORY_KIND = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact', 'match', 'archive'] as const;
-/** O que é a peça do acervo. */
-export const MEDIUM = ['newspaper', 'photo', 'document'] as const;
+/** O que é a peça do acervo. `edition` é a capa que o próprio site monta a partir da súmula, e nunca se passa por recorte de verdade. */
+export const MEDIUM = ['newspaper', 'photo', 'document', 'edition'] as const;
 /** Os dados da ficha do clube. */
 export const FACT_TOPIC = ['fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival'] as const;
 export const TROPHY_LEVEL = ['national', 'regional', 'state', 'city', 'friendly'] as const;
@@ -24,6 +24,8 @@ export interface HistoryDoc {
   medium: (typeof MEDIUM)[number] | null; // acervo: recorte de jornal, foto ou documento
   date: string; // acervo: quando saiu, como AAAA, AAAA-MM ou AAAA-MM-DD; o ano vai também em year
   outlet: string; // acervo: o jornal, ou de quem é a foto
+  deck: string; // capa: a linha de apoio, embaixo da manchete
+  aside: string; // capa: notas curtas, separadas por linha em branco; a primeira linha de cada uma é o título
   year: number | null;
   until: number | null; // ídolo, técnico e estádio: último ano no time
   decade: boolean; // escudo: só se sabe a década
@@ -51,6 +53,8 @@ const HistorySchema = new Schema<HistoryDoc>(
     medium: { type: String, enum: [...MEDIUM, null], default: null },
     date: { type: String, default: '' },
     outlet: { type: String, default: '' },
+    deck: { type: String, default: '' },
+    aside: { type: String, default: '' },
     year: { type: Number, default: null },
     until: { type: Number, default: null },
     decade: { type: Boolean, default: false },
@@ -83,6 +87,8 @@ export const toHistory = (h: HistoryDoc) => ({
   medium: h.medium ?? null,
   date: h.date ?? '',
   outlet: h.outlet ?? '',
+  deck: h.deck ?? '',
+  aside: h.aside ?? '',
   year: h.year,
   until: h.until,
   decade: h.decade,
@@ -102,7 +108,8 @@ export const toHistory = (h: HistoryDoc) => ({
 /** Uma peça do acervo com o jogo de que ela fala. `match` precisa vir populado. */
 export const toArchive = (h: HistoryDoc) => {
   const match = h.match as unknown as MatchDoc | null;
-  return { ...toHistory(h), played: match?.home ? toMatch(match, '') : null };
+  // só a capa precisa da súmula: ela é feita dela
+  return { ...toHistory(h), played: match?.home ? toMatch(match, '') : null, sheet: h.medium === 'edition' && match?.sheet ? toSheet(match.sheet) : null };
 };
 
 /** Uma proposta com o jogo dela, quando é súmula ou acervo. `match` precisa vir populado. */

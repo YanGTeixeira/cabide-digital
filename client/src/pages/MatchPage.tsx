@@ -62,7 +62,8 @@ export function MatchPage() {
   useTitle(query.data ? matchTitle(query.data.match) : t('matches.title'));
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
-  const { match, sheet, author, home, away, archive, shirts } = query.data;
+  const { match, sheet, author, home, away, shirts } = query.data;
+  const archive = query.data.archive.map((h) => ({ ...h, played: match, sheet }));
   const pages = { home, away };
   async function handleRemove() {
     if (await confirm({ message: t('sheet.confirmRemove'), confirmLabel: t('common.remove') })) remove.mutate(match.id);
@@ -116,19 +117,22 @@ export function MatchPage() {
           )}
         </Section>
       )}
-      {archive.length > 0 && (
-        <Section>
-          <h2>{t('archive.ofMatch')}</h2>
-          <ArchiveWall pieces={archive} onOpen={(h) => setPiece(h.id)} />
-          {piece && (
-            <ArchiveReader
-              pieces={archive}
-              start={piece}
-              onClose={() => setPiece(null)}
-              tools={viewAs ? undefined : (h) => <ButtonLink to={`/times/${h.slug}/contar?corrigir=${h.id}`}>{t(admin ? 'common.edit' : 'team.fix')}</ButtonLink>}
-            />
-          )}
-        </Section>
+      {[archive.filter((h) => h.medium !== 'edition'), archive.filter((h) => h.medium === 'edition')].map(
+        (list, i) =>
+          list.length > 0 && (
+            <Section key={i}>
+              <h2>{t(i ? 'archive.cover' : 'archive.ofMatch')}</h2>
+              <ArchiveWall pieces={list} onOpen={(h) => setPiece(h.id)} />
+            </Section>
+          )
+      )}
+      {piece && (
+        <ArchiveReader
+          pieces={archive}
+          start={piece}
+          onClose={() => setPiece(null)}
+          tools={viewAs ? undefined : (h) => <ButtonLink to={`/times/${h.slug}/contar?corrigir=${h.id}`}>{t(admin ? 'common.edit' : 'team.fix')}</ButtonLink>}
+        />
       )}
       {shirts.length ? (
         <section>

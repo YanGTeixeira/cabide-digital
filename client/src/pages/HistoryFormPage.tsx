@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useQuery } from '@tanstack/react-query';
@@ -19,7 +19,11 @@ import { matchTitle } from '@/components/MatchLine';
 import { TOPICS } from '@/components/ClubStory';
 
 const KINDS: HistoryKind[] = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact', 'match', 'archive'];
-const MEDIA: Medium[] = ['newspaper', 'photo', 'document'];
+const MEDIA: Medium[] = ['newspaper', 'photo', 'document', 'edition'];
+const FrontPage = lazy(() => import('@/components/FrontPage'));
+
+/** O jornal sai no dia seguinte ao do jogo. */
+const nextDay = (iso: string) => (iso.length < 10 ? iso : new Date(Date.parse(iso) + 86_400_000).toISOString().slice(0, 10));
 /** Lei 9.610, arts. 43 e 44: sem assinatura, e nas fotos, o direito dura 70 anos a contar do 1º de janeiro seguinte. */
 const FREE_UNTIL = new Date().getFullYear() - 71;
 const STAYS: HistoryKind[] = ['idol', 'coach', 'stadium'];
@@ -78,6 +82,8 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
     medium: item?.medium ?? ('newspaper' as Medium),
     date: item?.date ?? '',
     outlet: item?.outlet ?? '',
+    deck: item?.deck ?? '',
+    aside: item?.aside ?? '',
     year: item?.year ? String(item.year) : '',
     until: item?.until ? String(item.until) : '',
     decade: item?.decade ?? false,
@@ -101,6 +107,9 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
   const known = useMemo(() => new Map(team.trophies.map((h) => [h.name, h.level!])), [team]);
   const { kind, topic } = draft;
   const archive = kind === 'archive';
+  const cover = archive && draft.medium === 'edition';
+  const chosen = useQuery({ queryKey: ['match', draft.match], queryFn: () => api.fetchMatch(draft.match!), enabled: cover && !!draft.match }).data;
+  const date = cover ? (chosen ? nextDay(chosen.match.date) : '') : draft.date;
   const hasYear = !archive && (kind !== 'fact' || topic === 'founded');
   const nameLabel = kind === 'fact' ? t(`history.topic.${topic}`) : kind === 'crest' || kind === 'match' ? '' : t(({ trophy: 'history.competition', idol: 'history.idol', moment: 'history.happened', stadium: 'history.stadium', coach: 'history.coach', archive: 'archive.headline' } as const)[kind]);
   const yearLabel = t(({ trophy: 'history.year', idol: 'history.from', coach: 'history.from', crest: 'crests.year', stadium: 'history.home', moment: 'history.when', fact: 'history.when', match: 'history.when', archive: 'history.when' } as const)[kind]);
@@ -108,7 +117,7 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
   // a decisão de um título às vezes fica para o ano seguinte
   const year = Number(archive ? draft.date.slice(0, 4) : draft.year);
   const all = game && !team.matches.some((m) => m.id === game.id) ? [game, ...team.matches] : team.matches;
-  const games = ['trophy', 'moment', 'archive'].includes(kind) ? all.filter((m) => m.id === draft.match || [year, year + 1].includes(Number(m.date.slice(0, 4)))) : [];
+  const games = ['trophy', 'moment', 'archive'].includes(kind) ? all.filter((m) => cover || m.id === draft.match || [year, year + 1].includes(Number(m.date.slice(0, 4)))) : [];
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -116,12 +125,14 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
     const wrong = (y: number | null) => y !== null && !(y >= 1860 && y <= 2100);
     if (kind === 'crest' && !draft.photo) return setError(t('crests.needPhoto'));
     if (kind !== 'crest' && !draft.name.trim()) return setError(t('history.needName'));
-    if (archive && !/^\d{4}(-\d{2}){0,2}$/.test(draft.date)) return setError(t('archive.needDate'));
+    if (cover && !chosen) return setError(t('archive.needMatch'));
+    if (archive && !/^\d{4}(-\d{2}){0,2}$/.test(date)) return setError(t('archive.needDate'));
+    if (cover && !draft.text.trim()) return setError(t('archive.needText'));
     if (archive && !draft.photo && !draft.text.trim()) return setError(t('archive.needImage'));
     if (wrong(year) || wrong(until) || (hasYear && !STAYS.includes(kind) && !year) || (until && (!year || until < year))) return setError(t('wishes.badYear'));
     if (draft.source.trim().length < 3) return setError(t('history.needSource'));
     // mudou de tipo no meio: o que é só do acervo não vai junto
-    const own = archive ? {} : { medium: null, date: '', outlet: '' };
+    const own = archive ? { date } : { medium: null, date: '', outlet: '', deck: '', aside: '' };
     const input: HistoryInput = { ...draft, ...own, team: team.name, topic: kind === 'fact' ? topic : null, year: hasYear ? year : null, until: STAYS.includes(kind) ? until : null, replaces: item?.id ?? null };
     try {
       await tell.mutateAsync(input);
@@ -164,7 +175,7 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
       {!admin && <p className="hint">{t('history.hint')}</p>}
       {archive && (
         <>
-          <p className="hint">{t('archive.rights', { year: FREE_UNTIL })}</p>
+          <p className="hint">{cover ? t('archive.coverHint') : t('archive.rights', { year: FREE_UNTIL })}</p>
           <FilterBar role="group" aria-label={t('archive.what')}>
             {MEDIA.map((m) => (
               <FilterButton key={m} type="button" aria-pressed={m === draft.medium} onClick={() => update({ medium: m })}>
@@ -198,10 +209,12 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
       <div className="pair">
         {archive && (
           <>
-            <Field label={t('archive.date')}>
-              <PartialDateInput value={draft.date} onChange={(date) => update({ date })} />
-            </Field>
-            <Field label={t(draft.medium === 'newspaper' ? 'archive.paper' : 'archive.credit')}>
+            {!cover && (
+              <Field label={t('archive.date')}>
+                <PartialDateInput value={draft.date} onChange={(date) => update({ date })} />
+              </Field>
+            )}
+            <Field label={t(cover ? 'archive.caption' : draft.medium === 'newspaper' ? 'archive.paper' : 'archive.credit')}>
               <Input value={draft.outlet} maxLength={80} onChange={(e) => update({ outlet: e.target.value })} />
             </Field>
           </>
@@ -251,9 +264,19 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
           </Select>
         </Field>
       )}
-      <Field label={t(archive ? 'archive.text' : 'crests.text')}>
+      {cover && (
+        <Field label={t('archive.deck')}>
+          <Input value={draft.deck} maxLength={200} onChange={(e) => update({ deck: e.target.value })} />
+        </Field>
+      )}
+      <Field label={t(cover ? 'archive.article' : archive ? 'archive.text' : 'crests.text')}>
         <Textarea value={draft.text} maxLength={archive ? 4000 : 1000} onChange={(e) => update({ text: e.target.value })} style={{ minHeight: 120 }} />
       </Field>
+      {cover && (
+        <Field label={t('archive.aside')}>
+          <Textarea value={draft.aside} maxLength={1500} placeholder={t('archive.asideHint')} onChange={(e) => update({ aside: e.target.value })} style={{ minHeight: 90 }} />
+        </Field>
+      )}
       <Field label={t('history.source')}>
         <Input value={draft.source} maxLength={300} placeholder={t('history.sourcePlaceholder')} onChange={(e) => update({ source: e.target.value })} />
       </Field>
@@ -267,6 +290,11 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
           onBusyChange={(delta) => setUploads((n) => n + delta)}
         />
       </div>
+      {cover && chosen && (
+        <Suspense>
+          <FrontPage piece={{ ...draft, date, name: draft.name || t('archive.headline') }} match={chosen.match} sheet={chosen.sheet} />
+        </Suspense>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="actions">
         <Button $variant="solid" disabled={tell.isPending || uploads > 0}>

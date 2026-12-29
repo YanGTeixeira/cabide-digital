@@ -1,16 +1,34 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import type { History, Match } from '@/types';
+import type { History, Match, Sheet } from '@/types';
 import * as api from '@/utils/api';
+import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useWhen } from '@/hooks/useWhen';
 import { Button, IconButton, Modal } from '@/components/ui';
 import { ArrowLeftIcon, CloseIcon } from '@/components/icons';
 import { SourceText } from '@/components/ClubStory';
+import { slug } from '@/utils/format';
+import { paperOf } from '@/utils/papers';
+import { saveBlob } from '@/utils/saveBlob';
 import { matchTitle } from '@/components/MatchLine';
 
-export type Piece = History & { played?: Match | null };
+const FrontPage = lazy(() => import('@/components/FrontPage'));
+
+export type Piece = History & { played?: Match | null; sheet?: Sheet | null };
+const isCover = (h: Piece) => h.medium === 'edition' && !!h.played;
+
+/** Guarda o lugar da folha enquanto as letras do jornal chegam. */
+const Blank = styled.div`
+  aspect-ratio: 1 / 1.38;
+  background: #e9e3d3;
+`;
+const Cover = ({ piece, inner }: { piece: Piece; inner?: Ref<HTMLDivElement> }) => (
+  <Suspense fallback={<Blank />}>
+    <FrontPage ref={inner} piece={piece} match={piece.played!} sheet={piece.sheet ?? null} />
+  </Suspense>
+);
 
 const Wall = styled.ul`
   columns: 250px;
@@ -33,10 +51,10 @@ const Wall = styled.ul`
     font: inherit;
     text-align: left;
   }
-  button:hover b {
+  button:hover > b {
     text-decoration: underline;
   }
-  img {
+  button > img {
     display: block;
     width: 100%;
     max-height: 420px;
@@ -46,7 +64,14 @@ const Wall = styled.ul`
     object-fit: cover;
     object-position: top;
   }
-  b {
+  /* a capa é uma folha inteira, e na parede só se vê */
+  .cover {
+    display: block;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 22px rgba(0, 0, 0, 0.12);
+    pointer-events: none;
+  }
+  button > b {
     display: block;
     font-size: var(--text-md);
     font-weight: 700;
@@ -90,18 +115,25 @@ const Reader = styled(Modal)`
     background: none;
     cursor: zoom-in;
   }
-  .page img {
+  .page button > img {
     display: block;
     max-width: 100%;
     max-height: calc(min(860px, 100dvh - 24px) - 32px);
     object-fit: contain;
+  }
+  .page .cover {
+    display: block;
+    width: min(100%, 720px);
+  }
+  .page[data-zoom] .cover {
+    width: 1080px;
   }
   .page[data-zoom] button {
     width: max-content;
     min-width: 100%;
     cursor: zoom-out;
   }
-  .page[data-zoom] img {
+  .page[data-zoom] button > img {
     max-width: none;
     max-height: none;
   }
@@ -116,7 +148,7 @@ const Reader = styled(Modal)`
     gap: 4px;
     margin: -8px -12px 8px 0;
   }
-  h2 {
+  .told h2 {
     margin: 0;
     font-size: var(--text-xl);
     line-height: 1.2;
@@ -152,7 +184,7 @@ const Reader = styled(Modal)`
     .page {
       max-height: 62dvh;
     }
-    .page img {
+    .page button > img {
       max-height: calc(62dvh - 32px);
     }
     /* fechar e passar ficam à mão, sem rolar até o texto */
@@ -170,7 +202,7 @@ const Reader = styled(Modal)`
 const useCredit = () => {
   const { t } = useT();
   const when = useWhen();
-  return (h: History) => [h.outlet || t(`archive.medium.${h.medium!}`), when(h)].filter(Boolean).join(', ');
+  return (h: History) => [h.medium === 'edition' ? paperOf(h.date).name : h.outlet || t(`archive.medium.${h.medium!}`), when(h)].filter(Boolean).join(', ');
 };
 
 /** A peça de perto: a página do lado, o texto do outro. `tools` são os botões de quem abriu. */
@@ -183,28 +215,58 @@ export function ArchiveReader({ pieces, start, onClose, tools }: { pieces: Piece
   useEffect(() => ref.current?.showModal(), []);
   const item = pieces[Math.min(at, pieces.length - 1)];
   const close = () => ref.current?.close();
+  const cover = isCover(item);
+  const folha = useRef<HTMLDivElement>(null);
+  const [saving, setSaving] = useState(false);
+  const { notifyError } = useFeedback();
+  async function download() {
+    setSaving(true);
+    try {
+      const { toBlob } = await import('html-to-image');
+      const node = folha.current!;
+      const blob = await toBlob(node, { pixelRatio: 1400 / node.offsetWidth });
+      saveBlob(blob!, `${slug(item.name)}.png`);
+    } catch (err) {
+      notifyError(err);
+    } finally {
+      setSaving(false);
+    }
+  }
+  const page = useRef<HTMLDivElement>(null);
   const go = (by: number) => {
     setZoom(false);
+    page.current?.scrollTo(0, 0);
     setAt((n) => (n + by + pieces.length) % pieces.length);
   };
+  // na janela, e não na folha: um botão que se desliga leva o foco embora
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // com a página ampliada, as setas rolam a imagem
+      if (zoom || pieces.length < 2) return;
+      if (e.key === 'ArrowRight') go(1);
+      if (e.key === 'ArrowLeft') go(-1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   return (
     <Reader
       ref={ref}
       aria-labelledby="piece-title"
       onClose={onClose}
       onClick={(e) => e.target === ref.current && close()}
-      onKeyDown={(e) => {
-        // com a página ampliada, as setas rolam a imagem
-        if (zoom || pieces.length < 2) return;
-        if (e.key === 'ArrowRight') go(1);
-        if (e.key === 'ArrowLeft') go(-1);
-      }}
     >
-      <div data-plain={item.photo ? undefined : true}>
-        {item.photo && (
-          <div className="page" key={item.id} data-zoom={zoom || undefined}>
+      <div data-plain={item.photo || cover ? undefined : true}>
+        {(item.photo || cover) && (
+          <div className="page" ref={page} data-zoom={zoom || undefined}>
             <button onClick={() => setZoom((z) => !z)} aria-label={t(zoom ? 'archive.fit' : 'archive.zoom')}>
-              <img src={api.mediaUrl(item.photo)} alt={item.name} />
+              {cover ? (
+                <span className="cover" key={item.id}>
+                  <Cover piece={item} inner={folha} />
+                </span>
+              ) : (
+                <img key={item.id} src={api.mediaUrl(item.photo!)} alt={item.name} />
+              )}
             </button>
           </div>
         )}
@@ -226,6 +288,7 @@ export function ArchiveReader({ pieces, start, onClose, tools }: { pieces: Piece
           </div>
           <h2 id="piece-title">{item.name}</h2>
           <p className="when">{credit(item)}</p>
+          {cover && <p className="text">{t('archive.fiction')}</p>}
           {item.text && <p className="text">{item.text}</p>}
           {item.played && (
             <p className="text">
@@ -247,7 +310,14 @@ export function ArchiveReader({ pieces, start, onClose, tools }: { pieces: Piece
               </>
             )}
           </p>
-          {tools && <div className="tools">{tools(item, close)}</div>}
+          <div className="tools">
+            {cover && (
+              <Button $variant="solid" disabled={saving} onClick={download}>
+                {t('archive.download')}
+              </Button>
+            )}
+            {tools?.(item, close)}
+          </div>
         </div>
       </div>
     </Reader>
@@ -265,7 +335,13 @@ export function ArchiveWall({ pieces, onOpen }: { pieces: Piece[]; onOpen: (h: P
         {(all ? pieces : pieces.slice(0, SHOWN)).map((h) => (
           <li key={h.id}>
             <button onClick={() => onOpen(h)}>
-              {h.photo && <img src={api.mediaUrl(h.photo)} alt="" loading="lazy" />}
+              {isCover(h) ? (
+                <span className="cover" aria-hidden>
+                  <Cover piece={{ ...h, photo: h.thumb }} />
+                </span>
+              ) : (
+                h.photo && <img src={api.mediaUrl(h.photo)} alt="" loading="lazy" />
+              )}
               <b>{h.name}</b>
               <small>{credit(h)}</small>
             </button>
@@ -302,7 +378,7 @@ const Row = styled.div`
 /** As peças de um jogo, pequenas, ao lado do que está sendo contado. */
 export function ArchiveRow({ pieces, onOpen }: { pieces: Piece[]; onOpen: (h: Piece) => void }) {
   const { t } = useT();
-  const shown = pieces.filter((p) => p.thumb);
+  const shown = pieces.filter((p) => p.thumb && p.medium !== 'edition');
   if (!shown.length) return null;
   return (
     <Row>
