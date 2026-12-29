@@ -4,7 +4,8 @@
  *
  * Com DESTINO_PASTA, as fotos vão para essa pasta; sem, vão para dentro do banco (STORAGE=mongo).
  * As outras contas ficam: cada pessoa decide se quer entrar. Por isso também não vão amigos,
- * mensagens, nem comentários e curtidas de outras pessoas.
+ * mensagens, nem comentários e curtidas de outras pessoas. A história dos times já aprovada é de todos
+ * e vai inteira; a que outra pessoa escreveu chega sem o nome dela.
  */
 import 'dotenv/config';
 import { copyFile, cp, mkdir, readFile } from 'node:fs/promises';
@@ -36,14 +37,18 @@ async function run() {
       s.commentCount = comments.filter((c) => String(c.shirt) === String(s._id)).length;
     }
     const matches = await from.collection('matches').find({ _id: { $in: shirts.flatMap((s) => (s.matches ?? []).map((m: any) => m.match)) } }).toArray();
-    const images = await from.collection('images').find({ ...owned, attached: true }).toArray();
     const sponsors = await from.collection('sponsors').find(owned).toArray();
     const wishes = await from.collection('wishes').find(owned).toArray();
-    const histories = await from.collection('histories').find({ author: user._id }).toArray();
+    const histories = await from.collection('histories').find({ $or: [{ author: user._id }, { status: 'approved' }] }).toArray();
+    const shared = histories.filter((h) => h.photo).map((h) => h.photo);
+    const images = (await from.collection('images').find({ attached: true, $or: [owned, { url: { $in: shared } }] }).toArray()).map((i) => ({ ...i, owner: user._id }));
+    for (const h of histories) if (String(h.author) !== String(user._id)) h.author = null;
     const rooms = await from.collection('rooms').find(owned).toArray();
 
     // arquivos primeiro e a conta por último: se cair no meio, basta rodar de novo
-    const names = images.flatMap((i) => filesOf(i.url)).filter((n) => existsSync(path.join(uploadDir(), n)));
+    const all = images.flatMap((i: any) => filesOf(i.url));
+    const names = all.filter((n) => existsSync(path.join(uploadDir(), n)));
+    if (names.length < all.length) console.warn(`[dados] ${all.length - names.length} arquivos de foto não estão em ${uploadDir()} e não vão.`);
     if (folder) await mkdir(folder, { recursive: true });
     let done = 0;
     const next = names[Symbol.iterator]();
