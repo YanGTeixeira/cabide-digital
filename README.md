@@ -64,6 +64,10 @@ não entra. Quem restaura noutra máquina cria um novo.
   R2, basta trocar `server/src/lib/storage.ts`. O `npm run backup` já inclui essa pasta.
 - **Visibilidade:** cada camisa é pública, só para amigos ou privada. A regra fica em `visibleTo`
   (`server/src/models/Shirt.ts`), e toda leitura de camisa de outra pessoa deve passar por ela.
+- **Ficha da camisa:** assinaturas, jogos, procedência e valores são opcionais. Procedência, valores e
+  certificados têm privacidade própria (`toDetail`, em `Shirt.ts`), começam em "Só eu" e nunca abrem mais do
+  que a camisa.
+- **Jogos:** são de todos. Mandante, visitante e data identificam o jogo, e só quem cadastrou corrige.
 - **Erros:** o Express 5 encaminha qualquer falha para `server/src/lib/errors.ts`. As respostas de erro
   trazem um `code`, que o client traduz.
 - **Idiomas:** português, inglês e espanhol. O português é a referência: uma chave que falte nos outros

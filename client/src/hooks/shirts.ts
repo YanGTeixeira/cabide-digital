@@ -34,6 +34,8 @@ function useRefreshShirts() {
       queryClient.invalidateQueries({ queryKey: ['shirts'] }),
       queryClient.invalidateQueries({ queryKey: ['feed'] }),
       queryClient.invalidateQueries({ queryKey: ['userShirts'] }),
+      queryClient.invalidateQueries({ queryKey: ['match'] }),
+      queryClient.invalidateQueries({ queryKey: ['player'] }),
       id && queryClient.invalidateQueries({ queryKey: ['shirt', id] }),
     ]);
 }

@@ -1,5 +1,5 @@
 import type {
-  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, NeckPoint, NeckSides, Person, PublicUser, Relationship, Shirt, ShirtInput, ShirtSummary, UploadedImage, User,
+  ChatMessage, Comment, Conversation, FeedFilter, FeedPost, Match, MatchInput, NeckPoint, NeckSides, Person, PublicUser, Relationship, Shirt, ShirtInput, ShirtSummary, UploadedImage, User,
 } from '@/types';
 
 const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
@@ -66,14 +66,23 @@ export const uploadImage = (file: File) => post<UploadedImage>('/images', file);
 
 export const fetchShirts = () => get<{ shirts: ShirtSummary[] }>('/shirts');
 export const fetchShirt = (id: string) => get<{ shirt: Shirt; owner: Person }>(`/shirts/${id}`);
-export const createShirt = (input: ShirtInput) => post<{ shirt: Shirt }>('/shirts', input);
-export const updateShirt = (id: string, input: ShirtInput) => put<{ shirt: Shirt }>(`/shirts/${id}`, input);
+// a tela guarda o jogo inteiro; o servidor só precisa saber qual é
+const toBody = (input: ShirtInput) => ({ ...input, matches: input.matches.map((m) => ({ ...m, match: m.match.id })) });
+export const createShirt = (input: ShirtInput) => post<{ shirt: Shirt }>('/shirts', toBody(input));
+export const updateShirt = (id: string, input: ShirtInput) => put<{ shirt: Shirt }>(`/shirts/${id}`, toBody(input));
 export const deleteShirt = (id: string) => del(`/shirts/${id}`);
 export const rebuildModel3d = (id: string) => post<{ shirt: Shirt }>(`/shirts/${id}/model3d`);
 export const fetchNeck = (id: string) => get<{ sides: NeckSides }>(`/shirts/${id}/model3d/neck`);
 export const saveNeck = (id: string, necks: Partial<Record<'f' | 'b', NeckPoint[]>>) => put<{ shirt: Shirt }>(`/shirts/${id}/model3d/neck`, necks);
 export const setFavorite = (id: string, favorite: boolean) => put<{ favorite: boolean }>(`/shirts/${id}/favorite`, { favorite });
 export const setLike = (id: string, liked: boolean) => put<{ likeCount: number; likedByMe: boolean }>(`/shirts/${id}/like`, { liked });
+
+export const searchMatches = (q: string) => get<{ matches: Match[] }>(`/matches?q=${encodeURIComponent(q)}`);
+export const fetchMatch = (id: string) => get<{ match: Match; shirts: ShirtSummary[] }>(`/matches/${id}`);
+/** Se o jogo já existe, devolve o que está cadastrado. */
+export const createMatch = (input: MatchInput) => post<{ match: Match }>('/matches', input);
+export const updateMatch = (id: string, input: MatchInput) => put<{ match: Match }>(`/matches/${id}`, input);
+export const fetchPlayer = (slug: string) => get<{ name: string; worn: ShirtSummary[]; signed: ShirtSummary[] }>(`/players/${encodeURIComponent(slug)}`);
 
 export function fetchFeed(filter: FeedFilter, cursor: string | null) {
   const query = new URLSearchParams({ filter, ...(cursor && { cursor }) });

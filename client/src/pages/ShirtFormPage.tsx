@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import type { Shirt, ShirtInput, UploadedImage } from '@/types';
-import { SHIRT_MODELS, SHIRT_TYPES } from '@/utils/shirtHelpers';
+import { EDITIONS, RARITIES, SHIRT_MODELS, SHIRT_TYPES } from '@/utils/shirtHelpers';
 import { useErrorText, useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useMyShirts, useSaveShirt, useShirt } from '@/hooks/shirts';
 import { Button, ErrorState, Field, Input, Loading, PageHeader, Panel, Select, Textarea } from '@/components/ui';
+import { RecordFields } from '@/components/RecordFields';
 import { PhotoInput } from '@/components/PhotoInput';
 
 const MAX_GALLERY = 10;
@@ -14,6 +15,9 @@ const MAX_GALLERY = 10;
 const EMPTY: ShirtInput = {
   name: '', year: null, team: '', size: '', type: 'Primeira camisa', model: 'Manga curta', condition: '', tags: '', details: '',
   status: 'colecao', visibility: 'public', price: null, front: null, back: null, gallery: [], color: null,
+  edition: '', rarity: '', grade: null, maker: '', sponsors: '', player: '', number: '',
+  autographs: [], matches: [], provenance: { from: '', how: '', date: '', notes: '' }, paid: null, worth: null, receipts: [],
+  privacy: { provenance: 'private', value: 'private', certificates: 'private' },
 };
 const toInput = (s: Shirt) => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, s[k as keyof ShirtInput]])) as unknown as ShirtInput;
 
@@ -90,16 +94,22 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
   const [dirty, setDirty] = useState(false);
   const [uploads, setUploads] = useState(0);
   const [error, setError] = useState('');
+  const [round, setRound] = useState(0); // recomeça as partes opcionais a cada camisa em série
   const leaving = useRef(false);
 
   const myShirts = useMyShirts();
-  const teams = useMemo(() => [...new Set(myShirts.data?.map((s) => s.team).filter(Boolean))].sort(), [myShirts.data]);
+  // sugere o que a pessoa já usou, pra não nascerem duas grafias do mesmo nome
+  const known = useMemo(() => {
+    const list = (values: string[]) => [...new Set(values.filter(Boolean))].sort();
+    const shirts = myShirts.data ?? [];
+    return { teams: list(shirts.map((s) => s.team)), makers: list(shirts.map((s) => s.maker)), players: list(shirts.flatMap((s) => [s.player, ...s.signers])) };
+  }, [myShirts.data]);
 
   const update = (patch: Partial<ShirtInput>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setDirty(true);
   };
-  const text = (key: 'name' | 'team' | 'size' | 'condition' | 'tags' | 'details') => ({
+  const text = (key: 'name' | 'team' | 'size' | 'condition' | 'tags' | 'details' | 'maker' | 'sponsors' | 'player' | 'number') => ({
     value: draft[key],
     onChange: (e: { target: { value: string } }) => update({ [key]: e.target.value }),
   });
@@ -123,6 +133,7 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
     const another = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'another';
     if (!draft.front) return setError(t('shirtForm.needFront'));
     if (!draft.name.trim()) return setError(t('shirtForm.needName'));
+    if (draft.autographs.some((a) => !a.signer.trim())) return setError(t('autographs.needSigner'));
     setError('');
     try {
       const { shirt: saved } = await save.mutateAsync({ ...draft, price: draft.status === 'venda' ? draft.price : null });
@@ -130,8 +141,9 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
       setDirty(false);
       if (another) {
         // quem cataloga em série costuma repetir estes campos
-        const { team, size, type, model, condition, visibility } = draft;
-        setDraft({ ...EMPTY, team, size, type, model, condition, visibility });
+        const { team, size, type, model, maker, edition, visibility, privacy } = draft;
+        setDraft({ ...EMPTY, team, size, type, model, maker, edition, visibility, privacy });
+        setRound((n) => n + 1);
         window.scrollTo({ top: 0 });
       } else {
         leaving.current = true;
@@ -209,11 +221,13 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
           <Field label={t('shirtForm.team')}>
             <Input {...text('team')} maxLength={80} list="teams" placeholder={t('shirtForm.teamPlaceholder')} />
           </Field>
-          <datalist id="teams">
-            {teams.map((team) => (
-              <option key={team} value={team} />
-            ))}
-          </datalist>
+          {(['teams', 'makers', 'players'] as const).map((id) => (
+            <datalist key={id} id={id}>
+              {known[id].map((value) => (
+                <option key={value} value={value} />
+              ))}
+            </datalist>
+          ))}
           <Field label={t('shirtForm.year')}>
             <Input
               type="number"
@@ -241,6 +255,38 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
               ))}
             </Select>
           </Field>
+          <Field label={t('record.maker')}>
+            <Input {...text('maker')} maxLength={60} list="makers" placeholder={t('record.makerPlaceholder')} />
+          </Field>
+          <Field label={t('record.sponsors')}>
+            <Input {...text('sponsors')} maxLength={200} />
+          </Field>
+          <Field label={t('record.player')}>
+            <Input {...text('player')} maxLength={80} list="players" placeholder={t('record.playerPlaceholder')} />
+          </Field>
+          <Field label={t('record.number')}>
+            <Input {...text('number')} maxLength={4} inputMode="numeric" />
+          </Field>
+          <Field label={t('record.edition')}>
+            <Select value={draft.edition} onChange={(e) => update({ edition: e.target.value as ShirtInput['edition'] })}>
+              <option value="">{t('record.unknown')}</option>
+              {EDITIONS.map((v) => (
+                <option key={v} value={v}>
+                  {t(`edition.${v}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t('shirtDetail.rarity')}>
+            <Select value={draft.rarity} onChange={(e) => update({ rarity: e.target.value as ShirtInput['rarity'] })}>
+              <option value="">{t('record.rarityAuto')}</option>
+              {RARITIES.map((v) => (
+                <option key={v} value={v}>
+                  {t(`rarity.${v}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </Grid>
       </Panel>
 
@@ -250,9 +296,21 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
           <Field label={t('shirtForm.size')}>
             <Input {...text('size')} maxLength={20} placeholder={t('shirtForm.sizePlaceholder')} />
           </Field>
-          <Field label={t('shirtForm.condition')}>
-            <Input {...text('condition')} maxLength={80} placeholder={t('shirtForm.conditionPlaceholder')} />
+          <Field label={t('record.grade')}>
+            <Select value={draft.grade ?? ''} onChange={(e) => update({ grade: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">{t('record.unknown')}</option>
+              {[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => (
+                <option key={n} value={n}>
+                  {t('record.gradeValue', { n })}
+                </option>
+              ))}
+            </Select>
           </Field>
+          <div className="wide">
+            <Field label={t('shirtForm.condition')}>
+              <Input {...text('condition')} maxLength={80} placeholder={t('shirtForm.conditionPlaceholder')} />
+            </Field>
+          </div>
           <div className="wide">
             <Field label={t('shirtForm.details')}>
               <Textarea {...text('details')} maxLength={3000} placeholder={t('shirtForm.detailsPlaceholder')} />
@@ -265,6 +323,8 @@ function ShirtForm({ shirt }: { shirt?: Shirt }) {
           </div>
         </Grid>
       </Panel>
+
+      <RecordFields key={round} draft={draft} update={update} onBusyChange={trackUpload} />
 
       <Panel>
         <h2>{t('shirtForm.sharing')}</h2>

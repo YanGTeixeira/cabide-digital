@@ -1,4 +1,4 @@
-import type { ShirtSummary } from '@/types';
+import type { Edition, MatchRelation, Rarity, ShirtSummary } from '@/types';
 
 interface Badge {
   id: BadgeId;
@@ -12,11 +12,13 @@ export const SHIRT_POINTS: [number, number][] = [
   [78, 100], [22, 100], [24, 26], [16, 34], [4, 24], [30, 7],
 ];
 
-export function getRarity(shirt: Pick<ShirtSummary, 'year'>): 'Comum' | 'Rara' | 'Muito rara' | 'Lendária' {
-  if (!shirt.year) return 'Comum';
-  if (shirt.year < 1990) return 'Lendária';
-  if (shirt.year < 2000) return 'Muito rara';
-  if (shirt.year < 2015) return 'Rara';
+/** A escolhida pelo dono; sem escolha, pelo ano. Réplica e retrô não ficam raras pelo ano que imitam. */
+export function getRarity({ rarity, edition, year }: Pick<ShirtSummary, 'year' | 'edition' | 'rarity'>): Rarity {
+  if (rarity) return rarity;
+  if (!year || edition === 'retro' || edition === 'replica') return 'Comum';
+  if (year < 1990) return 'Lendária';
+  if (year < 2000) return 'Muito rara';
+  if (year < 2015) return 'Rara';
   return 'Comum';
 }
 
@@ -53,3 +55,6 @@ export const BADGES: Badge[] = [
 
 export const SHIRT_TYPES = ['Primeira camisa', 'Segunda camisa', 'Terceira camisa', 'Camisa de goleiro', 'Especial', 'Outros'] as const;
 export const SHIRT_MODELS = ['Manga curta', 'Manga longa', 'Regata', 'Bermuda', 'Outros'] as const;
+export const RARITIES: Rarity[] = ['Comum', 'Rara', 'Muito rara', 'Lendária'];
+export const EDITIONS: Exclude<Edition, ''>[] = ['original', 'retro', 'replica'];
+export const MATCH_RELATIONS: MatchRelation[] = ['worn', 'prepared', 'attended', 'related'];

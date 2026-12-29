@@ -1,18 +1,25 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { SHIRT_STATUS, SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt, photosOf, shirtImages, toDetail, toSummary, visibleTo } from '../models/Shirt.js';
+import {
+  MATCH_RELATION, SHIRT_EDITION, SHIRT_RARITY, SHIRT_STATUS, SHIRT_VISIBILITY, SUMMARY_PROJECTION, Shirt,
+  allImages, photosOf, shirtImages, toDetail, toSummary, visibleTo, type ShirtDoc,
+} from '../models/Shirt.js';
+import { Match } from '../models/Match.js';
+import { relationshipBetween } from '../models/Friendship.js';
 import { Comment } from '../models/Comment.js';
 import { assertOwnImages, attachImages, discardImages } from '../models/Image.js';
 import { toPerson } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
+import { optionalDate, text } from '../lib/text.js';
 import { canAdjustNeck, forgetSide, model3dEnabled, queueModel3d, readNeck, removeModel3d, saveNeck } from '../lib/model3d.js';
 
 export const shirtsRouter = Router();
 shirtsRouter.use(requireAuth);
 
-const text = (max: number) => z.string().trim().max(max, `Use no máximo ${max} caracteres.`);
 const image = z.string().max(200);
+const money = z.number().min(0, 'Valor inválido.').max(10_000_000, 'Valor inválido.').nullable();
+const visibility = z.enum(SHIRT_VISIBILITY);
 
 const ShirtFields = z.object({
   name: z.string('Informe o nome da camisa.').trim().min(1, 'Informe o nome da camisa.').max(120, 'Nome longo demais.'),
@@ -25,12 +32,40 @@ const ShirtFields = z.object({
   tags: text(300),
   details: text(3000),
   status: z.enum(SHIRT_STATUS),
-  visibility: z.enum(SHIRT_VISIBILITY),
-  price: z.number().min(0, 'Preço inválido.').max(10_000_000, 'Preço inválido.').nullable(),
+  visibility,
+  price: money,
   front: z.string('A foto da frente é obrigatória.').min(1, 'A foto da frente é obrigatória.').max(200),
   back: image.nullable(),
   gallery: z.array(image).max(10, 'São no máximo 10 fotos de detalhe.'),
   color: z.string().regex(/^#[0-9a-f]{6}$/i).nullable(),
+  edition: z.enum(SHIRT_EDITION),
+  rarity: z.enum(SHIRT_RARITY),
+  grade: z.number().int('A conservação vai de 1 a 10.').min(1, 'A conservação vai de 1 a 10.').max(10, 'A conservação vai de 1 a 10.').nullable(),
+  maker: text(60),
+  sponsors: text(200),
+  player: text(80),
+  number: text(4),
+  autographs: z
+    .array(
+      z.object({
+        signer: text(80).min(1, 'Informe quem assinou.'),
+        date: optionalDate.default(''),
+        place: text(120).default(''),
+        notes: text(1000).default(''),
+        photo: image.nullable().default(null),
+        certificate: image.nullable().default(null),
+      })
+    )
+    .max(40, 'São no máximo 40 assinaturas.'),
+  matches: z
+    .array(z.object({ match: z.string().regex(/^[0-9a-f]{24}$/i, 'Jogo inválido.'), relation: z.enum(MATCH_RELATION), notes: text(1000).default('') }))
+    .max(40, 'São no máximo 40 jogos.')
+    .refine((list) => new Set(list.map((m) => m.match)).size === list.length, 'O mesmo jogo aparece duas vezes.'),
+  provenance: z.object({ from: text(120), how: text(60), date: optionalDate, notes: text(1000) }),
+  paid: money,
+  worth: money,
+  receipts: z.array(image).max(5, 'São no máximo 5 recibos.'),
+  privacy: z.object({ provenance: visibility, value: visibility, certificates: visibility }),
 });
 const CreateBody = ShirtFields.partial().required({ name: true, front: true });
 const UpdateBody = ShirtFields.partial();
@@ -40,6 +75,16 @@ function toColumns({ model, ...rest }: z.infer<typeof UpdateBody>) {
   return model === undefined ? rest : { ...rest, garmentModel: model };
 }
 
+async function assertMatches(links: { match: string }[] | undefined) {
+  if (links?.length && (await Match.countDocuments({ _id: { $in: links.map((m) => m.match) } })) !== links.length)
+    throw badRequest('Esse jogo não existe mais. Escolha outro.');
+}
+
+/** Resposta pro dono, com os jogos ligados. */
+async function ownDetail(shirt: { _id: unknown }, userId: string) {
+  return toDetail((await Shirt.findById(shirt._id).populate('matches.match').lean()) as ShirtDoc, userId);
+}
+
 shirtsRouter.get('/', async (req, res) => {
   const shirts = await Shirt.find({ owner: req.userId }, SUMMARY_PROJECTION).sort({ _id: -1 }).lean();
   res.json({ shirts: shirts.map((s) => toSummary(s, req.userId)) });
@@ -47,21 +92,25 @@ shirtsRouter.get('/', async (req, res) => {
 
 shirtsRouter.post('/', async (req, res) => {
   const data = toColumns(CreateBody.parse(req.body));
-  const images = shirtImages({ front: data.front!, back: data.back ?? null, gallery: data.gallery ?? [] });
+  const images = allImages({ front: data.front!, back: data.back ?? null, gallery: data.gallery ?? [], autographs: data.autographs ?? [], receipts: data.receipts ?? [] });
+  await assertMatches(data.matches);
   await assertOwnImages(req.userId, images);
   const shirt = await Shirt.create({ ...data, owner: req.userId });
   await attachImages(images);
   queueModel3d(photosOf(shirt));
-  res.status(201).json({ shirt: toDetail(shirt, req.userId) });
+  res.status(201).json({ shirt: await ownDetail(shirt, req.userId) });
 });
 
 /** Detalhe de qualquer camisa que o usuário possa ver — dele ou de outra pessoa. */
 shirtsRouter.get('/:id', async (req, res) => {
   const shirt = await Shirt.findOne({ _id: req.params.id, ...(await visibleTo(req.userId)) })
     .populate('owner', 'name avatar')
+    .populate('matches.match')
     .lean();
   if (!shirt) throw notFound('Camisa não encontrada.');
-  res.json({ shirt: toDetail(shirt, req.userId), owner: toPerson(shirt.owner) });
+  const owner = toPerson(shirt.owner);
+  const friend = (await relationshipBetween(req.userId, owner.id)) === 'friends';
+  res.json({ shirt: toDetail(shirt, req.userId, friend), owner });
 });
 
 shirtsRouter.put('/:id', async (req, res) => {
@@ -69,10 +118,12 @@ shirtsRouter.put('/:id', async (req, res) => {
   const shirt = await Shirt.findOne({ _id: req.params.id, owner: req.userId });
   if (!shirt) throw notFound('Camisa não encontrada.');
 
-  const before = shirtImages(shirt);
+  await assertMatches(data.matches);
+  const before = allImages(shirt);
   const old = photosOf(shirt);
+  const photosBefore = shirtImages(shirt).join();
   shirt.set(data);
-  const after = shirtImages(shirt);
+  const after = allImages(shirt);
   const added = after.filter((u) => !before.includes(u));
   await assertOwnImages(req.userId, added);
   await shirt.save();
@@ -81,15 +132,15 @@ shirtsRouter.put('/:id', async (req, res) => {
   if (model3dEnabled()) {
     if (old.front !== shirt.front) await forgetSide(shirt.id, 'f');
     if (old.back !== shirt.back) await forgetSide(shirt.id, 'b');
-    if (before.join() !== after.join()) queueModel3d(photosOf(shirt));
+    if (photosBefore !== shirtImages(shirt).join()) queueModel3d(photosOf(shirt));
   }
-  res.json({ shirt: toDetail(shirt, req.userId) });
+  res.json({ shirt: await ownDetail(shirt, req.userId) });
 });
 
 shirtsRouter.delete('/:id', async (req, res) => {
   const shirt = await Shirt.findOneAndDelete({ _id: req.params.id, owner: req.userId });
   if (!shirt) throw notFound('Camisa não encontrada.');
-  await Promise.all([Comment.deleteMany({ shirt: shirt._id }), discardImages(shirtImages(shirt)), removeModel3d(shirt.id)]);
+  await Promise.all([Comment.deleteMany({ shirt: shirt._id }), discardImages(allImages(shirt)), removeModel3d(shirt.id)]);
   res.status(204).end();
 });
 
@@ -99,7 +150,7 @@ shirtsRouter.post('/:id/model3d', async (req, res) => {
   if (!shirt) throw notFound('Camisa não encontrada.');
   if (!model3dEnabled()) throw badRequest('A geração do 3D está desligada neste servidor.', 'model3d_off');
   queueModel3d(photosOf(shirt));
-  res.status(202).json({ shirt: toDetail(shirt, req.userId) });
+  res.status(202).json({ shirt: await ownDetail(shirt, req.userId) });
 });
 
 shirtsRouter.get('/:id/model3d/neck', async (req, res) => {
@@ -116,7 +167,7 @@ shirtsRouter.put('/:id/model3d/neck', async (req, res) => {
   const shirt = await Shirt.findOne({ _id: req.params.id, owner: req.userId });
   if (!shirt || !canAdjustNeck(shirt.id)) throw notFound('Esta camisa não tem gola para ajustar.');
   await saveNeck(photosOf(shirt), necks);
-  res.status(202).json({ shirt: toDetail(shirt, req.userId) });
+  res.status(202).json({ shirt: await ownDetail(shirt, req.userId) });
 });
 
 const FavoriteBody = z.object({ favorite: z.boolean() });

@@ -1,10 +1,43 @@
 import { Schema, model, Types, type QueryFilter } from 'mongoose';
 import { canAdjustNeck, model3dStatus, type Photos } from '../lib/model3d.js';
 import { hasModel3d, model3dVersion, thumbUrl } from '../lib/storage.js';
+import { slug } from '../lib/text.js';
 import { friendIdsOf } from './Friendship.js';
+import { toMatch, type MatchDoc } from './Match.js';
 
 export const SHIRT_STATUS = ['colecao', 'venda', 'troca'] as const;
 export const SHIRT_VISIBILITY = ['public', 'friends', 'private'] as const;
+
+export const SHIRT_EDITION = ['', 'original', 'retro', 'replica'] as const;
+export const SHIRT_RARITY = ['', 'Comum', 'Rara', 'Muito rara', 'Lendária'] as const; // vazio: calculada pelo ano
+export const MATCH_RELATION = ['worn', 'prepared', 'attended', 'related'] as const;
+type Visibility = (typeof SHIRT_VISIBILITY)[number];
+
+export interface Autograph {
+  signer: string;
+  date: string;
+  place: string;
+  notes: string;
+  photo: string | null;
+  certificate: string | null;
+}
+export interface MatchLink {
+  match: Types.ObjectId;
+  relation: (typeof MATCH_RELATION)[number];
+  notes: string;
+}
+export interface Provenance {
+  from: string; // de quem veio ou onde comprou
+  how: string;
+  date: string;
+  notes: string;
+}
+/** Partes da ficha com privacidade própria. Nunca abrem mais do que a camisa inteira. */
+export interface Privacy {
+  provenance: Visibility;
+  value: Visibility; // quanto pagou, quanto vale e os recibos
+  certificates: Visibility;
+}
 
 export interface ShirtDoc {
   _id: Types.ObjectId;
@@ -25,11 +58,29 @@ export interface ShirtDoc {
   back: string | null;
   gallery: string[];
   color: string | null;
+  edition: (typeof SHIRT_EDITION)[number];
+  rarity: (typeof SHIRT_RARITY)[number];
+  grade: number | null; // conservação, de 1 a 10
+  maker: string;
+  sponsors: string;
+  player: string;
+  number: string;
+  people: string[]; // jogador e quem assinou, como endereço: acha as camisas de cada um
+  autographs: Autograph[];
+  matches: MatchLink[];
+  provenance: Provenance;
+  paid: number | null;
+  worth: number | null;
+  receipts: string[];
+  privacy: Privacy;
   favorite: boolean; // marcação pessoal do dono
   likedBy: Types.ObjectId[]; // curtidas sociais
   commentCount: number;
   createdAt: Date;
 }
+
+const text = { type: String, default: '' };
+const privacy = { type: String, enum: SHIRT_VISIBILITY, default: 'private' };
 
 const ShirtSchema = new Schema<ShirtDoc>(
   {
@@ -50,6 +101,27 @@ const ShirtSchema = new Schema<ShirtDoc>(
     back: { type: String, default: null },
     gallery: { type: [String], default: [] },
     color: { type: String, default: null },
+    edition: { type: String, enum: SHIRT_EDITION, default: '' },
+    rarity: { type: String, enum: SHIRT_RARITY, default: '' },
+    grade: { type: Number, default: null },
+    maker: text,
+    sponsors: text,
+    player: text,
+    number: text,
+    people: { type: [String], default: [], index: true },
+    autographs: {
+      type: [new Schema<Autograph>({ signer: text, date: text, place: text, notes: text, photo: { type: String, default: null }, certificate: { type: String, default: null } }, { _id: false })],
+      default: [],
+    },
+    matches: {
+      type: [new Schema<MatchLink>({ match: { type: Schema.Types.ObjectId, ref: 'Match', required: true }, relation: { type: String, enum: MATCH_RELATION, default: 'related' }, notes: text }, { _id: false })],
+      default: [],
+    },
+    provenance: { from: text, how: text, date: text, notes: text },
+    paid: { type: Number, default: null },
+    worth: { type: Number, default: null },
+    receipts: { type: [String], default: [] },
+    privacy: { provenance: privacy, value: privacy, certificates: privacy },
     favorite: { type: Boolean, default: false },
     likedBy: { type: [Schema.Types.ObjectId], ref: 'User', default: [] },
     commentCount: { type: Number, default: 0 },
@@ -58,6 +130,10 @@ const ShirtSchema = new Schema<ShirtDoc>(
 );
 ShirtSchema.index({ owner: 1, _id: -1 });
 ShirtSchema.index({ status: 1, _id: -1 });
+ShirtSchema.index({ 'matches.match': 1 });
+ShirtSchema.pre('save', function () {
+  this.people = [...new Set([this.player, ...this.autographs.map((a) => a.signer)].map(slug).filter(Boolean))];
+});
 
 export const Shirt = model<ShirtDoc>('Shirt', ShirtSchema);
 
@@ -76,6 +152,13 @@ export async function visibleTo(viewerId: string): Promise<QueryFilter<ShirtDoc>
 export const shirtImages = (s: Pick<ShirtDoc, 'front' | 'back' | 'gallery'>) =>
   [s.front, s.back, ...(s.gallery || [])].filter((u): u is string => !!u);
 
+/** Tudo que a camisa guarda: além das fotos dela, as de autógrafos e recibos. */
+export const allImages = (s: Pick<ShirtDoc, 'front' | 'back' | 'gallery' | 'autographs' | 'receipts'>) => [
+  ...shirtImages(s),
+  ...(s.autographs || []).flatMap((a) => [a.photo, a.certificate]).filter((u): u is string => !!u),
+  ...(s.receipts || []),
+];
+
 export const photosOf = (s: Pick<ShirtDoc, '_id' | 'front' | 'back' | 'gallery'>): Photos => ({
   id: s._id.toString(),
   front: s.front,
@@ -84,7 +167,7 @@ export const photosOf = (s: Pick<ShirtDoc, '_id' | 'front' | 'back' | 'gallery'>
 });
 
 /** Versão leve, pra listas: só a miniatura da frente, sem costas nem galeria. */
-export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery'>, viewerId: string) {
+export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery' | 'receipts' | 'provenance' | 'sponsors'>, viewerId: string) {
   const isMine = (((s.owner as any)?._id ?? s.owner) || '').toString() === viewerId;
   return {
     id: s._id.toString(),
@@ -102,6 +185,15 @@ export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery'>, viewerId: strin
     price: s.price ?? null,
     thumb: thumbUrl(s.front),
     color: s.color,
+    edition: s.edition || '',
+    rarity: s.rarity || '',
+    grade: s.grade ?? null,
+    maker: s.maker || '',
+    player: s.player || '',
+    number: s.number || '',
+    signers: (s.autographs || []).map((a) => a.signer),
+    matchCount: s.matches?.length || 0,
+    worth: isMine ? (s.worth ?? null) : null, // nas listas, só o dono soma valores
     model3d: hasModel3d(s._id.toString()),
     isMine,
     favorite: isMine && s.favorite, // é pessoal: visitante não vê
@@ -112,19 +204,42 @@ export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery'>, viewerId: strin
   };
 }
 
-export function toDetail(s: ShirtDoc, viewerId: string) {
+/**
+ * Ficha completa. `friend` diz se quem olha é amigo do dono: sem isso, as partes
+ * reservadas saem vazias, como se não tivessem sido preenchidas.
+ */
+export function toDetail(s: ShirtDoc, viewerId: string, friend = false) {
   const id = s._id.toString();
   const summary = toSummary(s, viewerId);
+  // camisas antigas não têm o campo: tudo reservado
+  const part = { provenance: s.privacy?.provenance || 'private', value: s.privacy?.value || 'private', certificates: s.privacy?.certificates || 'private' };
+  const canSee = (v: string) => summary.isMine || v === 'public' || (v === 'friends' && friend);
   return {
     ...summary,
     front: s.front,
     back: s.back,
     gallery: s.gallery || [],
+    sponsors: s.sponsors || '',
+    autographs: (s.autographs || []).map(({ signer, date, place, notes, photo, certificate }) => ({
+      signer, date, place, notes, photo,
+      certificate: canSee(part.certificates) ? certificate : null,
+    })),
+    // jogos precisam vir com populate; um jogo que sumiu não quebra a ficha
+    matches: (s.matches || [])
+      .filter((m) => (m.match as any)?.home)
+      .map((m) => ({ match: toMatch(m.match as unknown as MatchDoc, viewerId), relation: m.relation, notes: m.notes })),
+    provenance: canSee(part.provenance) && s.provenance ? { from: s.provenance.from || '', how: s.provenance.how || '', date: s.provenance.date || '', notes: s.provenance.notes || '' } : NO_PROVENANCE,
+    paid: canSee(part.value) ? (s.paid ?? null) : null,
+    worth: canSee(part.value) ? (s.worth ?? null) : null,
+    receipts: canSee(part.value) ? s.receipts || [] : [],
+    privacy: summary.isMine ? part : null,
     model3dStatus: model3dStatus(id),
     model3dVersion: model3dVersion(id),
     canAdjustNeck: summary.isMine && canAdjustNeck(id),
   };
 }
 
+const NO_PROVENANCE: Provenance = { from: '', how: '', date: '', notes: '' };
+
 /** Campos que as listas não usam e não precisam sair do banco. */
-export const SUMMARY_PROJECTION = { back: 0, gallery: 0 } as const;
+export const SUMMARY_PROJECTION = { back: 0, gallery: 0, receipts: 0, provenance: 0, sponsors: 0 } as const;

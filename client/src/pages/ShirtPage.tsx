@@ -1,9 +1,9 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import type { Shirt } from '@/types';
 import { mediaUrl } from '@/utils/api';
-import { formatPrice, splitList } from '@/utils/format';
+import { formatPrice, slug, splitList } from '@/utils/format';
 import { getRarity } from '@/utils/shirtHelpers';
 import type { TKey } from '@/i18n/translations';
 import { useFeedback } from '@/contexts/FeedbackContext';
@@ -11,6 +11,7 @@ import { useT } from '@/contexts/LocaleContext';
 import { useDeleteShirt, useShirt } from '@/hooks/shirts';
 import { Avatar, Button, ButtonLink, ErrorState, Loading } from '@/components/ui';
 import { Comments } from '@/components/Comments';
+import { ShirtRecord } from '@/components/ShirtRecord';
 import { LikeButton } from '@/components/LikeButton';
 
 // three.js é pesado: só baixa quando alguém abre o 3D
@@ -104,6 +105,9 @@ const Specs = styled.dl`
     font-weight: 600;
   }
 `;
+const PlayerLink = styled(Link)`
+  text-decoration: underline;
+`;
 const Story = styled.p`
   max-width: 65ch;
   overflow-wrap: anywhere;
@@ -184,12 +188,18 @@ export function ShirtPage() {
     });
   }
 
-  const specs: [TKey, string][] = [
+  const specs: [TKey, ReactNode][] = [
     ['shirtDetail.type', t(`type.${shirt.type}` as TKey)],
     ['shirtDetail.model', t(`model.${shirt.model}` as TKey)],
+    ['record.player', shirt.player && <PlayerLink to={`/jogadores/${slug(shirt.player)}`}>{[shirt.player, shirt.number].filter(Boolean).join(', ')}</PlayerLink>],
+    ['record.number', shirt.player ? '' : shirt.number],
+    ['record.maker', shirt.maker],
+    ['record.sponsors', shirt.sponsors],
+    ['record.edition', shirt.edition && t(`edition.${shirt.edition}`)],
     ['shirtDetail.size', shirt.size],
+    ['record.grade', shirt.grade && t('record.gradeValue', { n: shirt.grade })],
     ['shirtDetail.condition', shirt.condition],
-    ['shirtDetail.rarity', shirt.year ? t(`rarity.${getRarity(shirt)}`) : ''],
+    ['shirtDetail.rarity', shirt.year || shirt.rarity ? t(`rarity.${getRarity(shirt)}`) : ''],
     ['shirtForm.tags', splitList(shirt.tags).join(', ')],
     ['visibility.label', shirt.isMine ? t(`visibility.${shirt.visibility}`) : ''],
   ];
@@ -219,6 +229,7 @@ export function ShirtPage() {
               </div>
             ))}
         </Specs>
+        <ShirtRecord shirt={shirt} />
         <Row>
           <Owner to={shirt.isMine ? '/perfil' : `/pessoas/${owner.id}`}>
             <Avatar person={owner} size={38} />

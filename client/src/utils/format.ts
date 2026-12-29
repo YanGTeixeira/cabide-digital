@@ -32,3 +32,25 @@ export const splitList = (text: string) => text.split(',').map((v) => v.trim()).
 
 /** Pra busca: ignora maiúsculas e acentos ("gremio" encontra "Grêmio"). */
 export const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/** O mesmo endereço que o servidor usa pra jogadores: "Marquinhos Santos" vira "marquinhos-santos". */
+export const slug = (text: string) => normalize(text).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+
+/** "13/05/2012", "05/2012" ou "2012" viram 2012-05-13, 2012-05 e 2012; o resto devolve null. */
+export function parsePartialDate(text: string): string | null {
+  const parts = text.trim().split(/[/.\-\s]+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length > 3 || !/^\d{4}$/.test(parts[parts.length - 1]) || !parts.slice(0, -1).every((p) => /^\d{1,2}$/.test(p))) return null;
+  const [y, m = 1, d = 1] = parts.reverse().map(Number);
+  const date = new Date(y, m - 1, d); // 31/02 viraria março
+  if (y < 1860 || y > 2100 || date.getMonth() !== m - 1 || date.getDate() !== d) return null;
+  return parts.map((p) => p.padStart(2, '0')).join('-');
+}
+/** O caminho de volta, pra editar. */
+export const partialDateText = (iso: string) => iso.split('-').reverse().join('/');
+
+export function formatPartialDate(iso: string, locale: string) {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!m) return iso;
+  return new Date(y, m - 1, d || 1).toLocaleDateString(locale, { year: 'numeric', month: 'long', ...(d && { day: 'numeric' }) });
+}

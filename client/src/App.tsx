@@ -10,7 +10,9 @@ import { AuthPage } from '@/pages/AuthPage';
 import { CollectionPage } from '@/pages/CollectionPage';
 import { FeedPage } from '@/pages/FeedPage';
 import { FriendsPage } from '@/pages/FriendsPage';
+import { MatchPage } from '@/pages/MatchPage';
 import { MessagesPage } from '@/pages/MessagesPage';
+import { PlayerPage } from '@/pages/PlayerPage';
 import { ProfileEditPage } from '@/pages/ProfileEditPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { ShirtFormPage } from '@/pages/ShirtFormPage';
@@ -34,6 +36,8 @@ const router = createBrowserRouter([
       { path: '/camisas/nova', element: <ShirtFormPage key="new" /> },
       { path: '/camisas/:id', element: <ShirtPage /> },
       { path: '/camisas/:id/editar', element: <ShirtFormPage key="edit" /> },
+      { path: '/jogos/:id', element: <MatchPage /> },
+      { path: '/jogadores/:slug', element: <PlayerPage /> },
       { path: '/feed', element: <FeedPage /> },
       { path: '/amigos', element: <FriendsPage /> },
       { path: '/mensagens', element: <MessagesPage /> },

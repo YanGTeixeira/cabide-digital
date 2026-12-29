@@ -1,5 +1,8 @@
 export type ShirtStatus = 'colecao' | 'venda' | 'troca';
 export type Visibility = 'public' | 'friends' | 'private';
+export type Edition = '' | 'original' | 'retro' | 'replica';
+export type Rarity = 'Comum' | 'Rara' | 'Muito rara' | 'Lendária';
+export type MatchRelation = 'worn' | 'prepared' | 'attended' | 'related';
 export type Relationship = 'self' | 'none' | 'friends' | 'outgoing' | 'incoming';
 
 export interface Person {
@@ -7,6 +10,41 @@ export interface Person {
   name: string;
   avatar: string | null;
 }
+
+/** Jogo de verdade, compartilhado por todos. */
+export interface Match {
+  id: string;
+  home: string;
+  away: string;
+  homeScore: number | null;
+  awayScore: number | null;
+  /** AAAA, AAAA-MM ou AAAA-MM-DD, como toda data da ficha. */
+  date: string;
+  competition: string;
+  stadium: string;
+  canEdit: boolean;
+}
+export type MatchInput = Omit<Match, 'id' | 'canEdit'>;
+export interface MatchLink {
+  match: Match;
+  relation: MatchRelation;
+  notes: string;
+}
+export interface Autograph {
+  signer: string;
+  date: string;
+  place: string;
+  notes: string;
+  photo: string | null;
+  certificate: string | null;
+}
+export interface Provenance {
+  from: string;
+  how: string;
+  date: string;
+  notes: string;
+}
+export type Privacy = Record<'provenance' | 'value' | 'certificates', Visibility>;
 
 /** Camisa como vem nas listas: só a miniatura da frente. */
 export interface ShirtSummary {
@@ -25,6 +63,18 @@ export interface ShirtSummary {
   price: number | null;
   thumb: string | null;
   color: string | null;
+  edition: Edition;
+  /** Vazia: calculada pelo ano e pela edição. */
+  rarity: Rarity | '';
+  /** Conservação, de 1 a 10. */
+  grade: number | null;
+  maker: string;
+  player: string;
+  number: string;
+  signers: string[];
+  matchCount: number;
+  /** Valor estimado; nas listas só vem nas camisas do próprio dono. */
+  worth: number | null;
   /** Já tem modelo 3D feito a partir das fotos. */
   model3d: boolean;
   isMine: boolean;
@@ -39,6 +89,14 @@ export interface Shirt extends ShirtSummary {
   front: string | null;
   back: string | null;
   gallery: string[];
+  sponsors: string;
+  autographs: Autograph[];
+  matches: MatchLink[];
+  provenance: Provenance;
+  paid: number | null;
+  receipts: string[];
+  /** Só o dono recebe. */
+  privacy: Privacy | null;
   model3dStatus: 'none' | 'queued' | 'working' | 'ready' | 'failed';
   /** Muda quando o modelo é refeito. */
   model3dVersion: number;
@@ -59,7 +117,9 @@ export type ShirtInput = Pick<
   Shirt,
   | 'name' | 'year' | 'team' | 'size' | 'type' | 'model' | 'condition' | 'tags' | 'details'
   | 'status' | 'visibility' | 'price' | 'front' | 'back' | 'gallery' | 'color'
->;
+  | 'edition' | 'rarity' | 'grade' | 'maker' | 'sponsors' | 'player' | 'number'
+  | 'autographs' | 'matches' | 'provenance' | 'paid' | 'worth' | 'receipts'
+> & { privacy: Privacy };
 
 export interface FeedPost extends ShirtSummary {
   image: string | null;

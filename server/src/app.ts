@@ -9,7 +9,9 @@ import { commentsRouter } from './routes/comments.js';
 import { feedRouter } from './routes/feed.js';
 import { friendsRouter } from './routes/friends.js';
 import { imagesRouter } from './routes/images.js';
+import { matchesRouter } from './routes/matches.js';
 import { messagesRouter } from './routes/messages.js';
+import { playersRouter } from './routes/players.js';
 import { profileRouter } from './routes/profile.js';
 import { shirtsRouter } from './routes/shirts.js';
 import { usersRouter } from './routes/users.js';
@@ -35,7 +37,9 @@ export function createApp() {
   app.use('/api/feed', feedRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/friends', friendsRouter);
+  app.use('/api/matches', matchesRouter);
   app.use('/api/messages', messagesRouter);
+  app.use('/api/players', playersRouter);
 
   app.use(() => {
     throw notFound('Rota não encontrada.');
