@@ -61,6 +61,17 @@ export function usePatchShirt(id: string) {
   });
 }
 
+/** Um valor só pra todas as camisas da conta. */
+export function useShareAll() {
+  const queryClient = useQueryClient();
+  const { notifyError } = useFeedback();
+  return useMutation({
+    mutationFn: api.shareAllShirts,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['shirt'] }),
+    onError: notifyError,
+  });
+}
+
 export function useDeleteShirt() {
   const queryClient = useQueryClient();
   const refresh = useRefreshShirts();

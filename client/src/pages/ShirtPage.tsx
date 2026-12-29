@@ -17,6 +17,7 @@ import { LikeButton } from '@/components/LikeButton';
 
 // three.js é pesado: só baixa quando alguém abre o 3D
 const ShirtViewer3D = lazy(() => import('@/components/ShirtViewer3D'));
+const ShirtPoster = lazy(() => import('@/components/ShirtPoster'));
 
 const Layout = styled.div`
   display: grid;
@@ -183,6 +184,7 @@ export function ShirtPage() {
   const query = useShirt(id);
   const remove = useDeleteShirt();
   const [qr, setQr] = useState(false);
+  const [poster, setPoster] = useState(false);
   const [show, setShow] = useState<{ mark: string } | null>(null);
 
   if (query.isPending) return <Loading />;
@@ -252,18 +254,27 @@ export function ShirtPage() {
           {shirt.isMine ? (
             <>
               <ButtonLink to={`/camisas/${shirt.id}/editar`}>{t('common.edit')}</ButtonLink>
+              <Button onClick={() => setPoster(true)}>{t('poster.open')}</Button>
               <Button onClick={() => setQr(true)}>{t('qr.open')}</Button>
               <Button $variant="danger" onClick={handleDelete} disabled={remove.isPending}>
                 {t('common.delete')}
               </Button>
             </>
           ) : (
-            <ButtonLink to={`/mensagens/${owner.id}`} $variant={shirt.status === 'colecao' ? undefined : 'solid'}>
-              {t('shirtDetail.contact', { name: owner.name })}
-            </ButtonLink>
+            <>
+              <ButtonLink to={`/mensagens/${owner.id}`} $variant={shirt.status === 'colecao' ? undefined : 'solid'}>
+                {t('shirtDetail.contact', { name: owner.name })}
+              </ButtonLink>
+              {shirt.shareable && <Button onClick={() => setPoster(true)}>{t('poster.open')}</Button>}
+            </>
           )}
         </Row>
         <Comments shirtId={shirt.id} />
+        {poster && (
+          <Suspense fallback={null}>
+            <ShirtPoster shirt={shirt} owner={owner} onClose={() => setPoster(false)} />
+          </Suspense>
+        )}
         {qr && <ShirtQr shirt={shirt} onClose={() => setQr(false)} />}
       </Info>
     </Layout>

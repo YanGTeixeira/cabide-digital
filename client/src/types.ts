@@ -119,6 +119,8 @@ export interface Shirt extends ShirtSummary {
   receipts: string[];
   /** Só o dono recebe. */
   privacy: Privacy | null;
+  /** Visitantes também podem fazer a imagem para stories. */
+  shareable: boolean;
   model3dStatus: 'none' | 'queued' | 'working' | 'ready' | 'failed';
   /** Muda quando o modelo é refeito. */
   model3dVersion: number;

@@ -84,3 +84,28 @@ describe('camisas e fotos', () => {
     expect(await Image.exists({ url: shirt.front })).not.toBeNull();
   });
 });
+
+describe('imagem para stories', () => {
+  it('começa só do dono e abre para visitantes apenas em camisa pública', async () => {
+    const [ana, bia] = [await user(), await user()];
+    await ana.put(`/friends/${bia.id}`).expect(200);
+    await bia.put(`/friends/${ana.id}`).expect(200);
+    const [open, friends] = [await ana.shirt(), await ana.shirt({ visibility: 'friends' })];
+    const seen = async (who: typeof ana, id: string) => (await who.get(`/shirts/${id}`).expect(200)).body.shirt.shareable;
+    expect(open.shareable).toBe(false);
+    expect(await seen(bia, open.id)).toBe(false);
+
+    await ana.put(`/shirts/${open.id}`).send({ shareable: true }).expect(200);
+    expect(await seen(bia, open.id)).toBe(true);
+    await ana.put(`/shirts/${open.id}`).send({ name: 'Outro nome' }).expect(200);
+    expect(await seen(bia, open.id)).toBe(true);
+    await bia.put(`/shirts/${open.id}`).send({ shareable: false }).expect(404);
+
+    await bia.put('/shirts/shareable').send({ shareable: false }).expect(200); // só mexe nas de quem pede
+    expect(await seen(ana, open.id)).toBe(true);
+    await ana.put('/shirts/shareable').send({ shareable: true }).expect(200);
+    expect(await seen(ana, friends.id)).toBe(true);
+    expect(await seen(bia, friends.id)).toBe(false);
+    await ana.put('/shirts/shareable').send({ shareable: 'sim' }).expect(400);
+  });
+});

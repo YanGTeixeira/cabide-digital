@@ -4,13 +4,14 @@ import styled from 'styled-components';
 import type { Room, RoomInput, ShirtSummary, Visibility, Wall } from '@/types';
 import { mediaUrl } from '@/utils/api';
 import { normalize } from '@/utils/format';
-import { MAX_ROOM, oldestFirst, suggestRooms, WALLS } from '@/utils/rooms';
+import { MAX_ROOM, oldestFirst, suggestRooms } from '@/utils/rooms';
 import { useErrorText, useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useMyShirts } from '@/hooks/shirts';
 import { useDeleteRoom, useRoom, useSaveRoom } from '@/hooks/rooms';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { Button, ButtonLink, EmptyState, ErrorState, Field, FilterButton, IconButton, Input, Loading, PageHeader, Panel, Select, Textarea } from '@/components/ui';
+import { WallPicker } from '@/components/WallPicker';
 import { ArrowLeftIcon, CheckIcon, CloseIcon } from '@/components/icons';
 
 const Form = styled.form`
@@ -45,46 +46,6 @@ const Row = styled.div`
 `;
 const Hint = styled.p`
   color: var(--ink-2);
-`;
-const Walls = styled.fieldset`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-
-  legend {
-    margin-bottom: 6px;
-    padding: 0;
-    font-weight: 600;
-  }
-  label {
-    display: grid;
-    justify-items: center;
-    gap: 4px;
-    font-size: var(--text-sm);
-    cursor: pointer;
-  }
-  span {
-    width: 76px;
-    height: 46px;
-    border: 1px solid var(--line);
-    border-bottom: 8px solid #6d4c33;
-    border-radius: var(--radius-photo);
-  }
-  input {
-    position: absolute;
-    opacity: 0;
-  }
-  input:checked + span {
-    outline: 3px solid var(--accent-text);
-    outline-offset: 2px;
-  }
-  input:focus-visible + span {
-    outline: 3px dashed var(--accent-text);
-    outline-offset: 2px;
-  }
 `;
 const Hung = styled.ol`
   display: grid;
@@ -261,16 +222,7 @@ function RoomForm({ room, shirts }: { room?: Room; shirts: ShirtSummary[] }) {
         <Field label={t('rooms.text')}>
           <Textarea value={draft.text} maxLength={1500} placeholder={t('rooms.textPlaceholder')} onChange={(e) => update({ text: e.target.value })} />
         </Field>
-        <Walls>
-          <legend>{t('rooms.wall')}</legend>
-          {(Object.keys(WALLS) as Wall[]).map((w) => (
-            <label key={w}>
-              <input type="radio" name="wall" checked={draft.wall === w} onChange={() => update({ wall: w })} />
-              <span style={{ background: WALLS[w].color }} />
-              {t(`wall.${w}`)}
-            </label>
-          ))}
-        </Walls>
+        <WallPicker value={draft.wall} onChange={(wall) => update({ wall })} />
         <Field label={t('visibility.label')}>
           <Select value={draft.visibility} onChange={(e) => update({ visibility: e.target.value as Visibility })}>
             {(['public', 'friends', 'private'] as const).map((v) => (

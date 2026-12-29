@@ -70,9 +70,11 @@ não entra. Quem restaura noutra máquina cria um novo.
 - **Pontos no 3D:** o dono marca assinaturas, patches e detalhes direto na camisa. A assinatura traçada por
   cima da tinta vira animação: a tinta da foto some e é revelada de novo na ordem do traço
   (`client/src/three/signature.ts`). Trocar a foto daquele lado apaga o traço, porque a tinta muda de lugar.
-- **Salas do museu:** cada sala é uma parede com camisas em ordem e uma plaquinha por camisa
-  (`server/src/routes/rooms.ts`, `client/src/three/gallery.ts`). A página manda no lugar de tudo, e o 3D só
-  desenha as camisas onde a página reservou espaço. Uma sala nunca abre uma camisa mais reservada do que ela.
+- **Salas do museu:** cada sala é um salão para andar, com as camisas em ordem nas duas paredes
+  (`server/src/routes/rooms.ts`, `client/src/three/museum.ts`). Cada camisa guarda ali a plaquinha, a história,
+  fotos e links de vídeo. Uma sala nunca abre uma camisa mais reservada do que ela.
+- **Imagem para stories:** feita no navegador (`client/src/three/poster.ts` e `client/src/utils/poster.ts`), sem
+  passar pelo servidor. O dono sempre tem o botão; visitantes, só se ele liberar (`shareable`) e a camisa for pública.
 - **Ver como visitante:** o client manda o cabeçalho `X-View-As` e o servidor responde como responderia a um
   estranho ou a um amigo. Só vale para leitura e nunca abre nada de outra pessoa.
 - **QR Code:** cada camisa tem o seu, com o endereço `/camisas/<id>`. Como ele vai impresso, essa rota não pode

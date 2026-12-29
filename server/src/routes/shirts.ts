@@ -83,6 +83,7 @@ const ShirtFields = z.object({
   worth: money,
   receipts: z.array(image).max(5, 'São no máximo 5 recibos.'),
   privacy: z.object({ provenance: visibility, value: visibility, certificates: visibility }),
+  shareable: z.boolean(),
 });
 const CreateBody = ShirtFields.partial().required({ name: true, front: true });
 const UpdateBody = ShirtFields.partial();
@@ -128,6 +129,13 @@ shirtsRouter.get('/:id', async (req, res) => {
   const owner = toPerson(shirt.owner);
   const friend = (await relationshipFor(req, owner.id)) === 'friends';
   res.json({ shirt: toDetail(shirt, req.viewerId, friend), owner });
+});
+
+/** Libera ou esconde a imagem para stories em todas as camisas de uma vez. */
+shirtsRouter.put('/shareable', async (req, res) => {
+  const { shareable } = ShirtFields.pick({ shareable: true }).parse(req.body);
+  await Shirt.updateMany({ owner: req.userId }, { shareable });
+  res.json({ shareable });
 });
 
 shirtsRouter.put('/:id', async (req, res) => {

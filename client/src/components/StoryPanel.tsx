@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import type { RoomItem } from '@/types';
+import type { RoomItem, Wall } from '@/types';
 import { useT } from '@/contexts/LocaleContext';
 import { useShirt } from '@/hooks/shirts';
 import { Button, IconButton } from '@/components/ui';
@@ -9,6 +9,8 @@ import { CloseIcon, EditIcon } from '@/components/icons';
 import { ShirtRecord } from '@/components/ShirtRecord';
 import { StoryEditor } from '@/components/StoryEditor';
 import { StoryMedia } from '@/components/StoryMedia';
+
+const ShirtPoster = lazy(() => import('@/components/ShirtPoster'));
 
 const Sheet = styled.section`
   display: grid;
@@ -63,10 +65,12 @@ const Head = styled.header`
 `;
 
 /** O que se lê ao chegar perto de uma camisa da sala. */
-export function StoryPanel({ room, item, isMine, onClose }: { room: string; item: RoomItem; isMine: boolean; onClose: () => void }) {
+export function StoryPanel({ room, wall, item, isMine, onClose }: { room: string; wall: Wall; item: RoomItem; isMine: boolean; onClose: () => void }) {
   const { t } = useT();
   const { shirt, text, story, media } = item;
-  const details = useShirt(shirt.id).data?.shirt;
+  const data = useShirt(shirt.id).data;
+  const details = data?.shirt;
+  const [poster, setPoster] = useState(false);
   const [editing, setEditing] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => titleRef.current?.focus({ preventScroll: true }), [shirt.id, editing]);
@@ -124,6 +128,16 @@ export function StoryPanel({ room, item, isMine, onClose }: { room: string; item
             </div>
           )}
           {sections}
+          {data && (isMine || data.shirt.shareable) && (
+            <Button style={{ justifySelf: 'start' }} onClick={() => setPoster(true)}>
+              {t('poster.open')}
+            </Button>
+          )}
+          {poster && data && (
+            <Suspense fallback={null}>
+              <ShirtPoster shirt={data.shirt} owner={data.owner} wall={wall} onClose={() => setPoster(false)} />
+            </Suspense>
+          )}
           <Link to={`/camisas/${shirt.id}`} state={{ view: shirt.model3d ? '3d' : null }}>
             <u>{t('story.full')}</u>
           </Link>

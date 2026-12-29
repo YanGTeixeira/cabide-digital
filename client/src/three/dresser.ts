@@ -52,8 +52,8 @@ export function createDresser(renderer: THREE.WebGLRenderer) {
     shapes,
     loadTexture,
     panelsOf,
-    /** Veste a camisa no cabide. Sem modelo próprio, usa o molde comum na cor da foto. */
-    async dress(body: THREE.Group, shirt: ShirtSummary, twist: Twist) {
+    /** Veste a camisa no cabide. Sem modelo próprio, usa o molde comum na cor da foto. `sharp` já traz o tecido completo. */
+    async dress(body: THREE.Group, shirt: ShirtSummary, twist: Twist, sharp = false) {
       const { id } = shirt;
       let shape = shapes.get(id) ?? GENERIC_SHAPE;
       let textures: THREE.Texture[] = [];
@@ -64,20 +64,21 @@ export function createDresser(renderer: THREE.WebGLRenderer) {
             if (!res.ok) throw new Error(String(res.status));
             shape = (await res.json()) as ShirtShape;
           }
-          textures = await Promise.all(['front_s', 'back_s'].map((name) => loadTexture(id, name, shape)));
+          textures = await Promise.all((sharp ? ['front', 'back', 'inner'] : ['front_s', 'back_s']).map((name) => loadTexture(id, name, shape)));
           shapes.set(id, shape);
         } catch {
           // arquivo faltando ou sem rede: fica com o molde comum
           shape = GENERIC_SHAPE;
         }
-      const geometry = disposed ? null : await panelsOf(shapes.has(id) ? id : 'comum', shape, true).catch(() => null);
+      const geometry = disposed ? null : await panelsOf(shapes.has(id) ? id : 'comum', shape, !sharp).catch(() => null);
       if (disposed || !geometry) {
         textures.forEach((texture) => texture.dispose());
         return null;
       }
       const color = new THREE.Color(shirt.color ?? '#8c9aa5');
       geometry.forEach((panel, i) => {
-        const material = closetMaterial(textures[i] ?? null, textures[1] ?? null, twist);
+        const material = closetMaterial(textures[i] ?? null, textures[2] ?? textures[1] ?? null, twist);
+        if (textures[2]) material.userData.fade.value = 0; // o avesso já vem pronto
         if (!textures.length) material.color.copy(color);
         const mesh = new THREE.Mesh(panel, material);
         mesh.name = i ? 'back' : 'front';

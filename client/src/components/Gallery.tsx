@@ -454,7 +454,7 @@ export default function Gallery({ room, next, children }: { room: Room; next: Ne
             </Turn>
           )}
           <Side ref={coverRef} key={items[opened].shirt.id}>
-            <StoryPanel room={room.id} item={items[opened]} isMine={room.isMine} onClose={close} />
+            <StoryPanel room={room.id} wall={room.wall} item={items[opened]} isMine={room.isMine} onClose={close} />
           </Side>
         </>
       )}

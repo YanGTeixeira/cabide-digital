@@ -95,6 +95,7 @@ export interface ShirtDoc {
   worth: number | null;
   receipts: string[];
   privacy: Privacy;
+  shareable: boolean; // visitante também pode fazer a imagem para stories
   favorite: boolean; // marcação pessoal do dono
   likedBy: Types.ObjectId[]; // curtidas sociais
   commentCount: number;
@@ -146,6 +147,7 @@ const ShirtSchema = new Schema<ShirtDoc>(
     worth: { type: Number, default: null },
     receipts: { type: [String], default: [] },
     privacy: { provenance: privacy, value: privacy, certificates: privacy },
+    shareable: { type: Boolean, default: false },
     favorite: { type: Boolean, default: false },
     likedBy: { type: [Schema.Types.ObjectId], ref: 'User', default: [] },
     commentCount: { type: Number, default: 0 },
@@ -267,6 +269,8 @@ export function toDetail(s: ShirtDoc, viewerId: string, friend = false) {
     worth: canSee(part.value) ? (s.worth ?? null) : null,
     receipts: canSee(part.value) ? s.receipts || [] : [],
     privacy: summary.isMine ? part : null,
+    // quem recebeu a camisa em confiança não ganha um botão pra espalhar
+    shareable: !!s.shareable && (summary.isMine || summary.visibility === 'public'),
     model3dStatus: model3dStatus(id),
     model3dVersion: model3dVersion(id),
     canAdjustNeck: summary.isMine && canAdjustNeck(id),
