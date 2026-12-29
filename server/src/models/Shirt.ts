@@ -172,7 +172,7 @@ export async function visibleTo({ userId, viewAs }: Viewer): Promise<QueryFilter
   if (viewAs === 'friends') friends.push(userId);
   return {
     $or: [
-      ...(viewAs ? [] : [{ owner: userId }]),
+      ...(viewAs || !userId ? [] : [{ owner: userId }]),
       // $nin em vez de igualdade: camisas antigas não têm o campo e são públicas
       { visibility: { $nin: ['friends', 'private'] } },
       { visibility: 'friends', owner: { $in: friends } },
@@ -201,7 +201,8 @@ export const photosOf = (s: Pick<ShirtDoc, '_id' | 'front' | 'back' | 'gallery' 
 
 /** Versão leve, pra listas: só a miniatura da frente, sem costas nem galeria. */
 export function toSummary(s: Omit<ShirtDoc, 'back' | 'gallery' | 'receipts' | 'provenance' | 'sponsors' | 'points' | 'autographs'> & { autographs: { signer: string }[] }, viewerId: string) {
-  const isMine = (((s.owner as any)?._id ?? s.owner) || '').toString() === viewerId;
+  // sem o primeiro teste, um visitante sem conta seria "dono" de camisa cuja conta sumiu
+  const isMine = !!viewerId && (((s.owner as any)?._id ?? s.owner) || '').toString() === viewerId;
   return {
     id: s._id.toString(),
     name: s.name,

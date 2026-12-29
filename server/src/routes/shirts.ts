@@ -10,13 +10,12 @@ import { Room, roomPhotos } from '../models/Room.js';
 import { Comment } from '../models/Comment.js';
 import { assertOwnImages, attachImages, discardImages } from '../models/Image.js';
 import { toPerson } from '../models/User.js';
-import { requireAuth } from '../middleware/auth.js';
+import { allowGuest, requireAuth } from '../middleware/auth.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { optionalDate, text } from '../lib/text.js';
 import { canAdjustNeck, model3dEnabled, photosChanged, queueModel3d, readNeck, removeModel3d, saveNeck } from '../lib/model3d.js';
 
 export const shirtsRouter = Router();
-shirtsRouter.use(requireAuth);
 
 const image = z.string().max(200);
 const money = z.number().min(0, 'Valor inválido.').max(10_000_000, 'Valor inválido.').nullable();
@@ -88,6 +87,21 @@ const ShirtFields = z.object({
 const CreateBody = ShirtFields.partial().required({ name: true, front: true });
 const UpdateBody = ShirtFields.partial();
 
+/** Detalhe de qualquer camisa que quem pede possa ver. As públicas abrem sem login: é o destino dos links e QR Codes. */
+shirtsRouter.get('/:id', allowGuest, async (req, res) => {
+  const shirt = await Shirt.findOne({ _id: req.params.id, ...(await visibleTo(req)) })
+    .populate('owner', 'name avatar')
+    .populate('matches.match')
+    .lean();
+  if (!shirt) throw notFound('Camisa não encontrada.');
+  const owner = toPerson(shirt.owner);
+  const friend = (await relationshipFor(req, owner.id)) === 'friends';
+  res.json({ shirt: toDetail(shirt, req.viewerId, friend), owner });
+});
+
+// daqui pra baixo, só com login
+shirtsRouter.use(requireAuth);
+
 /** Na API o campo é `model`; no Mongoose esse nome é reservado. */
 function toColumns({ model, ...rest }: z.infer<typeof UpdateBody>) {
   return model === undefined ? rest : { ...rest, garmentModel: model };
@@ -118,18 +132,6 @@ shirtsRouter.post('/', async (req, res) => {
   await attachImages(images);
   queueModel3d(photosOf(shirt));
   res.status(201).json({ shirt: await ownDetail(shirt, req.userId) });
-});
-
-/** Detalhe de qualquer camisa que o usuário possa ver — dele ou de outra pessoa. */
-shirtsRouter.get('/:id', async (req, res) => {
-  const shirt = await Shirt.findOne({ _id: req.params.id, ...(await visibleTo(req)) })
-    .populate('owner', 'name avatar')
-    .populate('matches.match')
-    .lean();
-  if (!shirt) throw notFound('Camisa não encontrada.');
-  const owner = toPerson(shirt.owner);
-  const friend = (await relationshipFor(req, owner.id)) === 'friends';
-  res.json({ shirt: toDetail(shirt, req.viewerId, friend), owner });
 });
 
 /** Libera ou esconde a imagem para stories em todas as camisas de uma vez. */

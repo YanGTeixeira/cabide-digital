@@ -11,6 +11,9 @@ export const DEFAULT_LOCALE: Locale = 'pt-BR';
 const pt = {
   'app.name': 'Cabide Digital',
   'collection.seeOthers': 'Ver camisas de outras pessoas',
+  'guest.invite': 'Entre para curtir, comentar e falar com {{name}}, ou para montar o seu próprio museu.',
+  'guest.enter': 'Entrar ou criar conta',
+  'guest.closed': 'Esta camisa não está aberta para todo mundo, ou não existe mais. Se é sua ou de um amigo, entre para ver.',
   'crash.text': 'Esta tela teve um problema. Seus dados estão salvos.',
   'crash.back': 'Voltar para a coleção',
   'auth.toOpenLink': 'Entre ou crie uma conta para abrir este link.',
@@ -515,6 +518,9 @@ type Dict = Record<TKey, string>;
 const en: Dict = {
   'app.name': 'Cabide Digital',
   'collection.seeOthers': 'See other people’s shirts',
+  'guest.invite': 'Sign in to like, comment and talk to {{name}}, or to build your own museum.',
+  'guest.enter': 'Sign in or create an account',
+  'guest.closed': 'This shirt isn’t open to everyone, or no longer exists. If it’s yours or a friend’s, sign in to see it.',
   'crash.text': 'This screen ran into a problem. Your data is safe.',
   'crash.back': 'Back to the collection',
   'auth.toOpenLink': 'Sign in or create an account to open this link.',
@@ -1000,6 +1006,9 @@ const en: Dict = {
 const es: Dict = {
   'app.name': 'Cabide Digital',
   'collection.seeOthers': 'Ver camisetas de otras personas',
+  'guest.invite': 'Entrá para dar me gusta, comentar y hablar con {{name}}, o para armar tu propio museo.',
+  'guest.enter': 'Entrar o crear cuenta',
+  'guest.closed': 'Esta camiseta no está abierta para todos, o ya no existe. Si es tuya o de un amigo, entrá para verla.',
   'crash.text': 'Esta pantalla tuvo un problema. Tus datos están guardados.',
   'crash.back': 'Volver a la colección',
   'auth.toOpenLink': 'Entrá o creá una cuenta para abrir este enlace.',

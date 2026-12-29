@@ -108,4 +108,22 @@ describe('imagem para stories', () => {
     expect(await seen(bia, friends.id)).toBe(false);
     await ana.put('/shirts/shareable').send({ shareable: 'sim' }).expect(400);
   });
+
+  it('sem login, só a página da camisa pública abre', async () => {
+    const ana = await user('Ana');
+    const open = await ana.shirt({ provenance: { from: 'Tio', how: 'Presente', date: '', notes: '' }, worth: 500, autographs: [{ signer: 'Fulano', certificate: (await ana.image()).url }] });
+    const friends = await ana.shirt({ visibility: 'friends' });
+    const hidden = await ana.shirt({ visibility: 'private' });
+    const get = (url: string) => request(ctx.app).get(`/api${url}`);
+
+    const { shirt, owner } = (await get(`/shirts/${open.id}`).expect(200)).body;
+    expect(owner).toEqual({ id: ana.id, name: 'Ana', avatar: null });
+    expect(shirt).toMatchObject({ isMine: false, likedByMe: false, favorite: false, privacy: null, worth: null, provenance: { from: '' }, autographs: [{ signer: 'Fulano', certificate: null }] });
+    for (const { id } of [friends, hidden]) await get(`/shirts/${id}`).expect(404);
+    await get(`/shirts/${friends.id}`).set('X-View-As', 'friends').expect(404);
+    await get(`/shirts/${open.id}`).set('Authorization', 'Bearer vencido').expect(401);
+    for (const url of ['/shirts', `/shirts/${open.id}/comments`, `/users/${ana.id}`, `/users/${ana.id}/shirts`, '/feed']) await get(url).expect(401);
+    await request(ctx.app).put(`/api/shirts/${open.id}/like`).send({ liked: true }).expect(401);
+    await request(ctx.app).delete(`/api/shirts/${open.id}`).expect(401);
+  });
 });

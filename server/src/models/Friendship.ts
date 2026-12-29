@@ -23,6 +23,7 @@ export const Friendship = model<FriendshipDoc>('Friendship', FriendshipSchema);
 export const pairKey = (a: string, b: string) => [a, b].sort().join(':');
 
 export async function friendIdsOf(userId: string): Promise<Types.ObjectId[]> {
+  if (!userId) return []; // visitante sem conta
   const rows = await Friendship.find({ accepted: true, $or: [{ requester: userId }, { recipient: userId }] }).lean();
   return rows.map((r) => (r.requester.toString() === userId ? r.recipient : r.requester));
 }
@@ -33,6 +34,7 @@ export type Viewer = { userId: string; viewAs: 'public' | 'friends' | null };
 export type Relationship = 'self' | 'none' | 'friends' | 'outgoing' | 'incoming';
 
 export async function relationshipBetween(viewer: string, other: string): Promise<Relationship> {
+  if (!viewer) return 'none';
   if (viewer === other) return 'self';
   const row = await Friendship.findOne({ pair: pairKey(viewer, other) }).lean();
   if (!row) return 'none';

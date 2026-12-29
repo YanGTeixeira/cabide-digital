@@ -2,15 +2,16 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import type { Shirt } from '@/types';
-import { mediaUrl } from '@/utils/api';
+import { ApiError, mediaUrl } from '@/utils/api';
 import { formatPrice, slug, splitList } from '@/utils/format';
 import { getRarity } from '@/utils/shirtHelpers';
 import type { TKey } from '@/i18n/translations';
+import { useAuth } from '@/contexts/AuthContext';
 import { useFeedback } from '@/contexts/FeedbackContext';
 import { useT } from '@/contexts/LocaleContext';
 import { useTitle } from '@/hooks/useTitle';
 import { useDeleteShirt, useShirt } from '@/hooks/shirts';
-import { Avatar, Button, ButtonLink, ErrorState, Loading } from '@/components/ui';
+import { Avatar, Button, ButtonLink, EmptyState, ErrorState, Loading } from '@/components/ui';
 import { Comments } from '@/components/Comments';
 import { ShirtRecord } from '@/components/ShirtRecord';
 import { ShirtQr } from '@/components/ShirtQr';
@@ -122,6 +123,13 @@ const Row = styled.div`
   align-items: center;
   gap: 10px;
 `;
+const Invite = styled.section`
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+`;
 const Owner = styled(Link)`
   display: inline-flex;
   align-items: center;
@@ -180,6 +188,7 @@ function ShirtGallery({ shirt, show }: { shirt: Shirt; show: { mark: string } | 
 export function ShirtPage() {
   const { id } = useParams();
   const { t, locale } = useT();
+  const { user } = useAuth();
   const { confirm, notify } = useFeedback();
   const navigate = useNavigate();
   const query = useShirt(id);
@@ -190,6 +199,19 @@ export function ShirtPage() {
   const [show, setShow] = useState<{ mark: string } | null>(null);
 
   if (query.isPending) return <Loading />;
+  // reservada ou apagada, a resposta é a mesma: entrar pode resolver
+  if (!user && query.error instanceof ApiError && query.error.status === 404)
+    return (
+      <EmptyState
+        action={
+          <ButtonLink to="/entrar" state={{ from: `/camisas/${id}` }} $variant="solid">
+            {t('guest.enter')}
+          </ButtonLink>
+        }
+      >
+        {t('guest.closed')}
+      </EmptyState>
+    );
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
   const { shirt, owner } = query.data;
 
@@ -250,7 +272,7 @@ export function ShirtPage() {
             <Avatar person={owner} size={38} />
             {owner.name}
           </Owner>
-          <LikeButton shirt={shirt} />
+          {user && <LikeButton shirt={shirt} />}
         </Row>
         <Row>
           {shirt.isMine ? (
@@ -264,14 +286,25 @@ export function ShirtPage() {
             </>
           ) : (
             <>
-              <ButtonLink to={`/mensagens/${owner.id}`} $variant={shirt.status === 'colecao' ? undefined : 'solid'}>
-                {t('shirtDetail.contact', { name: owner.name })}
-              </ButtonLink>
+              {user && (
+                <ButtonLink to={`/mensagens/${owner.id}`} $variant={shirt.status === 'colecao' ? undefined : 'solid'}>
+                  {t('shirtDetail.contact', { name: owner.name })}
+                </ButtonLink>
+              )}
               {shirt.shareable && <Button onClick={() => setPoster(true)}>{t('poster.open')}</Button>}
             </>
           )}
         </Row>
-        <Comments shirtId={shirt.id} />
+        {user ? (
+          <Comments shirtId={shirt.id} />
+        ) : (
+          <Invite>
+            <p>{t('guest.invite', { name: owner.name })}</p>
+            <ButtonLink to="/entrar" state={{ from: `/camisas/${shirt.id}` }} $variant="solid">
+              {t('guest.enter')}
+            </ButtonLink>
+          </Invite>
+        )}
         {poster && (
           <Suspense fallback={null}>
             <ShirtPoster shirt={shirt} owner={owner} onClose={() => setPoster(false)} />

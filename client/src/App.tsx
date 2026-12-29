@@ -1,12 +1,12 @@
 import { lazy } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, RouterProvider, useLocation } from 'react-router-dom';
 import { ApiError } from '@/utils/api';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { FeedbackProvider } from '@/contexts/FeedbackContext';
 import { LocaleProvider } from '@/contexts/LocaleContext';
 import { ViewAsProvider } from '@/contexts/ViewAsContext';
-import { AppLayout } from '@/components/AppLayout';
+import { AppLayout, GuestLayout } from '@/components/AppLayout';
 import { ErrorState, Loading } from '@/components/ui';
 import { Crash } from '@/components/Crash';
 import { AuthPage } from '@/pages/AuthPage';
@@ -35,9 +35,30 @@ const queryClient = new QueryClient({
   },
 });
 
+/** Sem login, só a página de uma camisa abre; o servidor decide se ela é pública. */
+const OPEN = /^\/camisas\/(?!nova$)[^/]+$/;
+
+function Shell() {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  if (user)
+    return (
+      <ViewAsProvider>
+        <AppLayout />
+      </ViewAsProvider>
+    );
+  return OPEN.test(pathname) ? <GuestLayout /> : <AuthPage />;
+}
+
+/** Quem entrou a partir de uma camisa volta para ela. */
+function AfterLogin() {
+  const from = useLocation().state as { from?: string } | null;
+  return <Navigate to={from?.from ?? '/colecao'} replace />;
+}
+
 const router = createBrowserRouter([
   {
-    element: <AppLayout />,
+    element: <Shell />,
     errorElement: <Crash />,
     children: [
       { path: '/colecao', element: <CollectionPage /> },
@@ -56,21 +77,17 @@ const router = createBrowserRouter([
       { path: '/perfil', element: <ProfilePage /> },
       { path: '/perfil/editar', element: <ProfileEditPage /> },
       { path: '/pessoas/:id', element: <ProfilePage /> },
+      { path: '/entrar', element: <AfterLogin /> },
       { path: '*', element: <Navigate to="/colecao" replace /> },
     ],
   },
 ]);
 
 function Gate() {
-  const { user, status, retry } = useAuth();
+  const { status, retry } = useAuth();
   if (status === 'loading') return <Loading />;
   if (status === 'offline') return <ErrorState error={new ApiError('', 0, 'offline')} onRetry={retry} />;
-  if (!user) return <AuthPage />;
-  return (
-    <ViewAsProvider>
-      <RouterProvider router={router} />
-    </ViewAsProvider>
-  );
+  return <RouterProvider router={router} />;
 }
 
 export default function App() {

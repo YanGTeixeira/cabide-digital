@@ -6,7 +6,7 @@ import { User, type UserDoc } from '../models/User.js';
 declare global {
   namespace Express {
     interface Request {
-      /** Preenchido por requireAuth — só leia em rotas autenticadas. */
+      /** Preenchido por requireAuth — só leia em rotas autenticadas. Vazio em quem entrou por allowGuest sem login. */
       userId: string;
       /** O dono olhando o próprio museu como outra pessoa veria. Só em leituras. */
       viewAs: 'public' | 'friends' | null;
@@ -43,5 +43,13 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   const as = req.method === 'GET' ? req.get('X-View-As') : undefined;
   req.viewAs = as === 'public' || as === 'friends' ? as : null;
   req.viewerId = req.viewAs ? '' : req.userId;
+  next();
+}
+
+/** Para o que é público: sem login, segue como visitante. Um login vencido ainda é recusado, pro site saber que acabou. */
+export async function allowGuest(req: Request, res: Response, next: NextFunction) {
+  if (req.headers.authorization) return requireAuth(req, res, next);
+  req.userId = req.viewerId = '';
+  req.viewAs = null;
   next();
 }

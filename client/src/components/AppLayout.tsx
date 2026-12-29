@@ -289,3 +289,30 @@ export function AppLayout() {
     </>
   );
 }
+
+/** O que vê quem abriu uma camisa pública sem ter entrado. */
+export function GuestLayout() {
+  const { t } = useT();
+  const { pathname } = useLocation();
+  return (
+    <>
+      <Bar>
+        <div>
+          <Brand to="/entrar">
+            <HangerIcon size={26} />
+            {t('app.name')}
+          </Brand>
+          <ButtonLink to="/entrar" state={{ from: pathname }}>
+            {t('auth.login')}
+          </ButtonLink>
+        </div>
+      </Bar>
+      <Main>
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
+      </Main>
+      <ScrollRestoration />
+    </>
+  );
+}
