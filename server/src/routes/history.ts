@@ -6,6 +6,7 @@ import { User } from '../models/User.js';
 import { openToRead, requireAuth } from '../middleware/auth.js';
 import { Match } from '../models/Match.js';
 import { HttpError, badRequest, notFound } from '../lib/errors.js';
+import { mentionsIn } from '../lib/mentions.js';
 import { optionalDate, slug, text } from '../lib/text.js';
 
 export const historyRouter = Router();
@@ -57,6 +58,7 @@ const Body = z
     const wrong = (message: string) => ctx.addIssue({ code: 'custom', message });
     if (v.kind !== 'crest' && !slug(v.name)) wrong('Informe o nome.');
     if (v.kind === 'fact' && !v.topic) wrong('Escolha qual dado é.');
+    if (v.topic === 'summary' && !v.text) wrong('Escreva o resumo.');
     if ((['trophy', 'crest', 'moment', 'chapter'].includes(v.kind) || v.topic === 'founded') && !v.year) wrong('Informe o ano.');
     if (v.kind === 'trophy' && !v.level) wrong('Informe o tipo de competição.');
     if (v.kind === 'crest' && !v.photo) wrong('Coloque a imagem do escudo.');
@@ -95,8 +97,8 @@ async function approve(id: unknown) {
   if (!doc) throw notFound('Essa proposta já foi respondida.');
   if (doc.kind === 'match') return publishSheet(doc);
   if (!doc.replaces) return doc;
-  const { team, slug: key, topic, name, medium, date, outlet, deck, aside, year, until, decade, level, number, text, source, photo, match, works } = doc;
-  const old = await History.findOneAndUpdate({ _id: doc.replaces, status: 'approved' }, { team, slug: key, topic, name, medium, date, outlet, deck, aside, year, until, decade, level, number, text, source, photo, match, works });
+  const { team, slug: key, topic, name, medium, date, outlet, deck, aside, year, until, decade, level, number, text, source, photo, match, works, mentions } = doc;
+  const old = await History.findOneAndUpdate({ _id: doc.replaces, status: 'approved' }, { team, slug: key, topic, name, medium, date, outlet, deck, aside, year, until, decade, level, number, text, source, photo, match, works, mentions });
   // a original foi apagada nesse meio tempo: a correção entra no lugar dela
   if (!old) return doc.set({ replaces: null }).save();
   await doc.deleteOne();
@@ -150,7 +152,12 @@ historyRouter.post('/', async (req, res) => {
     const single = data.topic && !MANY.includes(data.topic);
     if (same.some((s) => single || slug(s.name) === slug(data.name))) throw badRequest('Isso já está na página do time. Abra e use "Corrigir".', 'duplicate');
   }
-  const done = await propose(req, { ...data, slug: key } as unknown as Partial<HistoryDoc>, old?.photo);
+  const known = await History.distinct('mentions', { slug: key, status: 'approved' });
+  const said = [data.name, data.deck, data.text, ...data.works.flatMap((w) => [w.title, w.text])].join('\n');
+  // o que esta peça já ligava vale mais que o resto da página
+  const kept = mentionsIn(said, old?.mentions ?? []);
+  const mentions = [...kept, ...mentionsIn(said, known).filter((m) => !kept.some((k) => k.text === m.text))];
+  const done = await propose(req, { ...data, slug: key, mentions } as unknown as Partial<HistoryDoc>, old?.photo);
   res.status(201).json({ item: toHistory(done) });
 });
 

@@ -19,6 +19,7 @@ import { IdolShelf, JerseyBack } from '@/components/IdolShelf';
 import { ArchiveReader, ArchiveRow, ArchiveWall } from '@/components/Archive';
 import { Chapters, ClubFile, Coaches, GameOf, HistoricMatches, Missing, Source, Timeline } from '@/components/ClubStory';
 import { Stadiums } from '@/components/Stadiums';
+import { Linked } from '@/components/Linked';
 import { ShirtRail } from '@/components/ShirtRail';
 
 const Cup3D = lazy(() => import('@/components/Cup3D'));
@@ -38,7 +39,8 @@ const Header = styled.header`
   }
   h1 {
     overflow-wrap: anywhere;
-    font-size: clamp(2.75rem, 9vw, 6rem);
+    /* a palavra mais comprida do nome cabe numa linha só, mesmo no celular */
+    font-size: min(clamp(2.75rem, 9vw, 6rem), calc((100vw - 172px) / (var(--longest) * 0.66)));
     font-weight: 850;
     letter-spacing: -0.04em;
     line-height: 0.95;
@@ -47,6 +49,21 @@ const Header = styled.header`
     max-width: 60ch;
     margin: 12px 0 0;
     color: var(--ink-2);
+  }
+  .about {
+    color: var(--ink);
+    font-size: var(--text-lg);
+    line-height: 1.5;
+  }
+  /* no celular o resumo precisa da largura toda */
+  @media (max-width: 640px) {
+    > div:has(.about) {
+      display: contents;
+    }
+    .about,
+    .about + p {
+      grid-column: 1 / -1;
+    }
   }
 `;
 const Tools = styled.div`
@@ -320,7 +337,9 @@ function Detail({ item, team, color, onClose, onOpen }: { item: History; team: T
       <header>
         {item.photo ? <img src={api.mediaUrl(item.photo)} alt="" /> : item.kind === 'idol' && <JerseyBack name={item.name} number={item.number} color={color} />}
         <div>
-          <h2 id="history-title">{title}</h2>
+          <h2 id="history-title">
+            <Linked text={title} mentions={item.mentions} />
+          </h2>
           <p className="when">{when(item)}</p>
         </div>
         <IconButton aria-label={t('common.close')} onClick={() => ref.current?.close()}>
@@ -328,7 +347,11 @@ function Detail({ item, team, color, onClose, onOpen }: { item: History; team: T
         </IconButton>
       </header>
       {item.kind === 'trophy' && !item.photo && <CupStage item={item} />}
-      {item.text && <p className="story">{item.text}</p>}
+      {item.text && (
+        <p className="story">
+          <Linked text={item.text} mentions={item.mentions} />
+        </p>
+      )}
       <GameOf item={item} team={team} />
       {item.match && <ArchiveRow pieces={team.archive.filter((h) => h.match === item.match)} onOpen={onOpen} />}
       <small>
@@ -417,8 +440,13 @@ function MarkList({ title, marks }: { title: string; marks: TeamMark[] }) {
 
 const FEW = 12;
 
+/** De um time para outro a página recomeça: o que estava aberto era do time de antes. */
 export function TeamPage() {
   const key = useParams().slug!;
+  return <Page key={key} team={key} />;
+}
+
+function Page({ team: key }: { team: string }) {
   const { t } = useT();
   const when = useWhen();
   const query = useTeam(key);
@@ -438,6 +466,7 @@ export function TeamPage() {
   if (!team) return <Loading />;
 
   const crest = team.crests[team.crests.length - 1];
+  const summary = team.facts.find((f) => f.topic === 'summary');
   const years = team.shirts.map((s) => s.year).filter((y): y is number => !!y);
   const facts = [
     team.shirtCount > 0 && t(team.shirtCount === 1 ? 'team.shirt' : 'team.shirts', { n: team.shirtCount }),
@@ -453,7 +482,12 @@ export function TeamPage() {
       <Header>
         {crest?.photo ? <img src={api.mediaUrl(crest.photo)} alt="" /> : <ShieldIcon />}
         <div>
-          <h1>{team.name}</h1>
+          <h1 style={{ '--longest': Math.max(...team.name.split(' ').map((word) => word.length)) } as React.CSSProperties}>{team.name}</h1>
+          {summary && (
+            <p className="about">
+              <Linked text={summary.text} mentions={summary.mentions} />
+            </p>
+          )}
           {facts.length > 0 && <p>{facts.join(', ')}</p>}
         </div>
       </Header>
@@ -477,7 +511,7 @@ export function TeamPage() {
       )}
 
       <Timeline team={team} onOpen={setOpen} />
-      <HistoricMatches matches={team.matches} />
+      <HistoricMatches matches={team.matches} team={team.slug} />
 
       {papers.length > 0 && (
         <Section id="acervo">
@@ -519,7 +553,11 @@ export function TeamPage() {
                   <img src={api.mediaUrl(c.photo!)} alt={t('crests.alt', { team: team.name, when: when(c) })} loading="lazy" />
                   <h3>{when(c)}</h3>
                 </button>
-                {c.text && <p>{c.text}</p>}
+                {c.text && (
+                  <p>
+                    <Linked text={c.text} mentions={c.mentions} />
+                  </p>
+                )}
               </li>
             ))}
           </Crests>

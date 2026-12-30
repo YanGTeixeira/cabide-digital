@@ -1,26 +1,27 @@
 import * as THREE from 'three';
-import type { StadiumModel } from '@/utils/stadiums';
+import type { ArenaSpec, StadiumModel } from '@/utils/stadiums';
+import { arena, spanOf } from '@/three/arena';
 
 /**
  * Maquetes dos estádios, em metros: x é o comprimento do campo, z a largura, y a altura.
  * As fontes estão nas obras de cada estádio; onde não há planta, a medida vem das fotos e é aproximada.
  */
-type V3 = [number, number, number];
-type Hex = number;
+export type V3 = [number, number, number];
+export type Hex = number;
 /** Um ponto do contorno e a direção para fora do campo. */
-interface Spot { x: number; z: number; nx: number; nz: number }
+export interface Spot { x: number; z: number; nx: number; nz: number }
 type Shade = Hex | ((i: number, row: number) => Hex);
 
 const tint = new THREE.Color();
 const pick = (shade: Shade, i: number, row = 0) => (typeof shade === 'number' ? shade : shade(i, row));
 /** Sorteio que dá sempre o mesmo resultado, para a maquete não mudar a cada visita. */
-const chance = (n: number) => {
+export const chance = (n: number) => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
   return v - Math.floor(v);
 };
 
 /** Junta tudo em uma geometria só, com a cor em cada vértice: a maquete inteira sai em um desenho. */
-class Clay {
+export class Clay {
   private at: number[] = [];
   private color: number[] = [];
 
@@ -150,13 +151,13 @@ class Clay {
   }
 }
 
-const out = (s: Spot, d: number, y: number): V3 => [s.x + s.nx * d, y, s.z + s.nz * d];
+export const out = (s: Spot, d: number, y: number): V3 => [s.x + s.nx * d, y, s.z + s.nz * d];
 /** Trecho reto. */
-function line(x0: number, z0: number, x1: number, z1: number, nx: number, nz: number): Spot[] {
+export function line(x0: number, z0: number, x1: number, z1: number, nx: number, nz: number): Spot[] {
   const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0)));
   return Array.from({ length: n + 1 }, (_, i) => ({ x: x0 + ((x1 - x0) * i) / n, z: z0 + ((z1 - z0) * i) / n, nx, nz }));
 }
-const arc = (cx: number, cz: number, r: number, from: number, to: number, n: number): Spot[] =>
+export const arc = (cx: number, cz: number, r: number, from: number, to: number, n: number): Spot[] =>
   Array.from({ length: n + 1 }, (_, i) => {
     const t = from + ((to - from) * i) / n;
     return { x: cx + Math.cos(t) * r, z: cz + Math.sin(t) * r, nx: Math.cos(t), nz: Math.sin(t) };
@@ -232,9 +233,9 @@ function pitch(wear: number, stripes: boolean, colors: [string, string], lines =
   mesh.receiveShadow = true;
   return mesh;
 }
-function goals(clay: Clay) {
+function goals(clay: Clay, half = 52.5) {
   for (const s of [-1, 1]) {
-    const x = s * 52.5, back = x + s * 2;
+    const x = s * half, back = x + s * 2;
     for (const z of [-3.66, 3.66]) {
       clay.bar([x, 0, z], [x, 2.44, z], 0.16, 0xffffff);
       clay.bar([x, 2.44, z], [back, 0, z], 0.06, 0xd8d8d8);
@@ -246,9 +247,9 @@ function goals(clay: Clay) {
 
 // ——— refletores
 
-interface Lamp { at: V3; toward: V3 }
+export interface Lamp { at: V3; toward: V3 }
 /** Cabeça de refletor: a chapa e as lâmpadas, viradas para o campo. */
-function lampHead(clay: Clay, lamps: V3[], [x, y, z]: V3, cols: number, rows: number, size: number) {
+export function lampHead(clay: Clay, lamps: V3[], [x, y, z]: V3, cols: number, rows: number, size: number) {
   const turn = Math.atan2(-x, -z);
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
   clay.box(x, y - (rows * size) / 2, z, cols * size, rows * size, 0.4, 0x8d949b, turn);
@@ -503,19 +504,30 @@ export interface Stadium {
   night: (on: boolean) => void;
 }
 
-export function createStadium(model: StadiumModel, year: number): Stadium {
+/** De que distância a maquete inteira cabe na tela. */
+export const farOf = (model: StadiumModel | ArenaSpec) => (model === 'ressacada' ? 300 : model === 'adolfo-konder' ? 232 : Math.max(...spanOf(model)) * 2.55);
+
+export function createStadium(model: StadiumModel | ArenaSpec, year: number): Stadium {
   const group = new THREE.Group();
   const clay = new Clay();
   const lamps: V3[] = [];
-  const modern = model === 'ressacada';
-  const lights = modern ? ressacada(clay, year, lamps) : adolfoKonder(clay, year, lamps);
-  if (modern) goals(clay);
+  const spec = typeof model === 'string' ? null : model;
+  const modern = model === 'ressacada' || !!spec;
+  const lights = spec ? arena(clay, spec, lamps) : modern ? ressacada(clay, year, lamps) : adolfoKonder(clay, year, lamps);
+  if (modern) goals(clay, spec ? spec.field[0] / 2 : undefined);
 
   // a base da maquete
-  const [w, d, cz] = modern ? [216, 178, 0] : [152, 148, 4];
-  const lot: Hex = modern ? (year >= 2010 ? 0x9b9a95 : 0xb7a88c) : 0xa79a83;
+  const [w, d, cz] = spec ? [...spanOf(spec).map((v) => v * 2), 0] : modern ? [216, 178, 0] : [152, 148, 4];
+  const lot: Hex = spec ? (spec.around === 'green' ? 0x8f9a72 : 0xa3a19b) : modern ? (year >= 2010 ? 0x9b9a95 : 0xb7a88c) : 0xa79a83;
   clay.box(0, -4, cz, w, 4, d, 0x2f3437, 0, lot);
-  if (modern) {
+  if (spec) {
+    if (spec.track) {
+      const oval = join(line(42, 46, -42, 46, 0, 1), arc(-42, 0, 46, Math.PI / 2, Math.PI * 1.5, 30), line(-42, -46, 42, -46, 0, -1), arc(42, 0, 46, -Math.PI / 2, Math.PI / 2, 30));
+      clay.sweep(oval, [[-46, 0.03], [-9.8, 0.03]], 0x5c8a3f);
+      clay.sweep(oval, [[-9.8, 0.05], [0, 0.05]], 0xb0523c);
+      for (let k = 1; k < 8; k++) clay.sweep(oval, [[-9.8 + k * 1.22, 0.07], [-9.7 + k * 1.22, 0.07]], 0xf1e7dc);
+    } else clay.box(0, 0, 0, spec.oval ? 130 : 116, 0.04, spec.oval ? 86 : 80, 0x5c8a3f);
+  } else if (modern) {
     // grama entre o campo e a mureta
     clay.box(0, 0, 0, 128, 0.04, 84, 0x5c8a3f);
   } else {
@@ -524,6 +536,7 @@ export function createStadium(model: StadiumModel, year: number): Stadium {
   }
   const body = clay.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, side: THREE.DoubleSide }));
   const grass = modern ? pitch(year < 2006 ? 0.28 : 0, year >= 2006, year >= 2023 ? ['#4f9a3a', '#62ad47'] : ['#558f3d', '#639c47']) : pitch(year >= 1980 ? 0.8 : 0.45, false, ['#6f8a42', '#6f8a42'], year < 1983);
+  if (spec) grass.scale.set(spec.field[0] / PITCH[0], 1, spec.field[1] / PITCH[1]);
   group.add(body, grass);
 
   const glass = new THREE.MeshBasicMaterial({ color: 0xdfe5e8 });

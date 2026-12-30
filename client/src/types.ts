@@ -307,8 +307,8 @@ export interface Reputation {
 
 export type HistoryKind = 'trophy' | 'idol' | 'crest' | 'moment' | 'stadium' | 'coach' | 'fact' | 'match' | 'archive' | 'chapter';
 export type Medium = 'newspaper' | 'photo' | 'document' | 'edition';
-export type FactTopic = 'fullname' | 'founded' | 'city' | 'colors' | 'nickname' | 'mascot' | 'anthem' | 'rival';
-export type TrophyLevel = 'national' | 'regional' | 'state' | 'city' | 'friendly';
+export type FactTopic = 'fullname' | 'founded' | 'city' | 'colors' | 'nickname' | 'mascot' | 'anthem' | 'rival' | 'summary';
+export type TrophyLevel = 'international' | 'national' | 'regional' | 'state' | 'city' | 'friendly';
 /** Um pedaço da história de um time: taça, ídolo, escudo, momento, estádio, técnico, dado da ficha ou peça do acervo. */
 /** Uma obra ou virada na vida de um estádio. Sem fonte própria, vale a do estádio. */
 export interface Work {
@@ -316,6 +316,11 @@ export interface Work {
   title: string;
   text: string;
   source: string;
+}
+/** Um time citado: o trecho como está escrito e o endereço da página dele. */
+export interface Mention {
+  text: string;
+  slug: string;
 }
 export interface History {
   id: string;
@@ -343,6 +348,7 @@ export interface History {
   source: string;
   /** Só no estádio: o que mudou nele, do mais antigo ao mais novo. */
   works: Work[];
+  mentions: Mention[];
   photo: string | null;
   thumb: string | null;
   match: string | null;
@@ -352,7 +358,7 @@ export interface History {
   author: Person | null;
 }
 /** `match`: o jogo que decidiu a taça, ou o do momento. */
-export type HistoryInput = Omit<History, 'id' | 'slug' | 'thumb' | 'status' | 'reason' | 'author'>;
+export type HistoryInput = Omit<History, 'id' | 'slug' | 'thumb' | 'mentions' | 'status' | 'reason' | 'author'>;
 /** `before` é o que está na página, quando a proposta é uma correção. */
 export type Proposal = MyProposal & { before: History | null };
 /** Na súmula vêm o jogo, o que foi proposto e o que está publicado. */
@@ -364,6 +370,8 @@ export interface TeamCard {
   collectors: number;
   trophies: number;
   crest: string | null;
+  /** "Cidade, Estado", da ficha; vazio quando ninguém contou. */
+  city: string;
 }
 export interface TeamMark {
   slug: string;

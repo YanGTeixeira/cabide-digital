@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import styled from 'styled-components';
 import { createCup, createCupKit, cupStudio } from '@/three/cup';
 import { disposeTree } from '@/three/cloth';
-import { cupModel, type Win } from '@/utils/cups';
+import { cupModel, cupReach, type Win } from '@/utils/cups';
 
 const Pane = styled.div`
   position: absolute;
@@ -43,10 +43,10 @@ export default function Cup3D({ win, onReady }: { win: Win; onReady: () => void 
     const key = new THREE.DirectionalLight(0xfff4e4, 1.6);
     key.position.set(-2, 3, 4);
     scene.add(cup, key, new THREE.HemisphereLight(0xffffff, 0x6b5442, 0.7));
-    const wide = cupModel({ name, level, year }) === 'catarinense-2012';
+    const reach = cupReach(cupModel({ name, level, year }));
     const camera = new THREE.PerspectiveCamera(18, 1, 0.1, 20);
-    camera.position.set(0, 0.72, wide ? 4.9 : 3.6);
-    camera.lookAt(0, wide ? 0.42 : 0.5, 0);
+    camera.position.set(0, 0.72, 3.6 * reach);
+    camera.lookAt(0, reach > 1.3 ? 0.42 : 0.5, 0);
     pane.append(canvas);
 
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -172,6 +172,8 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
   };
   const known = useMemo(() => new Map(team.trophies.map((h) => [h.name, h.level!])), [team]);
   const { kind, topic } = draft;
+  // o resumo não tem nome: ele é só o texto
+  const summary = kind === 'fact' && topic === 'summary';
   const archive = kind === 'archive';
   const cover = archive && draft.medium === 'edition';
   const chosen = useQuery({ queryKey: ['match', draft.match], queryFn: () => api.fetchMatch(draft.match!), enabled: cover && !!draft.match }).data;
@@ -190,11 +192,12 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
     const [year, until] = [draft.year, draft.until].map((v) => (v ? Number(v) : null));
     const wrong = (y: number | null) => y !== null && !(y >= 1860 && y <= 2100);
     if (kind === 'crest' && !draft.photo) return setError(t('crests.needPhoto'));
-    if (kind !== 'crest' && !draft.name.trim()) return setError(t('history.needName'));
+    if (kind !== 'crest' && !summary && !draft.name.trim()) return setError(t('history.needName'));
     if (cover && !chosen) return setError(t('archive.needMatch'));
     if (archive && !/^\d{4}(-\d{2}){0,2}$/.test(date)) return setError(t('archive.needDate'));
     if (cover && !draft.text.trim()) return setError(t('archive.needText'));
     if (archive && !draft.photo && !draft.text.trim()) return setError(t('archive.needImage'));
+    if (summary && !draft.text.trim()) return setError(t('history.needSummary'));
     if (kind === 'chapter' && !draft.text.trim()) return setError(t('history.needChapter'));
     if (wrong(year) || wrong(until) || (hasYear && !STAYS.includes(kind) && !year) || (until && (!year || until < year))) return setError(t('wishes.badYear'));
     // linha deixada em branco não conta
@@ -203,7 +206,7 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
     if (draft.source.trim().length < 3) return setError(t('history.needSource'));
     // mudou de tipo no meio: o que é só do acervo não vai junto
     const own = archive ? { date } : { medium: null, date: '', outlet: '', deck: '', aside: '' };
-    const input: HistoryInput = { ...draft, ...own, works, team: team.name, topic: kind === 'fact' ? topic : null, year: hasYear ? year : null, until: LASTS.includes(kind) ? until : null, replaces: item?.id ?? null };
+    const input: HistoryInput = { ...draft, ...own, ...(summary && { name: 'Resumo' }), works, team: team.name, topic: kind === 'fact' ? topic : null, year: hasYear ? year : null, until: LASTS.includes(kind) ? until : null, replaces: item?.id ?? null };
     try {
       await tell.mutateAsync(input);
     } catch (err) {
@@ -266,7 +269,7 @@ function HistoryForm({ team, item, start, about, game }: { team: Team; item?: Hi
           </Select>
         </Field>
       )}
-      {kind !== 'crest' && (
+      {kind !== 'crest' && !summary && (
         <Field label={nameLabel}>
           <Input value={draft.name} maxLength={80} list={kind === 'trophy' ? 'competitions' : undefined} onChange={(e) => update({ name: e.target.value, ...(kind === 'trophy' && known.has(e.target.value) && { level: known.get(e.target.value)! }) })} />
           <datalist id="competitions">

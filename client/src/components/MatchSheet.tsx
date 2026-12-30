@@ -6,6 +6,7 @@ import * as api from '@/utils/api';
 import { slug } from '@/utils/format';
 import { useT } from '@/contexts/LocaleContext';
 import { SourceText } from '@/components/ClubStory';
+import { Linked, mentionsOf } from '@/components/Linked';
 
 const SIDES: Side[] = ['home', 'away'];
 const OTHER = { home: 'away', away: 'home' } as const;
@@ -377,7 +378,9 @@ export function MatchSheet({ match, sheet, pages = {} }: { match: Match; sheet: 
   return (
     <Body>
       {sheet.photo && <img src={api.mediaUrl(sheet.photo)} alt="" />}
-      {sheet.text && <p className="story">{sheet.text}</p>}
+      {sheet.text && <p className="story">
+          <Linked text={sheet.text} mentions={mentionsOf(match)} />
+        </p>}
       {facts.length > 0 && (
         <dl className="facts">
           {facts.map(([label, value]) => (

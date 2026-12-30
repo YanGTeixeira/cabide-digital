@@ -8,25 +8,12 @@ import { useT } from '@/contexts/LocaleContext';
 import { useWhen } from '@/hooks/useWhen';
 import { Button } from '@/components/ui';
 import { ArchiveRow } from '@/components/Archive';
-import { MatchLine, matchTitle } from '@/components/MatchLine';
+import { MatchLine } from '@/components/MatchLine';
+import { Linked, LinkedTitle, MatchNames, Tap } from '@/components/Linked';
 
-export const TOPICS: FactTopic[] = ['fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival'];
+export const TOPICS: FactTopic[] = ['summary', 'fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival'];
 type Open = (h: History) => void;
 
-/** O texto que abre a história. */
-const Tap = styled.button`
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  overflow-wrap: anywhere;
-
-  &:hover {
-    text-decoration: underline;
-  }
-`;
 const Section = styled.section`
   margin-top: 56px;
   scroll-margin-top: 80px;
@@ -201,10 +188,10 @@ export function SourceText({ source }: { source: string }) {
 
 export function ClubFile({ facts, onOpen }: { facts: History[]; onOpen: Open }) {
   const { t } = useT();
-  if (!facts.length) return null;
+  if (!facts.some((f) => f.topic !== 'summary')) return null;
   return (
     <File aria-label={t('team.file')}>
-      {TOPICS.map((topic) => {
+      {TOPICS.filter((topic) => topic !== 'summary').map((topic) => {
         const mine = facts.filter((f) => f.topic === topic);
         return (
           mine.length > 0 && (
@@ -212,7 +199,7 @@ export function ClubFile({ facts, onOpen }: { facts: History[]; onOpen: Open }) 
               <dt>{t(`history.topic.${topic}`)}</dt>
               {mine.map((f) => (
                 <dd key={f.id}>
-                  <Tap onClick={() => onOpen(f)}>{f.name}</Tap>
+                  <LinkedTitle text={f.name} mentions={f.mentions} onOpen={() => onOpen(f)} />
                 </dd>
               ))}
             </div>
@@ -293,10 +280,12 @@ export function Chapters({ chapters, onOpen }: { chapters: History[]; onOpen: Op
             <span className="years">{when(c)}</span>
             <div>
               <h3>
-                <Tap onClick={() => onOpen(c)}>{c.name}</Tap>
+                <LinkedTitle text={c.name} mentions={c.mentions} onOpen={() => onOpen(c)} />
               </h3>
               {c.text.split(/\n+/).map((p, i) => (
-                <p key={i}>{p}</p>
+                <p key={i}>
+                  <Linked text={p} mentions={c.mentions} />
+                </p>
               ))}
               <small>
                 <Source item={c} />
@@ -332,7 +321,7 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
       const { won } = at(h);
       won.set(slug(h.name), [...(won.get(slug(h.name)) ?? []), h]);
     }
-    for (const h of [...team.facts, ...team.stadiums, ...team.crests, ...team.moments]) if (h.year) at(h).events.push(h);
+    for (const h of [...team.facts.filter((f) => f.topic === 'founded'), ...team.stadiums, ...team.crests, ...team.moments]) if (h.year) at(h).events.push(h);
     // o jogo de um momento já está contado nele
     const told = new Set(team.moments.map((h) => h.match));
     for (const m of team.matches) if (!told.has(m.id)) at({ year: Number(m.date.slice(0, 4)) }).events.push({ ...m, kind: 'game', year: Number(m.date.slice(0, 4)), decade: false });
@@ -371,9 +360,9 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
                 <li key={h.id}>
                   <span>{h.year}</span>
                   <div>
-                    <Link to={`/jogos/${h.id}`}>
-                      <b>{matchTitle(h)}</b>
-                    </Link>
+                    <b>
+                      <MatchNames match={h} self={team.slug} />
+                    </b>
                     {(h.competition || h.phase) && <p>{[h.competition, h.phase].filter(Boolean).join(', ')}</p>}
                     <ArchiveRow pieces={about(h.id)} onOpen={onOpen} />
                   </div>
@@ -382,10 +371,14 @@ export function Timeline({ team, onOpen }: { team: Team; onOpen: Open }) {
                 <li key={h.id}>
                   <span>{h.decade ? '' : h.year}</span>
                   <div>
-                    <Tap onClick={() => onOpen(h)}>
-                      <b>{title(h)}</b>
-                    </Tap>
-                    {(h.kind === 'moment' || h.kind === 'fact') && h.text && <p>{h.text}</p>}
+                    <b>
+                      <LinkedTitle text={title(h)} mentions={h.mentions} onOpen={() => onOpen(h)} />
+                    </b>
+                    {(h.kind === 'moment' || h.kind === 'fact') && h.text && (
+                      <p>
+                        <Linked text={h.text} mentions={h.mentions} />
+                      </p>
+                    )}
                     {h.kind === 'moment' && <GameOf item={h} team={team} />}
                     {h.kind === 'moment' && <ArchiveRow pieces={about(h.match)} onOpen={onOpen} />}
                     {h.kind === 'archive' && h.outlet && <p>{h.outlet}</p>}
@@ -411,11 +404,15 @@ function CardList({ id, title, list, onOpen }: { id: string; title: string; list
         {list.map((h) => (
           <li key={h.id}>
             {h.photo && <img src={api.mediaUrl(h.photo)} alt="" loading="lazy" />}
-            <Tap onClick={() => onOpen(h)}>
-              <b>{h.name}</b>
-            </Tap>
+            <b>
+              <LinkedTitle text={h.name} mentions={h.mentions} onOpen={() => onOpen(h)} />
+            </b>
             <small>{when(h)}</small>
-            {h.text && <p>{h.text}</p>}
+            {h.text && (
+              <p>
+                <Linked text={h.text} mentions={h.mentions} />
+              </p>
+            )}
           </li>
         ))}
       </Cards>
@@ -435,9 +432,7 @@ export function GameOf({ item, team }: { item: History; team: Team }) {
   return (
     <p>
       {t('sheet.theMatch')}{' '}
-      <Link to={`/jogos/${game.id}`}>
-        <u>{matchTitle(game)}</u>
-      </Link>
+      <MatchNames match={game} self={team.slug} />
     </p>
   );
 }
@@ -450,18 +445,17 @@ const Games = styled.ul`
   padding: 0;
   list-style: none;
 
-  a {
-    display: block;
+  li {
     padding: 14px 0;
     border-top: 1px solid var(--line);
     overflow-wrap: anywhere;
   }
-  a:hover b {
+  a:hover {
     text-decoration: underline;
   }
 `;
 const SHOWN = 12;
-export function HistoricMatches({ matches }: { matches: Team['matches'] }) {
+export function HistoricMatches({ matches, team }: { matches: Team['matches']; team: string }) {
   const { t } = useT();
   const [all, setAll] = useState(false);
   if (!matches.length) return null;
@@ -471,9 +465,7 @@ export function HistoricMatches({ matches }: { matches: Team['matches'] }) {
       <Games>
         {(all ? matches : matches.slice(0, SHOWN)).map((m) => (
           <li key={m.id}>
-            <Link to={`/jogos/${m.id}`}>
-              <MatchLine match={m} />
-            </Link>
+            <MatchLine match={m} linked={team} />
           </li>
         ))}
       </Games>

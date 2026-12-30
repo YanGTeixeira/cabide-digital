@@ -6,9 +6,9 @@ import { cupModel, type Win } from '@/utils/cups';
 import { slug } from '@/utils/format';
 import { useT } from '@/contexts/LocaleContext';
 
-export const LEVELS: TrophyLevel[] = ['national', 'regional', 'state', 'city', 'friendly'];
+export const LEVELS: TrophyLevel[] = ['international', 'national', 'regional', 'state', 'city', 'friendly'];
 /** Quanto maior a conquista, maior a taça. */
-const HEIGHT: Record<TrophyLevel, number> = { national: 160, regional: 138, state: 114, city: 84, friendly: 78 };
+const HEIGHT: Record<TrophyLevel, number> = { international: 176, national: 160, regional: 138, state: 114, city: 84, friendly: 78 };
 
 /** Armário escuro com a luz vindo de cima. As cores são da sala, iguais no claro e no escuro. */
 const Cabinet = styled.section`

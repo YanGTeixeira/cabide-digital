@@ -24,11 +24,11 @@ const commonest = (names: string[]) => {
 teamsRouter.get('/', async (req: Request, res) => {
   const [shirts, history] = await Promise.all([
     Shirt.find({ $and: [{ team: { $ne: '' } }, await visibleTo(req)] }, 'team owner').lean(),
-    History.find({ status: 'approved' }, 'team slug kind photo year').sort({ year: 1, _id: 1 }).lean(),
+    History.find({ status: 'approved' }, 'team slug kind topic name photo year').sort({ year: 1, _id: 1 }).lean(),
   ]);
-  const teams = new Map<string, { names: string[]; shirts: number; owners: Set<string>; trophies: number; crest: string | null }>();
+  const teams = new Map<string, { names: string[]; shirts: number; owners: Set<string>; trophies: number; crest: string | null; city: string }>();
   const entry = (key: string) => {
-    if (!teams.has(key)) teams.set(key, { names: [], shirts: 0, owners: new Set(), trophies: 0, crest: null });
+    if (!teams.has(key)) teams.set(key, { names: [], shirts: 0, owners: new Set(), trophies: 0, crest: null, city: '' });
     return teams.get(key)!;
   };
   for (const s of shirts) {
@@ -44,10 +44,11 @@ teamsRouter.get('/', async (req: Request, res) => {
     team.names.push(h.team);
     if (h.kind === 'trophy') team.trophies++;
     if (h.kind === 'crest') team.crest = thumbUrl(h.photo);
+    if (h.topic === 'city') team.city = h.name;
   }
   res.json({
     teams: [...teams]
-      .map(([key, t]) => ({ slug: key, name: commonest(t.names), shirts: t.shirts, collectors: t.owners.size, trophies: t.trophies, crest: t.crest }))
+      .map(([key, t]) => ({ slug: key, name: commonest(t.names), shirts: t.shirts, collectors: t.owners.size, trophies: t.trophies, crest: t.crest, city: t.city }))
       .sort((a, b) => b.shirts - a.shirts || a.name.localeCompare(b.name, 'pt-BR')),
   });
 });

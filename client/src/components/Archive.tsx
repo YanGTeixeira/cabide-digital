@@ -12,7 +12,7 @@ import { SourceText } from '@/components/ClubStory';
 import { slug } from '@/utils/format';
 import { paperOf } from '@/utils/papers';
 import { saveBlob } from '@/utils/saveBlob';
-import { matchTitle } from '@/components/MatchLine';
+import { Linked, LinkedTitle, MatchNames } from '@/components/Linked';
 
 const FrontPage = lazy(() => import('@/components/FrontPage'));
 
@@ -24,9 +24,9 @@ const Blank = styled.div`
   aspect-ratio: 1 / 1.38;
   background: #e9e3d3;
 `;
-const Cover = ({ piece, inner }: { piece: Piece; inner?: Ref<HTMLDivElement> }) => (
+const Cover = ({ piece, inner, linked }: { piece: Piece; inner?: Ref<HTMLDivElement>; linked?: boolean }) => (
   <Suspense fallback={<Blank />}>
-    <FrontPage ref={inner} piece={piece} match={piece.played!} sheet={piece.sheet ?? null} />
+    <FrontPage ref={inner} piece={piece} match={piece.played!} sheet={piece.sheet ?? null} linked={linked} />
   </Suspense>
 );
 
@@ -41,18 +41,12 @@ const Wall = styled.ul`
     margin-bottom: 32px;
     break-inside: avoid;
   }
-  button {
+  li > button {
     display: block;
     width: 100%;
     padding: 0;
     border: 0;
     background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-  }
-  button:hover > b {
-    text-decoration: underline;
   }
   button > img {
     display: block;
@@ -71,7 +65,7 @@ const Wall = styled.ul`
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 22px rgba(0, 0, 0, 0.12);
     pointer-events: none;
   }
-  button > b {
+  li > b {
     display: block;
     font-size: var(--text-md);
     font-weight: 700;
@@ -105,7 +99,7 @@ const Reader = styled(Modal)`
     overflow: auto;
     background: #23201c;
   }
-  .page button {
+  .page .sheet {
     display: grid;
     width: 100%;
     min-height: 100%;
@@ -115,7 +109,7 @@ const Reader = styled(Modal)`
     background: none;
     cursor: zoom-in;
   }
-  .page button > img {
+  .page .sheet > img {
     display: block;
     max-width: 100%;
     max-height: calc(min(860px, 100dvh - 24px) - 32px);
@@ -128,12 +122,12 @@ const Reader = styled(Modal)`
   .page[data-zoom] .cover {
     width: 1080px;
   }
-  .page[data-zoom] button {
+  .page[data-zoom] .sheet {
     width: max-content;
     min-width: 100%;
     cursor: zoom-out;
   }
-  .page[data-zoom] button > img {
+  .page[data-zoom] .sheet > img {
     max-width: none;
     max-height: none;
   }
@@ -184,7 +178,7 @@ const Reader = styled(Modal)`
     .page {
       max-height: 62dvh;
     }
-    .page button > img {
+    .page .sheet > img {
       max-height: calc(62dvh - 32px);
     }
     /* fechar e passar ficam à mão, sem rolar até o texto */
@@ -261,15 +255,18 @@ export function ArchiveReader({ pieces, start, onClose, tools }: { pieces: Piece
       <div data-plain={item.photo || cover ? undefined : true}>
         {(item.photo || cover) && (
           <div className="page" ref={page} data-zoom={zoom || undefined}>
-            <button onClick={() => setZoom((z) => !z)} aria-label={t(zoom ? 'archive.fit' : 'archive.zoom')}>
-              {cover ? (
+            {cover ? (
+              // a capa tem links dentro, por isso não é um botão: pelo teclado, amplia-se pelo que está ao lado
+              <div className="sheet" onClick={() => setZoom((z) => !z)}>
                 <span className="cover" key={item.id}>
-                  <Cover piece={item} inner={folha} />
+                  <Cover piece={item} inner={folha} linked />
                 </span>
-              ) : (
+              </div>
+            ) : (
+              <button className="sheet" onClick={() => setZoom((z) => !z)} aria-label={t(zoom ? 'archive.fit' : 'archive.zoom')}>
                 <img key={item.id} src={api.mediaUrl(item.photo!)} alt={item.name} />
-              )}
-            </button>
+              </button>
+            )}
           </div>
         )}
         <div className="told">
@@ -288,16 +285,20 @@ export function ArchiveReader({ pieces, start, onClose, tools }: { pieces: Piece
               <CloseIcon />
             </IconButton>
           </div>
-          <h2 id="piece-title">{item.name}</h2>
+          <h2 id="piece-title">
+            <Linked text={item.name} mentions={item.mentions} />
+          </h2>
           <p className="when">{credit(item)}</p>
           {cover && <p className="text">{t('archive.fiction')}</p>}
-          {item.text && <p className="text">{item.text}</p>}
+          {item.text && (
+            <p className="text">
+              <Linked text={item.text} mentions={item.mentions} />
+            </p>
+          )}
           {item.played && (
             <p className="text">
               {t('sheet.theMatch')}{' '}
-              <Link to={`/jogos/${item.played.id}`}>
-                <u>{matchTitle(item.played)}</u>
-              </Link>
+              <MatchNames match={item.played} self={item.slug} />
             </p>
           )}
           <p className="source">
@@ -314,9 +315,12 @@ export function ArchiveReader({ pieces, start, onClose, tools }: { pieces: Piece
           </p>
           <div className="tools">
             {cover && (
-              <Button $variant="solid" disabled={saving} onClick={download}>
-                {t('archive.download')}
-              </Button>
+              <>
+                <Button $variant="solid" disabled={saving} onClick={download}>
+                  {t('archive.download')}
+                </Button>
+                <Button onClick={() => setZoom((z) => !z)}>{t(zoom ? 'archive.fit' : 'archive.zoom')}</Button>
+              </>
             )}
             {tools?.(item, close)}
           </div>
@@ -336,7 +340,7 @@ export function ArchiveWall({ pieces, onOpen }: { pieces: Piece[]; onOpen: (h: P
       <Wall>
         {(all ? pieces : pieces.slice(0, SHOWN)).map((h) => (
           <li key={h.id}>
-            <button onClick={() => onOpen(h)}>
+            <button onClick={() => onOpen(h)} aria-label={t('archive.open', { name: h.name })}>
               {isCover(h) ? (
                 <span className="cover" aria-hidden>
                   <Cover piece={{ ...h, photo: h.thumb }} />
@@ -344,9 +348,11 @@ export function ArchiveWall({ pieces, onOpen }: { pieces: Piece[]; onOpen: (h: P
               ) : (
                 h.photo && <img src={api.mediaUrl(h.photo)} alt="" loading="lazy" />
               )}
-              <b>{h.name}</b>
-              <small>{credit(h)}</small>
             </button>
+            <b>
+              <LinkedTitle text={h.name} mentions={h.mentions} onOpen={() => onOpen(h)} />
+            </b>
+            <small>{credit(h)}</small>
           </li>
         ))}
       </Wall>

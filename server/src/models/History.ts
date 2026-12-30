@@ -1,14 +1,15 @@
 import { Schema, model, Types } from 'mongoose';
 import { thumbUrl } from '../lib/storage.js';
 import { toPerson } from './User.js';
+import type { Mention } from '../lib/mentions.js';
 import { toMatch, toSheet, type MatchDoc, type Sheet } from './Match.js';
 
 export const HISTORY_KIND = ['trophy', 'idol', 'crest', 'moment', 'stadium', 'coach', 'fact', 'match', 'archive', 'chapter'] as const;
 /** O que é a peça do acervo. `edition` é a capa que o próprio site monta a partir da súmula, e nunca se passa por recorte de verdade. */
 export const MEDIUM = ['newspaper', 'photo', 'document', 'edition'] as const;
-/** Os dados da ficha do clube. */
-export const FACT_TOPIC = ['fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival'] as const;
-export const TROPHY_LEVEL = ['national', 'regional', 'state', 'city', 'friendly'] as const;
+/** Os dados da ficha do clube. `summary` é o resumo que abre a página: ele vai no texto. */
+export const FACT_TOPIC = ['fullname', 'founded', 'city', 'colors', 'nickname', 'mascot', 'anthem', 'rival', 'summary'] as const;
+export const TROPHY_LEVEL = ['international', 'national', 'regional', 'state', 'city', 'friendly'] as const;
 
 /** Uma obra ou virada na vida de um estádio. Sem fonte própria, vale a do estádio. */
 export interface Work {
@@ -44,6 +45,7 @@ export interface HistoryDoc {
   photo: string | null;
   match: Types.ObjectId | null; // taça e momento: o jogo que decidiu; acervo: o jogo de que fala; súmula: o jogo dela
   works: Work[]; // estádio: o que mudou nele, do mais antigo ao mais novo
+  mentions: Mention[]; // os outros times citados, para o nome levar à página deles
   sheet: Sheet | null; // só na proposta de súmula; aprovada, ela passa para o jogo
   status: 'pending' | 'approved' | 'refused';
   replaces: Types.ObjectId | null; // correção de um que já está na página
@@ -74,6 +76,7 @@ const HistorySchema = new Schema<HistoryDoc>(
     photo: { type: String, default: null },
     match: { type: Schema.Types.ObjectId, ref: 'Match', default: null },
     works: { type: [{ _id: false, year: Number, title: String, text: String, source: String }], default: [] },
+    mentions: { type: [{ _id: false, text: String, slug: String }], default: [] },
     sheet: { type: Schema.Types.Mixed, default: null },
     status: { type: String, enum: ['pending', 'approved', 'refused'], default: 'pending' },
     replaces: { type: Schema.Types.ObjectId, ref: 'History', default: null },
@@ -107,6 +110,7 @@ export const toHistory = (h: HistoryDoc) => ({
   text: h.text,
   source: h.source,
   works: h.works ?? [],
+  mentions: h.mentions ?? [],
   photo: h.photo,
   thumb: thumbUrl(h.photo),
   match: h.match ? String((h.match as any)._id ?? h.match) : null,

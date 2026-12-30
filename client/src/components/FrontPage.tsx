@@ -10,7 +10,8 @@ import '@fontsource/pt-serif/latin-400.css';
 import '@fontsource/pt-serif/latin-700.css';
 import { forwardRef, useState } from 'react';
 import styled from 'styled-components';
-import type { Goal, History, Lineup, Match, Sheet } from '@/types';
+import type { Goal, History, Lineup, Match, Sheet, Mention } from '@/types';
+import { Linked, mentionsOf } from '@/components/Linked';
 import * as api from '@/utils/api';
 import { paperOf } from '@/utils/papers';
 import { inOrder } from '@/components/MatchSheet';
@@ -570,11 +571,13 @@ const LAYERS = [
   ['age', idade],
 ];
 
-type Props = { piece: Pick<History, 'name' | 'deck' | 'text' | 'aside' | 'outlet' | 'photo' | 'date' | 'source'>; match: Match; sheet: Sheet | null };
+type Props = { piece: Pick<History, 'name' | 'deck' | 'text' | 'aside' | 'outlet' | 'photo' | 'date' | 'source'> & { mentions?: Mention[] }; match: Match; sheet: Sheet | null; /** Os nomes de time levam às páginas; na miniatura, não. */ linked?: boolean };
 
 /** A capa de um jornal que nunca existiu, montada com o que a súmula conta. */
-const FrontPage = forwardRef<HTMLDivElement, Props>(function FrontPage({ piece, match, sheet }, ref) {
+const FrontPage = forwardRef<HTMLDivElement, Props>(function FrontPage({ piece, match, sheet, linked }, ref) {
   const paper = paperOf(piece.date || match.date);
+  const teams = linked ? [...(piece.mentions ?? []), ...mentionsOf(match)] : [];
+  const say = (text: string) => <Linked text={text} mentions={teams} />;
   const notes = piece.aside.split(/\n\s*\n/).map((n) => n.trim().split('\n')).filter(([title]) => title);
   // sem o minuto, os gols do mesmo jogador viram um só: "Saul (5)"
   const times = new Map<string, number>();
@@ -593,8 +596,8 @@ const FrontPage = forwardRef<HTMLDivElement, Props>(function FrontPage({ piece, 
             <span>Edição comemorativa</span>
           </div>
         </header>
-        <h2>{piece.name}</h2>
-        {piece.deck && <p className="deck">{piece.deck}</p>}
+        <h2>{say(piece.name)}</h2>
+        {piece.deck && <p className="deck">{say(piece.deck)}</p>}
         <div className="body">
           <div className="main">
             {piece.photo && (
@@ -606,13 +609,13 @@ const FrontPage = forwardRef<HTMLDivElement, Props>(function FrontPage({ piece, 
               </figure>
             )}
             <div className="score">
-              <span>{match.home}</span>
+              <span>{say(match.home)}</span>
               <b>{match.homeScore === null ? 'x' : `${match.homeScore} x ${match.awayScore}`}</b>
-              <span>{match.away}</span>
+              <span>{say(match.away)}</span>
             </div>
             <div className="story" data-size={!piece.photo ? 'huge' : piece.text.length < 620 ? 'large' : undefined}>
               {piece.text.split(/\n+/).map((p, i) => (
-                <p key={i}>{p}</p>
+                <p key={i}>{say(p)}</p>
               ))}
             </div>
           </div>
@@ -633,7 +636,7 @@ const FrontPage = forwardRef<HTMLDivElement, Props>(function FrontPage({ piece, 
                   ([label, value]) =>
                     value && (
                       <div key={String(label)}>
-                        <dt>{label}</dt>
+                        <dt>{say(String(label))}</dt>
                         <dd>{value}</dd>
                       </div>
                     )
@@ -646,7 +649,7 @@ const FrontPage = forwardRef<HTMLDivElement, Props>(function FrontPage({ piece, 
                 {notes.map(([title, ...rest]) => (
                   <div key={title}>
                     <h4>{title}</h4>
-                    <p>{rest.join(' ')}</p>
+                    <p>{say(rest.join(' '))}</p>
                   </div>
                 ))}
               </section>

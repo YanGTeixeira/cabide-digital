@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import styled from 'styled-components';
-import { createStadium, type Stadium } from '@/three/stadium';
+import { createStadium, farOf, type Stadium } from '@/three/stadium';
 import { disposeTree } from '@/three/cloth';
-import type { StadiumModel } from '@/utils/stadiums';
+import type { ArenaSpec, StadiumModel } from '@/utils/stadiums';
 
 const Pane = styled.div`
   position: absolute;
@@ -24,7 +24,7 @@ export interface StadiumHandle {
   zoom: (by: number) => void;
 }
 interface Props {
-  model: StadiumModel;
+  model: StadiumModel | ArenaSpec;
   year: number;
   night: boolean;
   handle: React.MutableRefObject<StadiumHandle | null>;
@@ -32,11 +32,9 @@ interface Props {
   onFail: () => void;
 }
 interface Stage {
-  show: (model: StadiumModel, year: number) => void;
+  show: (model: StadiumModel | ArenaSpec, year: number) => void;
   night: (on: boolean) => void;
 }
-
-const FAR = { ressacada: 300, 'adolfo-konder': 232 };
 
 /** A maquete do estádio: gira devagar, vira com o dedo ou o mouse, e troca de época sem mudar o ângulo. */
 export default function Stadium3D({ model, year, night, handle, onReady, onFail }: Props) {
@@ -60,16 +58,18 @@ export default function Stadium3D({ model, year, night, handle, onReady, onFail 
     renderer.shadowMap.autoUpdate = false;
     const canvas = renderer.domElement;
     const scene = new THREE.Scene();
+    // a sombra cobre a maquete inteira, também a dos estádios grandes
+    const reach = Math.max(125, farOf(model) * 0.42);
     const sun = new THREE.DirectionalLight(0xfff1dc, 3.5);
     sun.position.set(-90, 130, 70);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -125, right: 125, top: 125, bottom: -125, near: 20, far: 340 });
+    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 20, far: 340 });
     sun.shadow.bias = -0.0016;
     const sky = new THREE.HemisphereLight(0xdcebf7, 0x8c8371, 2.3);
     scene.add(sun, sky);
     const camera = new THREE.PerspectiveCamera(28, 1, 5, 900);
-    camera.position.set(-0.5, 0.62, 0.82).setLength(FAR[model]);
+    camera.position.set(-0.5, 0.62, 0.82).setLength(farOf(model));
     pane.append(canvas);
 
     const controls = new OrbitControls(camera, canvas);
@@ -132,7 +132,7 @@ export default function Stadium3D({ model, year, night, handle, onReady, onFail 
       renderer.setSize(pane.clientWidth, pane.clientHeight, false);
       camera.aspect = pane.clientWidth / Math.max(1, pane.clientHeight);
       // em tela estreita a maquete precisa ficar mais longe para caber
-      const far = FAR[model] * Math.max(1, 1.55 / camera.aspect);
+      const far = farOf(model) * Math.max(1, 1.55 / camera.aspect);
       controls.maxDistance = far * 1.15;
       camera.position.setLength(far);
       camera.updateProjectionMatrix();

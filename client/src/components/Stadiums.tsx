@@ -7,6 +7,7 @@ import { useT } from '@/contexts/LocaleContext';
 import { useWhen } from '@/hooks/useWhen';
 import { Button } from '@/components/ui';
 import { SourceText } from '@/components/ClubStory';
+import { Linked } from '@/components/Linked';
 import type { StadiumHandle } from '@/components/Stadium3D';
 
 const Stadium3D = lazy(() => import('@/components/Stadium3D'));
@@ -232,7 +233,7 @@ function Maquette({ item, year }: { item: History; year: number }) {
           )}
         </div>
       )}
-      <figcaption>{t('stadium.model')}</figcaption>
+      <figcaption>{t(typeof known.model === 'string' ? 'stadium.model' : 'stadium.modelOne')}</figcaption>
     </Stage>
   );
 }
@@ -253,7 +254,11 @@ function Ground({ item, onOpen }: { item: History; onOpen: (h: History) => void 
           <button onClick={() => onOpen(item)}>{item.name}</button>
         </h3>
         <small>{when(item)}</small>
-        {item.text && <p>{item.text}</p>}
+        {item.text && (
+          <p>
+            <Linked text={item.text} mentions={item.mentions} />
+          </p>
+        )}
       </header>
       {known ? (
         <Maquette item={item} year={works[on]?.year ?? Math.min(known.show, item.until ?? known.show)} />
@@ -274,7 +279,11 @@ function Ground({ item, onOpen }: { item: History; onOpen: (h: History) => void 
               </button>
               {i === on && (
                 <>
-                  {w.text && <p>{w.text}</p>}
+                  {w.text && (
+                    <p>
+                      <Linked text={w.text} mentions={item.mentions} />
+                    </p>
+                  )}
                   {w.source && (
                     <small>
                       <SourceText source={w.source} />

@@ -1,7 +1,7 @@
-// Gera as fotos das taças que a página do time usa (public/tacas). Abrir em http://localhost:5173/tools/tacas.html
+// Gera as fotos das taças que a página do time usa (public/tacas). Abrir em http://localhost:5173/tools/tacas.html (ou ?so=nordeste,recopa)
 import * as THREE from 'three';
 import { createCup, createCupKit, cupStudio } from '@/three/cup';
-import { CUP_MODELS, type CupModel, type Win } from '@/utils/cups';
+import { CUP_MODELS, cupReach, type CupModel, type Win } from '@/utils/cups';
 
 const REAL: Record<string, Win> = {
   'serie-c-1998': { name: 'Campeonato Brasileiro, Série C', level: 'national', year: 1998 },
@@ -25,9 +25,9 @@ export function shoot(model: CupModel, turn = -0.35, w = 384, h = 480) {
   key.position.set(-2, 3, 4);
   scene.add(cup, key, new THREE.HemisphereLight(0xffffff, 0x6b5442, 0.7));
   const camera = new THREE.PerspectiveCamera(18, w / h, 0.1, 20);
-  const wide = model === 'catarinense-2012';
-  camera.position.set(0, 0.72, wide ? 4.9 : 3.45);
-  camera.lookAt(0, wide ? 0.45 : 0.5, 0);
+  const reach = cupReach(model);
+  camera.position.set(0, 0.72, 3.45 * reach);
+  camera.lookAt(0, reach > 1.3 ? 0.45 : 0.5, 0);
   renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/webp', 0.9);
   renderer.dispose();
@@ -35,7 +35,8 @@ export function shoot(model: CupModel, turn = -0.35, w = 384, h = 480) {
   return url;
 }
 Object.assign(window, { shoot, models: CUP_MODELS });
-for (const model of CUP_MODELS) {
+const only = new URLSearchParams(location.search).get('so')?.split(',');
+for (const model of CUP_MODELS.filter((m) => !only || only.includes(m))) {
   const link = document.createElement('a');
   link.download = `${model}.webp`;
   link.href = shoot(model);
